@@ -95,6 +95,17 @@ output_device = ""
 # Playback block length.
 block_ms = 20
 
+[monitor]
+# A page showing him as he works (app/monitor.py): started with him, closed when he goes.
+# --no-monitor starts him without it. On this PC only, unless host says otherwise: it shows
+# your conversations.
+enabled = true
+host = "127.0.0.1"
+port = 8765
+# Open it in your default browser once it's up. Started from Steam Link, the browser would
+# cover his face on the phone: that launcher wants --no-monitor.
+open = true
+
 [face]
 # Holly's animated face (phase 2, face/README.md): a window showing
 # Ditto's Holly, which also plays his voice so the two stay in step.

@@ -17,8 +17,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ctypes
 import json
+import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 from starlette.applications import Starlette
@@ -111,6 +115,30 @@ def app(folder: Path, cfg, day: str | None = None) -> Starlette:
                              Route("/days", listed)])
 
 
+def exit_with(pid: int) -> None:
+    """Wait for Holly's process to end (however it ends: a crash runs no cleanup), then
+    exit, as his face does (face/server.py)."""
+    if sys.platform == "win32":
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE: enough to wait on it
+        if not handle:
+            if ctypes.get_last_error() != 87:  # 87: no such process; else it can't be watched
+                return
+        else:
+            kernel32.WaitForSingleObject(ctypes.c_void_p(handle), 0xFFFFFFFF)
+    else:
+        while True:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            except PermissionError:
+                pass
+            time.sleep(1)
+    os._exit(0)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="A page that shows Holly as he works")
     p.add_argument("--day", help="a day's log (2026-11-28); default: today's, followed live")
@@ -118,10 +146,13 @@ def main() -> None:
                                               "(default: holly.toml's)")
     p.add_argument("--host", default="127.0.0.1", help="where to listen (default: this PC only)")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--parent", type=int, default=0, help="Holly's process ID: the monitor exits when it ends")
     args = p.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import uvicorn
 
+    if args.parent:
+        threading.Thread(target=exit_with, args=(args.parent,), daemon=True, name="parent").start()
     cfg = load_config()
     if args.data:
         from .scenarios import quiet_config

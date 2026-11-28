@@ -105,6 +105,14 @@ class PersonaConfig:
 
 
 @dataclass(frozen=True)
+class MonitorConfig:
+    enabled: bool = True  # started with him (app/monitor.py), closed when he goes
+    host: str = "127.0.0.1"  # this PC only: it shows your conversations
+    port: int = 8765
+    open: bool = True  # in your default browser, once it's up (only if he started it)
+
+
+@dataclass(frozen=True)
 class FaceConfig:
     enabled: bool = False
     python: str = "face/.venv/Scripts/python.exe"
@@ -246,6 +254,7 @@ class Config:
     research: ResearchConfig = ResearchConfig()
     status: StatusConfig = StatusConfig()
     evals: EvalsConfig = EvalsConfig()
+    monitor: MonitorConfig = MonitorConfig()
     cpu: CpuConfig = CpuConfig()
 
 
@@ -280,6 +289,7 @@ def load_config(path: Path = DEFAULT_CONFIG) -> Config:
                                  "history_resume_tokens", "memory_tokens") if k in p},
         ),
         face=FaceConfig(**raw.get("face", {})),
+        monitor=MonitorConfig(**raw.get("monitor", {})),
         search=_search_config(raw.get("search", {}), base),
         recall=_recall_config(raw.get("recall", {}), base),
         timers=TimersConfig(**{k: (base / v if k == "file" else v)

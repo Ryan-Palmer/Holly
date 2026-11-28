@@ -62,3 +62,93 @@ def test_the_log_is_streamed_line_by_line_then_followed(make_holly, monkeypatch)
     data = [json.loads(x[len("data: "):]) for x in got[1:]]
     assert len(data) == len(path.read_text(encoding="utf-8").splitlines()) - 1  # the half line waits
     assert data[-1] == {"kind": "doze"}
+
+
+def wait_for(url: str, seconds: float = 20.0) -> str | None:
+    import time
+    import urllib.request
+
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            return urllib.request.urlopen(url, timeout=1).read().decode("utf-8")
+        except OSError:
+            time.sleep(0.2)
+    return None
+
+
+def test_he_starts_the_monitor_and_it_goes_with_him(make_holly, cfg):
+    import dataclasses
+    import subprocess
+    import sys
+
+    port = 8799
+    cfg = dataclasses.replace(cfg, monitor=dataclasses.replace(cfg.monitor, port=port))
+    holly = make_holly(FakeLm(), cfg=cfg)
+    holly.start_monitor()
+    try:
+        assert holly.monitor and "HOLLY" in (wait_for(f"http://127.0.0.1:{port}/") or "")
+        again = make_holly(FakeLm(), cfg=cfg)
+        again.start_monitor()  # one's running there already: not another
+        assert again.monitor is None
+    finally:
+        holly.stop_monitor()
+    assert holly.monitor is None
+    # And if Holly dies without stopping it, it goes by itself.
+    parent = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    child = subprocess.Popen([sys.executable, "-m", "app.monitor", "--port", str(port), "--parent", str(parent.pid),
+                              "--data", str(cfg.persona.memory_file.parent)])
+    try:
+        assert wait_for(f"http://127.0.0.1:{port}/days") is not None
+        parent.kill()
+        assert child.wait(15) == 0
+    finally:
+        parent.kill()
+        child.kill()
+
+
+def test_no_monitor_turns_it_off(make_holly):
+    assert make_holly(FakeLm(), monitor=False).cfg.monitor.enabled is False
+    assert make_holly(FakeLm()).cfg.monitor.enabled is True
+
+
+def test_the_page_opens_in_the_browser_once_its_up(monkeypatch):
+    import socket
+    import threading
+
+    from app import speak
+
+    opened = []
+    monkeypatch.setattr(speak.webbrowser, "open", lambda url: opened.append(url) or True)
+
+    class Running:
+        def poll(self):
+            return None
+
+    class Stopped:
+        def poll(self):
+            return 1
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        assert not speak.open_when_up(f"http://127.0.0.1:{port}", Stopped())  # it stopped: not opened
+        threading.Timer(0.5, s.listen).start()  # up half a second later
+        assert speak.open_when_up(f"http://127.0.0.1:{port}", Running(), wait_s=5)
+    assert opened == [f"http://127.0.0.1:{port}"]
+
+
+def test_he_doesnt_open_it_when_told_not_to(make_holly, cfg, monkeypatch):
+    import dataclasses
+
+    from app import speak
+
+    started = []
+    monkeypatch.setattr(speak.threading, "Thread", lambda **kw: started.append(kw) or type("T", (), {"start": lambda s: None})())
+    monkeypatch.setattr(speak.subprocess, "Popen", lambda *a, **kw: type("P", (), {"pid": 1, "poll": lambda s: None,
+                                                                                    "terminate": lambda s: None})())
+    monkeypatch.setattr(speak.cpu, "free", lambda p: None)
+    for open_, want in ((False, 0), (True, 1)):
+        c = dataclasses.replace(cfg, monitor=dataclasses.replace(cfg.monitor, port=8798, open=open_))
+        make_holly(FakeLm(), cfg=c).start_monitor()
+        assert len(started) == want

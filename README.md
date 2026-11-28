@@ -100,6 +100,7 @@ shows what it makes of each pause. Settings: `[listen]` in `holly.toml`.
 | `--full-screen` | open his face full screen (the face on too); F11 or Escape leaves it |
 | `--no-search` | no web search, weather, news or clock |
 | `--no-wake` | answer everything, without his name (`app.listen`) |
+| `--no-monitor` | start without the monitor page |
 | `--mic NAME` | another microphone, by name or part of it (`app.listen`); `--mic "Steam Streaming"` for your phone over Steam Link |
 | `--forget` | start afresh, setting his memory of you aside |
 | `--reset` | start afresh, deleting his memory of you |
@@ -113,13 +114,14 @@ as a non-Steam game with the target `.venv\Scripts\python.exe`, start in the
 repo, and these launch options:
 
 ```
--m app.listen --mic "Steam Streaming" --full-screen
+-m app.listen --mic "Steam Streaming" --full-screen --no-monitor
 ```
 
 Turn the microphone on in the Steam Link app's settings. The phone's mic
 reaches Holly as "Steam Streaming Microphone", which is silent when no phone
 is connected, so keep `--mic` on this launcher only. A desktop start without
-it uses your usual mic.
+it uses your usual mic. `--no-monitor` stops the monitor's browser window
+covering his face on the phone.
 
 ## Features
 
@@ -320,15 +322,16 @@ old 400 ms rule. Save them with `python -m app.turn --save data/turn_clips`,
 labelled by whether you went on. They're your voice, so they stay out of
 git. Run it before changing the model or its settings.
 
-**Watching him work.** `python -m app.monitor`, then open
-http://127.0.0.1:8765. A page follows each turn as it happens: what you
+**Watching him work.** Holly starts a monitor page with him, at
+http://127.0.0.1:8765, and opens it in your browser. A page follows each turn as it happens: what you
 said, the side checks' answers, the request he was sent, each tool call and
 its answer, what he said, any net that fired, and the times and tokens.
 Each card shows a line, and opens for the detail. Beside it are his notes,
 his history as he's sent it, timers and research. It reads the event log and
-his memory files, so it can be started and stopped while he runs, and the
-day picker shows earlier days. It listens on this PC only (`--host` to
-change that, though it shows your conversations).
+his memory files, in a process of its own, so it can't slow him, and it
+closes when he does. The day picker shows earlier days. It listens on this
+PC only, as it shows your conversations. Settings are under `[monitor]` in
+`holly.toml`, and `python -m app.monitor` runs it on its own.
 
 **Replaying a turn.** Holly writes every turn to `data/events/`, one file a
 day. Each turn has what he was sent, what he wrote, his tools' answers, the

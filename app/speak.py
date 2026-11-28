@@ -27,7 +27,12 @@ import asyncio
 import dataclasses
 import datetime
 import json
+import os
 import random
+import socket
+import subprocess
+import threading
+import webbrowser
 from collections import Counter
 from pathlib import Path
 import sys
@@ -115,18 +120,35 @@ def quiet_connection_resets(loop: asyncio.AbstractEventLoop) -> None:
     loop.set_exception_handler(handler)
 
 
+def open_when_up(url: str, server: subprocess.Popen, wait_s: float = 30.0) -> bool:
+    """Open `url` in the default browser once the monitor answers there; not if it stops first."""
+    host, port = url.split("//")[1].rsplit(":", 1)
+    end = time.monotonic() + wait_s
+    while time.monotonic() < end and server.poll() is None:
+        try:
+            with socket.create_connection((host, int(port)), timeout=0.5):
+                return webbrowser.open(url)
+        except OSError:
+            time.sleep(0.25)
+    return False
+
+
 class Holly:
     HINT = " /reset to start over, /quit to leave."
 
     def __init__(self, model: str | None, face: bool | None = None, search: bool | None = None,
-                 forget: bool = False, reset: bool = False, cfg=None, full_screen: bool | None = None):
+                 forget: bool = False, reset: bool = False, cfg=None, full_screen: bool | None = None,
+                 monitor: bool | None = None):
         """`cfg`, if given, instead of holly.toml's (app/scenarios.py: his memory elsewhere).
-        `full_screen`: his face's window opens full screen; True turns the face on too."""
+        `full_screen`: his face's window opens full screen; True turns the face on too.
+        `monitor`: start the monitor page with him (default: holly.toml's [monitor])."""
         cfg = cfg or load_config()
         # The model's own settings and quirks ([models."key"] in holly.toml).
         cfg = dataclasses.replace(cfg, llm=cfg.llm.for_model(model))
         if face is not None:
             cfg = dataclasses.replace(cfg, face=dataclasses.replace(cfg.face, enabled=face))
+        if monitor is not None:
+            cfg = dataclasses.replace(cfg, monitor=dataclasses.replace(cfg.monitor, enabled=monitor))
         if full_screen is not None:
             cfg = dataclasses.replace(cfg, face=dataclasses.replace(
                 cfg.face, full_screen=full_screen, enabled=cfg.face.enabled or full_screen))
@@ -187,6 +209,7 @@ class Holly:
         self.tts: Tts | None = None
         self.player: Player | FacePlayer | None = None
         self.resuming: asyncio.Task | None = None  # at startup: the last session into his notes
+        self.monitor: subprocess.Popen | None = None  # the monitor page's server, if he started it
         self.turns = 0  # replies so far this session
         # Memories offered him unasked (context.memory_for): each archive entry once a session, and
         # when the last was; this turn's, for the evals and the console.
@@ -254,9 +277,44 @@ class Holly:
         with cpu.starting_on(self.cfg.cpu.startup):
             await self._start()
 
+    def start_monitor(self) -> None:
+        """The monitor page (app/monitor.py), in its own process: it only reads his files, so
+        it can't slow him, and it exits when he does, crash or not. Not if one's running."""
+        m = self.cfg.monitor
+        if not m.enabled:
+            return
+        url = f"http://{m.host}:{m.port}"
+        with socket.socket() as s:
+            s.settimeout(0.2)
+            if s.connect_ex((m.host, m.port)) == 0:
+                print(f"{DIM}Something's already on {url}: a monitor left running? Not starting another.{RESET}",
+                      flush=True)
+                return
+        log = self.cfg.persona.memory_file.with_name("monitor.log") if self.cfg.persona.memory_file else None
+        try:
+            self.monitor = subprocess.Popen(
+                [sys.executable, "-m", "app.monitor", "--host", m.host, "--port", str(m.port),
+                 "--parent", str(os.getpid())]
+                + (["--data", str(self.cfg.persona.memory_file.parent)] if self.cfg.persona.memory_file else []),
+                cwd=Path(__file__).resolve().parent.parent,
+                stdout=open(log, "w", encoding="utf-8") if log else subprocess.DEVNULL, stderr=subprocess.STDOUT)
+        except OSError as e:
+            print(f"{YELLOW}Couldn't start the monitor ({e!r}).{RESET}", flush=True)
+            return
+        cpu.free(self.monitor)  # not held to Holly's start-up cores
+        print(f"{DIM}Monitor: {url}{RESET}", flush=True)
+        if m.open:
+            threading.Thread(target=open_when_up, args=(url, self.monitor), daemon=True, name="monitor").start()
+
+    def stop_monitor(self) -> None:
+        if self.monitor:
+            self.monitor.terminate()
+            self.monitor = None
+
     async def _start(self) -> None:
         audio = self.cfg.audio
         quiet_connection_resets(asyncio.get_running_loop())
+        self.start_monitor()
         print(f"{DIM}Loading {self.model} and the {self.voice_name()} voice...{RESET}", flush=True)
         # Holly needs nearly all of the GPU. Anything else left loaded in LM
         # Studio pushes VRAM into system RAM and slows every reply.
@@ -725,6 +783,7 @@ class Holly:
         finally:
             watcher.cancel()
             self.background.stop()
+            self.stop_monitor()
             if self.player:
                 self.player.close()
 
@@ -735,6 +794,8 @@ def main() -> None:
     parser.add_argument("--face", action=argparse.BooleanOptionalAction, help="show Holly's face (default: holly.toml)")
     parser.add_argument("--full-screen", action=argparse.BooleanOptionalAction,
                         help="open his face full screen, the face on too (default: holly.toml)")
+    parser.add_argument("--monitor", action=argparse.BooleanOptionalAction,
+                        help="start the monitor page with him (default: holly.toml)")
     parser.add_argument("--search", action=argparse.BooleanOptionalAction,
                         help="let Holly search the web (default: holly.toml)")
     parser.add_argument("--forget", action="store_true", help=yours.FORGET_HELP)
@@ -744,7 +805,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         asyncio.run(Holly(args.model, args.face, args.search, args.forget, args.reset,
-                          full_screen=args.full_screen).run())
+                          full_screen=args.full_screen, monitor=args.monitor).run())
     except KeyboardInterrupt:
         pass
 
