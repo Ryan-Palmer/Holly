@@ -1,6 +1,6 @@
 """Milestone 2: type to Holly, and he answers out loud in a stock voice.
 
-    python -m app.speak [--model MODEL] [--no-search] [--face] [--forget]
+    python -m app.speak [--model MODEL] [--no-search] [--no-face] [--forget]
 
 The reply streams: the LLM's tokens are cut into sentences, each sentence
 goes to TTS as soon as it's complete, and audio plays as it's decoded. So
@@ -43,7 +43,7 @@ from .clock import ClockTool
 from .config import load_config
 from .console import CYAN, DIM, RESET, YELLOW, note, stamp
 from .events import EventLog
-from .face_player import FacePlayer, start_server
+from .face_player import FacePlayer, missing, start_server
 from .lmstudio import LmStudio, ReplyTiming
 from .nets import NetCounts
 from .persona import Conversation, about_the_crew, when
@@ -277,6 +277,11 @@ class Holly:
             if end := self.convo.resume_split():
                 self.resuming = asyncio.create_task(self.background.compact(end, "from last time"))
         face_server = None
+        if self.cfg.face.enabled and (gone := missing(self.cfg.face)):
+            # On by default, but optional: a fresh install without it still starts.
+            print(f"{YELLOW}No face: {gone} isn't there (see face/README.md). Starting without it.{RESET}",
+                  flush=True)
+            self.cfg = dataclasses.replace(self.cfg, face=dataclasses.replace(self.cfg.face, enabled=False))
         if self.cfg.face.enabled:
             # Its own process and venv; it warms up while the voice loads. Only
             # now, after the chat model: Ditto's VRAM, taken during that load,

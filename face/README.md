@@ -2,7 +2,7 @@
 
 [Ditto](https://github.com/antgroup/ditto-talkinghead) (Apache-2.0) animates
 a still of Holly's face from his voice, live, in a window. It runs in its own
-venv, started by Holly's app with `--face`.
+venv, started by Holly's app unless you pass `--no-face`.
 
 Ditto's code, its venv, the weights and everything under `face/data/` are
 git-ignored: nothing made with Holly's likeness is to be published.
@@ -27,7 +27,7 @@ on black, as on the ship's screen (1820x1024 works well).
 ## Use
 
 ```
-.venv\Scripts\python -m app.listen --face
+.venv\Scripts\python -m app.listen
 ```
 
 The face warms up for about a minute the first time. The window plays
@@ -43,8 +43,8 @@ its screen opening see-through (a PNG with alpha), and he's shown inside
 it, in 4:3. Without one, he gets a plain bezel. `crt = false` gives the
 plain face.
 
-Settings are under `[face]` in `holly.toml`: `enabled` (to have it on
-without `--face`), how far the audio runs ahead of the face (`lead_ms`), the
+Settings are under `[face]` in `holly.toml`: `enabled` (on unless set false;
+`--no-face` turns it off for a run), how far the audio runs ahead of the face (`lead_ms`), the
 height frames are drawn at, how much the head moves while he's silent
 (`idle_head`), the old-monitor look (`crt`) and the monitor's picture
 (`case`).

@@ -1,6 +1,6 @@
 """Milestone 3: the full voice loop. Speak to Holly; he answers out loud.
 
-    python -m app.listen [--model MODEL] [--face] [--no-search] [--no-wake] [--forget]
+    python -m app.listen [--model MODEL] [--no-face] [--no-search] [--no-wake] [--forget]
 
 Silero VAD hears you start and stop, faster-whisper transcribes what you
 said, and the milestone 2 pipeline answers. Timings count from the moment

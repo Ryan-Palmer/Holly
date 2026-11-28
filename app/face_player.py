@@ -33,6 +33,15 @@ HEADER = struct.Struct("<cI")  # message type, payload length; see face/server.p
 SEND_TIMEOUT_S = 3.0
 
 
+def missing(cfg: FaceConfig) -> str:
+    """What of the face isn't installed (face/README.md), if anything: then he starts without it."""
+    for what, path in (("its venv", cfg.python), ("Ditto", "face/ditto-src"), ("its weights", "face/checkpoints"),
+                       ("the still of his face", cfg.image)):
+        if not (ROOT / path).exists():
+            return f"{what} ({path})"
+    return ""
+
+
 def start_server(cfg: FaceConfig, host_api: str, device: str, awake_s: float = 30.0) -> subprocess.Popen:
     """Start the face server; it warms up for about a minute before it listens."""
     (ROOT / "face" / "data").mkdir(parents=True, exist_ok=True)

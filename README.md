@@ -74,7 +74,7 @@ past conversations, timers, research reports, and the Spotify login.
 
 ```
 .venv\Scripts\python -m app.listen            # talk to him
-.venv\Scripts\python -m app.listen --face     # with his face
+.venv\Scripts\python -m app.listen --no-face  # without his face
 .venv\Scripts\python -m app.speak             # type to him, and he answers out loud
 .venv\Scripts\python -m app.chat              # text only, no tools or memory
 ```
@@ -96,7 +96,7 @@ shows what it makes of each pause. Settings: `[listen]` in `holly.toml`.
 
 | Option | |
 |---|---|
-| `--face` / `--no-face` | show his face |
+| `--no-face` | start without his face (it's on by default, if installed) |
 | `--full-screen` | open his face full screen (the face on too); F11 or Escape leaves it |
 | `--no-search` | no web search, weather, news or clock |
 | `--no-wake` | answer everything, without his name (`app.listen`) |

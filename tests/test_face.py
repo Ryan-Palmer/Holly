@@ -5,6 +5,7 @@ import asyncio
 import socket
 import subprocess
 import sys
+from pathlib import Path
 import threading
 
 import numpy as np
@@ -152,3 +153,16 @@ def test_full_screen_turns_the_face_on(make_holly):
     holly = make_holly(FakeLm(), full_screen=True)
     assert holly.cfg.face.full_screen and holly.cfg.face.enabled
     assert not make_holly(FakeLm()).cfg.face.full_screen
+
+
+def test_he_starts_without_the_face_if_it_isnt_installed(cfg, tmp_path, monkeypatch):
+    import dataclasses
+
+    from app import face_player
+    monkeypatch.setattr(face_player, "ROOT", tmp_path)
+    assert face_player.missing(cfg.face).startswith("its venv")
+    for d in (cfg.face.python, "face/ditto-src", "face/checkpoints", cfg.face.image):
+        (tmp_path / d).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / d).write_text("") if "." in Path(d).name else (tmp_path / d).mkdir(exist_ok=True)
+    assert face_player.missing(cfg.face) == ""
+    assert face_player.missing(dataclasses.replace(cfg.face, image="face/data/none.jpg")).startswith("the still")
