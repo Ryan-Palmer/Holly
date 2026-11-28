@@ -151,3 +151,28 @@ def test_every_net_has_a_name_of_its_own():
 def test_a_report_asked_for_says_what_on_or_not(line, on):
     """"Could you write me a report?", nothing more, had him queue "User's requested report"."""
     assert reported_on(line) is on
+
+
+def test_a_job_for_when_a_timer_goes_off():
+    from app.guards import WHEN_IT_GOES_OFF
+
+    for line in ["set a timer for five minutes and then play the final countdown once it goes off",
+                 "Ten minutes, and check the weather when the timer's done", "play some Queen when it goes off", "and then the news, once it's up",
+                 "Remind me at six, and put the news on when the reminder comes due."]:
+        assert WHEN_IT_GOES_OFF.search(line), line
+    for line in ["Set a timer for ten minutes.", "When it's ready, I'll eat.", "It goes off at six.",
+                 "Play The Final Countdown."]:
+        assert not WHEN_IT_GOES_OFF.search(line), line
+
+
+def test_the_job_is_noted_as_for_then_not_now(make_holly):
+    from conftest import FakeLm
+
+    holly = make_holly(FakeLm(["Five minutes. Then the music.", "Morning, then."]))
+    import asyncio
+    asyncio.run(holly.respond("Set a timer for five minutes and then play some Queen once it goes off."))
+    asyncio.run(holly.respond("Set a timer for five minutes."))
+    note = holly.convo.notes.when_it_goes_off
+    assert holly.lm.requests[0]["messages"][-1]["content"].count(note) == 1
+    assert note not in holly.lm.requests[1]["messages"][-1]["content"]
+    assert all(note not in (m.get("content") or "") for m in holly.convo.history)  # this request only

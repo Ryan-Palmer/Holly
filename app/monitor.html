@@ -134,6 +134,9 @@ aside li { padding: 4px 0; border-bottom: 1px dotted var(--line); }
 .reports a { color: var(--bright); text-decoration: none; }
 .reports a:hover { color: var(--you); text-decoration: underline; }
 .reports .when { color: var(--faint); font-size: 11px; }
+.timers .left { color: var(--bright); font-size: 15px; letter-spacing: .06em; text-shadow: 0 0 6px var(--glow); }
+.timers .left.now { color: var(--warn); text-shadow: 0 0 6px var(--warn); }
+.timers .when { color: var(--dim); }
 .reports .gist { color: var(--dim); font-size: 12px; line-height: 1.45; margin-top: 2px; }
 #follow { position: fixed; right: calc(var(--side) + 24px); bottom: 16px; z-index: 40; }
 @media (max-width: 900px) { #follow { right: 16px; } }
@@ -503,9 +506,19 @@ function refreshSide() {
       ["context", lastTokens ? `${lastTokens.toLocaleString()} of ${s.context_length.toLocaleString()} tokens` : "—"]])];
     if (lastTokens) status.push(gauge(lastTokens / s.context_length));
     fill("status", "Status", ...status);
-    const timers = el("ul");
-    s.timers.forEach(x => timers.append(el("li", "", `${x.label} · ${x.kind} · ${String(x.due).replace("T", " ").slice(0, 16)}`)));
+    const timers = el("ul", "timers");
+    s.timers.slice().sort((a, b) => String(a.due).localeCompare(String(b.due))).forEach(x => {
+      const li = el("li");
+      li.append(el("span", "", x.label + " "));
+      if (x.kind === "timer") {  // a countdown, ticked each second (tick)
+        const left = el("span", "left");
+        left.dataset.due = x.due;
+        li.append(left);
+      } else li.append(el("span", "when", "reminder · " + String(x.due).replace("T", " ").slice(0, 16)));
+      timers.append(li);
+    });
     fill("timers", `Timers and reminders (${s.timers.length})`, s.timers.length ? timers : el("div", "empty", "none set"));
+    tick();
     const research = el("ul");
     s.research.forEach(j => {
       const li = el("li", "", `${j.title || short(j.request, 50)} · ${j.stage}${j.questions ? ` · ${j.done} of ${j.questions} questions` : ""}`);
@@ -579,6 +592,17 @@ feed.addEventListener("scroll", onScroll);
 window.addEventListener("scroll", onScroll);
 followBtn.onclick = () => { following = true; followBtn.hidden = true; const s = scroller(); s.scrollTop = s.scrollHeight; };
 setInterval(refreshSide, 5000);
+// Each timer's time left, a second at a time. Its due time is his PC's local time, as is this
+// page's clock (both on the same PC).
+function tick() {
+  for (const left of document.querySelectorAll(".timers .left")) {
+    const ms = new Date(left.dataset.due) - Date.now();
+    if (ms <= 0) { left.textContent = "due now"; left.classList.add("now"); continue; }
+    const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    left.textContent = (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(sec).padStart(2, "0")} left`;
+  }
+}
+setInterval(tick, 1000);
 loadDays().then(() => connect(""));
 </script>
 </body>

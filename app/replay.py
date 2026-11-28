@@ -120,8 +120,10 @@ async def replay(events: list[dict], turn: dict, runs: int, say: str | None = No
     replies, hits = [], 0
     pattern = re.compile(match, re.IGNORECASE) if match else None
     for run in range(runs):
+        # With his Spotify tool, as he had it: its answers come from the log, and it's never run
+        # (but not --live, which runs his tools).
         holly = quiet_holly(model or turn["model"], Path(tempfile.mkdtemp(prefix="holly-replay-")),
-                            raw=not turn["nets_act"])
+                            raw=not turn["nets_act"], spotify=not live)
         if run == 0:
             holly.lm.ensure_loaded(holly.model)
         sources = prepare(holly, events, turn, say, live)

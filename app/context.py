@@ -38,6 +38,7 @@ class Notes:
     memory: str
     taken_up_tool: str
     job_tool: str
+    when_it_goes_off: str
     empty: str
     alone: str
     last_talked: str
@@ -305,6 +306,9 @@ async def prepare(holly, user: str) -> Request:
             "offered_tool", offers.offered_tool, holly.lm, holly.model, last_reply(holly.convo.history), user,
             set(holly.toolbox.by_name), last_tools(holly.convo.history))):
         messages = with_note(messages, asked, notes.taken_up_tool.format(tool=tool))
+    # A job for when a timer goes off, said with the timer: for then, not now (Notes.when_it_goes_off).
+    if not user.startswith("[") and "timer" in holly.toolbox and guards.WHEN_IT_GOES_OFF.search(user):
+        messages = with_note(messages, asked, notes.when_it_goes_off)
     # "required": the reply must call a tool. So on a retry, and when the crew have just
     # chosen a report in answer to his search-or-report question: then he said "I'll get
     # cracking", "I'll get stuck into it", in ever new words, and started nothing. And

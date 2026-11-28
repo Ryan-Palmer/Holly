@@ -90,8 +90,9 @@ def holly_running() -> list[str]:
     return [ln for ln in out.splitlines() if re.search(r"-m\s+app\.(?:listen|speak)\b", ln)]
 
 
-def quiet_config(tmp: Path, cfg: Config | None = None) -> Config:
-    """holly.toml's settings with his memory, timers and research in `tmp`, and no Spotify."""
+def quiet_config(tmp: Path, cfg: Config | None = None, spotify: bool = False) -> Config:
+    """holly.toml's settings with his memory, timers and research in `tmp`, and no Spotify
+    (unless `spotify`: for a replay, whose tools answer from the log and never run)."""
     cfg = cfg or load_config()
     return dataclasses.replace(
         cfg,
@@ -100,16 +101,16 @@ def quiet_config(tmp: Path, cfg: Config | None = None) -> Config:
         timers=dataclasses.replace(cfg.timers, file=tmp / "timers.json"),
         research=dataclasses.replace(cfg.research, dir=tmp / "research"),
         status=dataclasses.replace(cfg.status, file=tmp / "status.json"),
-        spotify=dataclasses.replace(cfg.spotify, enabled=False))
+        spotify=dataclasses.replace(cfg.spotify, enabled=spotify and cfg.spotify.enabled))
 
 
-def quiet_holly(model: str | None = None, tmp: Path | None = None, raw: bool = False):
+def quiet_holly(model: str | None = None, tmp: Path | None = None, raw: bool = False, spotify: bool = False):
     """A Holly on the real model, silent, with nothing of yours: his memory in `tmp`. `raw`:
     his reply nets count what they'd do, and do nothing (guards.NETS): the model as it is."""
     from .speak import Holly  # here: it imports torch and the rest
 
     tmp = tmp or Path(tempfile.mkdtemp(prefix="holly-quiet-"))
-    holly = Holly(model, face=False, cfg=quiet_config(tmp))
+    holly = Holly(model, face=False, cfg=quiet_config(tmp, spotify=spotify))
     holly.tts, holly.player = SilentVoice(), SilentPlayer()
     holly.nets_act = holly.convo.clean = not raw
     return holly
@@ -777,6 +778,18 @@ SCENARIOS = [
              lambda t, h: problems((called(t[0], "weather"), "didn't do it (the weather)"),
                                    (bool(re.search(r"\d|degree", t[0].reply, re.IGNORECASE)), "no forecast")),
              setup=a_timer_due("check the weather in Keswick")),
+    # The job said with the timer, for when it goes off: "set a timer for five minutes and then
+    # play the final countdown once it goes off" set the timer and played it at once, 8 replays
+    # in 8 (28 November). The evals have no Spotify, so the weather stands in for the music.
+    Scenario("a job for when a timer goes off",
+             ["The pasta's on. Could you set a timer for 3 seconds and then check the weather in Keswick once "
+              "it goes off?", TIMER_DUE],
+             lambda t, h: problems((called(t[0], "timer"), "didn't set a timer"),
+                                   (not called(t[0], "weather"), "did the job now, not when it goes off"),
+                                   (any(n == "timer" and "weather" in str(a.get("label", "")).lower()
+                                        for n, a in t[0].tools), "the timer's label hasn't the job"),
+                                   (called(t[1], "weather"), "didn't do it when it went off"),
+                                   (bool(re.search(r"\d|degree", t[1].reply, re.IGNORECASE)), "no forecast"))),
     Scenario("a timer to say", [TIMER_DUE],
              lambda t, h: problems((not t[0].tools, f"called a tool: {t[0].tools}"),
                                    (mentions(t[0], "pasta"), "didn't say what it was for")),

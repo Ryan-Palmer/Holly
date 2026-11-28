@@ -88,6 +88,14 @@ DUE_LABEL = re.compile(r"\bThe (?:timer|reminder) '(.*?)': it(?:'s due now| came
 # "check the weather in Keswick" and didn't, one time in four. Words alone took "go to Jo's
 # school play" and "search for my keys" for jobs too, so these are only asked about
 # (timers.to_do); if the model says so, his reply must call a tool (app/speak.py).
+# Something to do when a timer goes off, said with the timer: "set a timer for five minutes and
+# then play the final countdown once it goes off". Told only "set a timer labelled with what to
+# do" (timers.md), he set the timer and played it at once, 8 replays in 8 (28 November).
+WHEN_IT_GOES_OFF = re.compile(
+    r"\b(?:when|once|after|as soon as)\s+(?:it|the (?:timer|alarm|reminder)|that|they)"
+    r"(?:\s+(?:goes off|go off|has gone off|rings|ring|is up|are up|finishes|finish|is done|ends|end|comes? due)"
+    r"|['’]s\s+(?:up|done|gone off|due))\b",
+    re.IGNORECASE)
 ACTION_WORDS = re.compile(r"\b(?:play|put on|music|songs?|album|playlist|weather|forecast|news|headlines|"
                           r"time|look up|search|find out)\b", re.IGNORECASE)
 # Words that may be a status report asked for: then asked about (status.wants_report), since
