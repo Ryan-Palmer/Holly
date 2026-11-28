@@ -201,16 +201,18 @@ def when_finished(iso: str, now: datetime.datetime) -> str:
 
 
 def announcement(job: dict) -> str:
-    """What Holly is told, as the crew's turn, when a job is finished (or given up)."""
+    """What Holly is told, as the crew's turn, when a job is finished (or given up). Not its
+    summary: given it, with "don't give it yet", and his note to keep what a note says exactly
+    and give a tool's facts in full (persona/notes.toml's speaking_up), he read it out, then
+    asked if they'd like it (28 November, and a day or two before). If they would, the
+    research tool gives it him (app/research.md)."""
     if job["stage"] == "failed":
         return (f"[Your research on '{job['title']}' couldn't be finished: {job.get('error') or 'it went wrong'}. "
                 "Tell the crew, in a sentence or two, in your own words. Nobody has spoken: you're speaking up "
                 "by yourself.]")
     return (f"[Your research on '{job['title']}' is finished, and the report is written. Tell the crew it's "
-            "ready, in a sentence, and ask if they'd like a summary; don't give it yet. If they would, here it "
-            f"is: {job['summary']} Give it in two or three sentences in your own words, keeping the facts as "
-            "they are, then ask if they'd like you to open the report or talk them through it. Nobody has "
-            "spoken: you're speaking up by yourself.]")
+            "ready, in a sentence, and ask if they'd like a summary. Nobody has spoken: you're speaking up by "
+            "yourself.]")
 
 
 class Research:

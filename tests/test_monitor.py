@@ -152,3 +152,25 @@ def test_he_doesnt_open_it_when_told_not_to(make_holly, cfg, monkeypatch):
         c = dataclasses.replace(cfg, monitor=dataclasses.replace(cfg.monitor, port=8798, open=open_))
         make_holly(FakeLm(), cfg=c).start_monitor()
         assert len(started) == want
+
+
+def test_finished_reports_are_listed_and_open_as_pages(make_holly, cfg):
+    holly = make_holly(FakeLm())
+    d = holly.cfg.research.dir
+    for n, (title, file) in enumerate([("Puppy training basics", "puppy.md"), ("Budget espresso machines", "coffee.md")]):
+        (d / file).write_text(f"# {title}\n\n## Summary\nIt <b>works</b>.\n", encoding="utf-8")
+        holly.research.shelf.add({"id": file, "title": title, "request": "?", "stage": "done", "asked": f"2026-11-2{n}",
+                                  "finished": f"2026-11-2{n}T10:00:00", "file": file, "summary": "It works.",
+                                  "announced": True}, "It works.")
+    holly.research.shelf.add({"id": "away", "title": "Outside", "request": "?", "stage": "done", "asked": "2026-11-23",
+                              "finished": "2026-11-23T10:00:00", "file": "../memory.json", "summary": "",
+                              "announced": True}, "")
+    client = TestClient(monitor.app(holly.events.folder, cfg))
+    listed = client.get("/reports").json()
+    assert [r["title"] for r in listed] == ["Outside", "Budget espresso machines", "Puppy training basics"]  # newest first
+    assert client.get("/state").json()["reports"] == 3
+    page = client.get(f"/report/{listed[1]['n']}")
+    assert page.status_code == 200 and "<h1>Budget espresso machines</h1>" in page.text
+    assert "<b>works</b>" not in page.text  # a report's own HTML isn't run
+    assert client.get(f"/report/{listed[0]['n']}").status_code == 404  # only files in his research folder
+    assert client.get("/report/999").status_code == 404

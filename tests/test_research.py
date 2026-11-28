@@ -98,6 +98,7 @@ def test_a_job_from_start_to_finish(cfg, web):
     # Announced, then asked about.
     assert r.ready()["title"] == report["title"]
     assert "ask if they'd like a summary" in R.announcement(r.ready())
+    assert r.ready()["summary"] not in R.announcement(r.ready())  # given it, he read it out unasked
     r.announced(r.ready(), ok=True)
     assert r.ready() is None
     assert "Old houses need insulating" in r.handle({"action": "summary", "title": "the heat pump one"})

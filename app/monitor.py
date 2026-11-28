@@ -25,9 +25,13 @@ import threading
 import time
 from pathlib import Path
 
+import html
+import sqlite3
+
+from markdown_it import MarkdownIt
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse, StreamingResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from . import context, events as ev
@@ -41,10 +45,62 @@ def days(folder: Path) -> list[str]:
     return sorted((f.stem for f in folder.glob("*.jsonl")), reverse=True)
 
 
+def reports(cfg) -> list[dict]:
+    """His finished reports, newest first: from the report index, read only."""
+    path = cfg.research.dir / "reports.db"
+    if not path.exists():
+        return []
+    try:
+        db = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+        try:
+            rows = db.execute("SELECT n, title, request, summary, finished FROM reports WHERE stage = 'done' "
+                              "AND file IS NOT NULL ORDER BY finished DESC").fetchall()
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return []
+    return [dict(n=n, title=t or "", request=r or "", summary=s or "", finished=f or "") for n, t, r, s, f in rows]
+
+
+REPORT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{title}</title><style>
+:root {{ --bg: #020a05; --fg: #b6ffc8; --dim: #5aa874; --bright: #dcffe6; --line: #1c6b3c; --link: #8fdcff; }}
+body {{ margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 "Cascadia Mono", Consolas, monospace; }}
+main {{ max-width: 74ch; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-left)) 60px; }}
+h1, h2, h3 {{ color: var(--bright); line-height: 1.3; text-wrap: balance; }}
+h1 {{ letter-spacing: .06em; border-bottom: 1px solid var(--line); padding-bottom: 8px; }}
+h2 {{ margin-top: 1.8em; }} a {{ color: var(--link); }} li {{ margin: .3em 0; }}
+blockquote {{ border-left: 3px solid var(--line); margin-left: 0; padding-left: 14px; color: var(--dim); }}
+code {{ color: var(--bright); }} .meta {{ color: var(--dim); font-size: 12px; letter-spacing: .12em; }}
+</style></head><body><main><div class="meta">HOLLY · RESEARCH · {finished}</div>{body}</main></body></html>"""
+
+
+def report_page(cfg, n: int) -> str | None:
+    """A finished report, as a page; None if there's no such report."""
+    path = cfg.research.dir / "reports.db"
+    if not path.exists():
+        return None
+    db = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    try:
+        row = db.execute("SELECT title, file, finished FROM reports WHERE n = ? AND stage = 'done'", (n,)).fetchone()
+    finally:
+        db.close()
+    if not row or not row[1]:
+        return None
+    folder = cfg.research.dir.resolve()
+    file = (folder / row[1]).resolve()
+    if folder not in file.parents or not file.exists():  # only his own reports' files
+        return None
+    body = MarkdownIt("commonmark", {"html": False}).enable("table").render(file.read_text(encoding="utf-8"))
+    return REPORT_PAGE.format(title=html.escape(row[0] or "Report"), finished=html.escape((row[2] or "")[:16]
+                                                                                           .replace("T", " ")),
+                              body=body)
+
+
 def state(cfg) -> dict:
     """His notes and history (as kept, and as he's sent them), timers and research."""
     out: dict = dict(model=cfg.llm.model, context_length=cfg.llm.context_length, notes="", history=[], sent=[],
-                     timers=[], research=[], last_spoke=None)
+                     timers=[], research=[], last_spoke=None, reports=len(reports(cfg)))
     memory = cfg.persona.memory_file
     if memory and memory.exists():
         try:
@@ -111,8 +167,16 @@ def app(folder: Path, cfg, day: str | None = None) -> Starlette:
     async def listed(request: Request):
         return JSONResponse(days(folder) if folder.exists() else [])
 
+    async def finished(request: Request):
+        return JSONResponse(reports(cfg))
+
+    async def one(request: Request):
+        got = report_page(cfg, request.path_params["n"])
+        return HTMLResponse(got) if got else Response("No such report.", status_code=404)
+
     return Starlette(routes=[Route("/", page), Route("/events", stream), Route("/state", now),
-                             Route("/days", listed)])
+                             Route("/days", listed), Route("/reports", finished),
+                             Route("/report/{n:int}", one)])
 
 
 def exit_with(pid: int) -> None:

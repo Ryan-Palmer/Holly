@@ -20,6 +20,7 @@ dependencies = [
     "tzdata; sys_platform == 'win32'",  # time zones for the clock tool
     "starlette>=0.40",  # the monitor page (app/monitor.py)
     "uvicorn>=0.30",
+    "markdown-it-py>=3.0",  # his reports, shown by the monitor
 ]
 
 [project.optional-dependencies]

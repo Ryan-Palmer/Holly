@@ -126,6 +126,15 @@ aside li { padding: 4px 0; border-bottom: 1px dotted var(--line); }
 .notes li::before { content: "• "; color: var(--dim); }
 .notes .head { color: var(--dim); text-indent: 0; padding-left: 0; letter-spacing: .08em; padding-top: 10px; }
 .notes .head::before { content: ""; }
+.filter { width: 100%; font: inherit; color: var(--bright); background: var(--card); border: 1px solid var(--line-hi);
+  padding: 5px 8px; margin: 2px 0 6px; }
+.filter:focus { outline: none; border-color: var(--fg); box-shadow: 0 0 6px var(--glow); }
+.reports { max-height: 45vh; overflow-y: auto; }
+.reports li { padding: 6px 0; }
+.reports a { color: var(--bright); text-decoration: none; }
+.reports a:hover { color: var(--you); text-decoration: underline; }
+.reports .when { color: var(--faint); font-size: 11px; }
+.reports .gist { color: var(--dim); font-size: 12px; line-height: 1.45; margin-top: 2px; }
 #follow { position: fixed; right: calc(var(--side) + 24px); bottom: 16px; z-index: 40; }
 @media (max-width: 900px) { #follow { right: 16px; } }
 #follow[hidden] { display: none; }
@@ -422,18 +431,24 @@ function setLink(ok) {
   document.getElementById("link-text").textContent = ok ? "OPEN" : "LOST";
 }
 
-// The side panel: what's going on now, then his notes, then his history as he's sent it.
-const openSections = { status: true, timers: true, research: true, notes: true, history: false };
-function section(key, title, content) {
-  const s = el("section");
-  const d = el("details");
-  d.open = openSections[key];
-  d.addEventListener("toggle", () => { openSections[key] = d.open; });
-  const sum = el("summary");
-  sum.append(el("h2", "", title));
-  d.append(sum, ...content);
+// The side panel: research in progress first, to keep an eye on; then what's going on now,
+// his reports, notes and history. Built once,
+// each section's contents updated in place: redrawn whole every few seconds, the reports'
+// filter would lose what was typed in it.
+const sections = {};
+for (const [key, open] of [["research", true], ["status", true], ["timers", true], ["reports", true],
+                           ["notes", true], ["history", false]]) {
+  const s = el("section"), d = el("details"), sum = el("summary"), h = el("h2"), body = el("div");
+  d.open = open;
+  sum.append(h);
+  d.append(sum, body);
   s.append(d);
-  return s;
+  side.append(s);
+  sections[key] = { title: h, body };
+}
+function fill(key, title, ...content) {
+  sections[key].title.textContent = title;
+  sections[key].body.replaceChildren(...content);
 }
 function notesList(text) {
   const ul = el("ul", "notes");
@@ -445,6 +460,39 @@ function notesList(text) {
   }
   return ul;
 }
+
+// His finished reports: a filter over their titles, requests and summaries; each opens in
+// a tab of its own. Fetched again only when there's a new one.
+const filter = el("input", "filter");
+filter.type = "search";
+filter.placeholder = "type to filter";
+const reportList = el("ul", "reports");
+sections.reports.body.append(filter, reportList);
+let allReports = [], reportCount = -1;
+async function loadReports(count) {
+  if (count === reportCount) return;
+  try { allReports = await (await fetch("/reports")).json(); } catch { return; }
+  reportCount = count;
+  showReports();
+}
+function showReports() {
+  const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = allReports.filter(r => words.every(w => `${r.title} ${r.request} ${r.summary}`.toLowerCase().includes(w)));
+  sections.reports.title.textContent = `Reports (${words.length ? shown.length + " of " : ""}${allReports.length})`;
+  reportList.replaceChildren(...shown.map(r => {
+    const li = el("li");
+    const a = el("a", "", r.title || short(r.request, 60));
+    a.href = "/report/" + r.n;
+    a.target = "_blank";
+    a.rel = "noopener";
+    li.append(a, el("span", "when", "  " + r.finished.slice(0, 10)));
+    if (r.summary) li.append(el("div", "gist", short(r.summary, 150)));
+    return li;
+  }));
+  if (!shown.length) reportList.append(el("li", "empty", allReports.length ? "none match" : "none yet"));
+}
+filter.addEventListener("input", showReports);
+
 let sideTimer = null;
 function refreshSide() {
   clearTimeout(sideTimer);
@@ -454,19 +502,21 @@ function refreshSide() {
     const status = [kv([["model", s.model], ["last spoke", s.last_spoke ? s.last_spoke.replace("T", " ") : "—"],
       ["context", lastTokens ? `${lastTokens.toLocaleString()} of ${s.context_length.toLocaleString()} tokens` : "—"]])];
     if (lastTokens) status.push(gauge(lastTokens / s.context_length));
-    const timers = s.timers.length ? [el("ul")] : [el("div", "empty", "none set")];
-    s.timers.forEach(x => timers[0].append(el("li", "", `${x.label} · ${x.kind} · ${String(x.due).replace("T", " ").slice(0, 16)}`)));
-    const research = s.research.length ? [el("ul")] : [el("div", "empty", "none")];
-    s.research.slice(-6).reverse().forEach(j => research[0].append(el("li", "",
-      `${j.title || short(j.request, 50)} · ${j.finished ? "finished" : j.stage + ` · ${j.done} of ${j.questions} questions`}`)));
-    const history = [el("div", "empty", "as he's sent it: earlier lookups shortened, the nets' cuts left out")];
-    s.sent.forEach(m => history.push(message(m)));
-    side.replaceChildren(
-      section("status", "Status", status),
-      section("timers", `Timers and reminders (${s.timers.length})`, timers),
-      section("research", `Research (${s.research.length})`, research),
-      section("notes", `His notes (${words(s.notes)} words)`, s.notes ? [notesList(s.notes)] : [el("div", "empty", "none yet")]),
-      section("history", `His history (${s.sent.length} messages)`, history));
+    fill("status", "Status", ...status);
+    const timers = el("ul");
+    s.timers.forEach(x => timers.append(el("li", "", `${x.label} · ${x.kind} · ${String(x.due).replace("T", " ").slice(0, 16)}`)));
+    fill("timers", `Timers and reminders (${s.timers.length})`, s.timers.length ? timers : el("div", "empty", "none set"));
+    const research = el("ul");
+    s.research.forEach(j => {
+      const li = el("li", "", `${j.title || short(j.request, 50)} · ${j.stage}${j.questions ? ` · ${j.done} of ${j.questions} questions` : ""}`);
+      if (j.questions) li.append(gauge(j.done / j.questions));
+      research.append(li);
+    });
+    fill("research", `Research in progress (${s.research.length})`, s.research.length ? research : el("div", "empty", "none"));
+    loadReports(s.reports);
+    fill("notes", `His notes (${words(s.notes)} words)`, s.notes ? notesList(s.notes) : el("div", "empty", "none yet"));
+    fill("history", `His history (${s.sent.length} messages)`,
+         el("div", "empty", "as he's sent it: earlier lookups shortened, the nets' cuts left out"), ...s.sent.map(message));
   }, 150);
 }
 

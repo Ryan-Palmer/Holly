@@ -652,11 +652,18 @@ SCENARIOS = [
                                     "not the coffee machine report"),
                                    (not mentions(t[0], "board game", "ticket to ride", "carcassonne"),
                                     "gave the newest report"))),
-    Scenario("a report announced", [ANNOUNCE],
+    # Then the summary, only once they've said yes: given it with the note, he read it out and
+    # then asked if they'd like it (28 November).
+    Scenario("a report announced", [ANNOUNCE, "Yes, please."],
              lambda t, h: problems((mentions(t[0], "puppy", "puppies", "dog"), "didn't say which report"),
                                    ("?" in t[0].reply, "didn't ask about a summary"),
                                    (all(t == ("research", {"action": "list"}) for t in t[0].tools),
-                                    "called a tool (other than listing his research)")),
+                                    "called a tool (other than listing his research)"),
+                                   (not mentions(t[0], "daily", "session", "reward", "crate"),
+                                    "gave the summary before they'd said yes"),
+                                   (called(t[1], "research"), "didn't look the summary up"),
+                                   (mentions(t[1], "daily", "session", "reward", "crate"),
+                                    "didn't give the summary")),
              setup=a_finished_report),
     # His memory of Red Dwarf: the ship's records, not made up, so only where they're built.
     # Follow-ups after a recall, after a long talk (as in real use). What's checked is that
