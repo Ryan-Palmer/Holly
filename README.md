@@ -107,6 +107,20 @@ shows what it makes of each pause. Settings: `[listen]` in `holly.toml`.
 
 Typed, `/reset` clears his memory and `/quit` leaves.
 
+**From your phone.** Steam Link streams him to a phone on the home network:
+his face, his voice, and your phone's mic back to him. In Steam, add Holly
+as a non-Steam game with the target `.venv\Scripts\python.exe`, start in the
+repo, and these launch options:
+
+```
+-m app.listen --mic "Steam Streaming" --full-screen
+```
+
+Turn the microphone on in the Steam Link app's settings. The phone's mic
+reaches Holly as "Steam Streaming Microphone", which is silent when no phone
+is connected, so keep `--mic` on this launcher only. A desktop start without
+it uses your usual mic.
+
 ## Features
 
 - **Conversation.** He answers in character, in one to three sentences,
