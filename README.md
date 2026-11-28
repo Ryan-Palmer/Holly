@@ -323,11 +323,13 @@ labelled by whether you went on. They're your voice, so they stay out of
 git. Run it before changing the model or its settings.
 
 **Watching him work.** Holly starts a monitor page with him, at
-http://127.0.0.1:8765, and opens it in your browser. A page follows each turn as it happens: what you
-said, the side checks' answers, the request he was sent, each tool call and
-its answer, what he said, any net that fired, and the times and tokens.
-Each card shows a line, and opens for the detail. Beside it are his notes,
-his history as he's sent it, timers and research. It reads the event log and
+http://127.0.0.1:8765, and opens it in your browser. It follows the
+conversation as it happens, coloured by who: you, Holly, each tool call and
+its reply. Each card shows what was said and the main numbers (how long it
+took, the tokens used, any net that fired), and opens for the rest: the side
+checks' answers, the request he was sent with its notes, every timing. Beside
+it are his status, timers, research, notes and history as he's sent it, and
+the divider between them drags. It reads the event log and
 his memory files, in a process of its own, so it can't slow him, and it
 closes when he does. The day picker shows earlier days. It listens on this
 PC only, as it shows your conversations. Settings are under `[monitor]` in
