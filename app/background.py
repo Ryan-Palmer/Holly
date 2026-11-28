@@ -41,18 +41,30 @@ class Background:
         self.notes_retry_at = 0.0  # after a failed try, not before this
         self.researching: asyncio.Task | None = None  # research steps
         self.research_retry_at = 0.0
+        self.events = None  # his event log (app/events.py), for the monitor: Holly's, if he has one
+        self.asleep = False
+
+    def _log(self, kind: str, **data) -> None:
+        if self.events:
+            self.events.live(kind, **data)
 
     # Starting and stopping --------------------------------------------------
 
     def doze(self) -> None:
         """He's asleep: start whatever's due, if it isn't under way. Notes first;
         research waits for them."""
+        if not self.asleep:
+            self.asleep = True
+            self._log("doze")
         self.start_notes()
         self.start_research()
 
     def wake(self) -> None:
         """Someone's speaking, or he's about to: drop notes being written, and the
         research step in hand. Both are done again at his next sleep."""
+        if self.asleep:
+            self.asleep = False
+            self._log("wake")
         if self.notes and self.writing_notes:
             # Not finished: the history is left as it was. The reread after the notes
             # can't be stopped, and costs nothing extra: the reply would reread anyway.
@@ -119,6 +131,8 @@ class Background:
                 await asyncio.to_thread(self.archive.warm)
             except Exception as e:
                 note(f"couldn't embed the archive: {e!r}")
+        self._log("fold", label=label, exchanges=exchanges, tokens_before=before, tokens_after=convo.tokens(),
+                  write_s=round(t1 - t0, 1), reread_s=round(time.perf_counter() - t1, 1), notes=notes)
         print(f"{DIM}  ({label}: folded {exchanges} exchanges into his notes, ~{len(notes) // 4} tokens; "
               f"history ~{before:,} -> ~{convo.tokens():,} tokens; {t1 - t0:.1f} s to write, "
               f"{time.perf_counter() - t1:.1f} s to reread)\n  {context_report(self.cfg, convo, prompt)}{RESET}",
@@ -146,7 +160,9 @@ class Background:
     async def _research(self) -> None:
         while self.research.has_work() and not self.notes_due():
             await self.keep_loaded()  # each step: a crash may come in the middle of a job
-            note(f"research {await self.research.step()}")
+            done = await self.research.step()
+            self._log("research", step=done)
+            note(f"research {done}")
         if not self.research.has_work():
             # All done: his own prompt back into LM Studio's cache, for his next reply.
             await self.lm.prewarm(self.convo.messages_for(), self.model, self.tools)

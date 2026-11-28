@@ -320,6 +320,16 @@ old 400 ms rule. Save them with `python -m app.turn --save data/turn_clips`,
 labelled by whether you went on. They're your voice, so they stay out of
 git. Run it before changing the model or its settings.
 
+**Watching him work.** `python -m app.monitor`, then open
+http://127.0.0.1:8765. A page follows each turn as it happens: what you
+said, the side checks' answers, the request he was sent, each tool call and
+its answer, what he said, any net that fired, and the times and tokens.
+Each card shows a line, and opens for the detail. Beside it are his notes,
+his history as he's sent it, timers and research. It reads the event log and
+his memory files, so it can be started and stopped while he runs, and the
+day picker shows earlier days. It listens on this PC only (`--host` to
+change that, though it shows your conversations).
+
 **Replaying a turn.** Holly writes every turn to `data/events/`, one file a
 day. Each turn has what he was sent, what he wrote, his tools' answers, the
 side checks' answers and the nets that fired. `--forget`, `--reset` and

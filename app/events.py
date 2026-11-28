@@ -12,6 +12,12 @@ data/events/2026-11-28.jsonl, beside his memory. Each line is an event (JSON):
 - "turn": the turn whole, at its end: what was said, the side checks' answers, his tools'
   answers, what was said aloud and what was kept, the nets that fired, the times.
 
+And as they happen, for the monitor (app/monitor.py), each small: "heard" (the line, and
+how long hearing it took), "check" (a side check's answer), "wrote" (a request's reply,
+and why it was asked again), "tool" and "tool_result", "said" (a sentence, as it goes to
+his voice), "net", and his background work: "fold" (talk folded into his notes),
+"research" (a step), "doze" and "wake". Replays read only the summary.
+
 Any turn can be rebuilt from this (state_before) and replayed on the real model with the
 same notes, the same tools' answers and the same day (app/replay.py). Replaying his real
 history found why he said the weather again and again; this makes it a command rather
@@ -101,6 +107,10 @@ class EventLog:
         event = dict(kind="request", session=self.session, turn=turn, at=now(), messages=ids, choice=choice)
         self._write([*out, event])
         return event
+
+    def live(self, kind: str, turn: int | None = None, **data) -> None:
+        """A small event, as it happens (the monitor's)."""
+        self._write([dict(kind=kind, session=self.session, at=now(), turn=turn, **data)])
 
     def turn(self, event: dict, recorded: list[dict]) -> None:
         out: list[dict] = []

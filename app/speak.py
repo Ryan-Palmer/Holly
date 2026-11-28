@@ -209,6 +209,7 @@ class Holly:
         # (_decide), so his request is the one he was sent. None: asked.
         self.replaying: dict | None = None
         self._turn: dict = {}  # this turn's event, filled as it goes
+        self.background.events = self.events  # his folds and research steps, for the monitor
 
     async def _decide(self, name: str, fn, *args):
         """A side check's answer (fn(*args), in a worker thread), kept with the turn; or,
@@ -218,6 +219,7 @@ class Holly:
         else:
             got = await asyncio.to_thread(fn, *args)
         self._turn.setdefault("decisions", {})[name] = got
+        self.events.live("check", self.turns, name=name, answer=got)
         return got
 
     def _log_empty(self, user: str, called: set[str], raw: str, timing) -> None:
@@ -238,6 +240,7 @@ class Holly:
     def fired(self, net: str) -> bool:
         """Count a net firing; True if it's to act."""
         self.nets[net] += 1
+        self.events.live("net", self.turns, name=net, acted=self.nets_act)
         return self.nets_act
 
     def voice_name(self) -> str:
@@ -348,6 +351,8 @@ class Holly:
         times = times or TurnTimes(start=time.perf_counter())
         self.turns += 1
         self.events.before_turn(self.convo)
+        self.events.live("heard", self.turns, said=user,
+                         heard_ms=round((times.transcribed - times.start) * 1000) if times.transcribed else None)
         self._turn = dict(turn=self.turns, at=datetime.datetime.now().isoformat(timespec="seconds"),
                           model=self.model, nets_act=self.nets_act, said=user, replies=[], tools=[])
         nets_before = Counter(self.nets)  # this turn's, for the counts kept (app/nets.py)
@@ -443,6 +448,7 @@ class Holly:
                     return
                 sentence = " ".join(kept)
                 spoken.append(sentence)
+                self.events.live("said", self.turns, sentence=sentence)
                 times.first_sentence = times.first_sentence or time.perf_counter()
                 await sentences.put(sentence)
 
@@ -505,6 +511,7 @@ class Holly:
                             break
                         await say(sentence)
                 wrote["redo"] = redo
+                self.events.live("wrote", self.turns, **wrote)
                 if redo:
                     # Not said: asked again, with a tool required if he claimed one.
                     print(f"\n{DIM}  ({redo}: not said; asking again){RESET}", flush=True)
@@ -535,7 +542,11 @@ class Holly:
                     if not self.toolbox.local(call["name"]):  # instant and local: no limit
                         lookups += 1
                     called.add(call["name"])
+                    self.events.live("tool", self.turns, name=call["name"], arguments=call["arguments"])
+                    t0 = time.perf_counter()
                     result = await self.toolbox.run(call, turn, lookups)
+                    self.events.live("tool_result", self.turns, name=call["name"], result=result,
+                                     ms=round((time.perf_counter() - t0) * 1000))
                     self._turn["tools"].append(dict(name=call["name"], arguments=call["arguments"], result=result))
                     messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
                     if result.startswith(status.REPORTS):  # a new report: not the last one again
@@ -588,7 +599,13 @@ class Holly:
         times.first_played = self.player.first_played
         times.first_voice = self.player.first_voice
         times.underruns = self.player.underruns
-        self._turn.update(spoken=spoken, times=dict(report=times.report(), context_tokens=times.context_tokens))
+        self._turn.update(spoken=spoken, times=dict(
+            report=times.report(), context_tokens=times.context_tokens, context_length=self.cfg.llm.context_length,
+            **{k: round((v - times.start) * 1000) if v else None
+               for k, v in dict(heard=times.transcribed, first_token=times.first_token,
+                                first_sentence=times.first_sentence, first_sound=times.first_played,
+                                first_voice=times.first_voice, done=time.perf_counter()).items()},
+            searching=round(times.search_ms)))
         if failed:  # not kept: half a turn would confuse the next one
             print()
             times.failed = True
@@ -629,6 +646,7 @@ class Holly:
         else:
             got = await context.memory_for(self, user)
         self._turn.setdefault("decisions", {})["memory"] = got
+        self.events.live("check", self.turns, name="memory", answer=got)
         return got
 
     def _warm_archive(self) -> None:

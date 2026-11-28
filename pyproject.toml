@@ -18,6 +18,8 @@ dependencies = [
     "ddgs>=9.16",
     "spotipy>=2.25",  # the Spotify tool
     "tzdata; sys_platform == 'win32'",  # time zones for the clock tool
+    "starlette>=0.40",  # the monitor page (app/monitor.py)
+    "uvicorn>=0.30",
 ]
 
 [project.optional-dependencies]
