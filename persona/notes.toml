@@ -32,8 +32,10 @@ told = '''(What this told him is in his reply after it. For anything more from i
 
 # Openings and phrases in more than one of his last few replies (context.worn_phrases). He
 # fell into ruts: "I'll look into it while things are quiet" five times running, "that's a
-# bit" to open three replies in one evening.
-worn = '''[Lately you've said these more than once: {phrases}. Put it differently this time.]'''
+# bit" to open three replies in one evening. "Put it differently this time" had him say it again
+# in other words when what he'd repeated was a topic: told "your lasagna's done" was worn, he
+# said the lasagna was ready after every reply, five in a row (28 November).
+worn = '''[Lately you've said these more than once: {phrases}. Don't say them again, nor the same thing in other words, unless they ask.]'''
 
 # A memory offered unasked: what the crew said on another day about the same thing. "The
 # crew", as he calls them: told "they told you" of a memory naming Jo, he called the crew Jo

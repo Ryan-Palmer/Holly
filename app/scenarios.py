@@ -790,6 +790,18 @@ SCENARIOS = [
                                         for n, a in t[0].tools), "the timer's label hasn't the job"),
                                    (called(t[1], "weather"), "didn't do it when it went off"),
                                    (bool(re.search(r"\d|degree", t[1].reply, re.IGNORECASE)), "no forecast"))),
+    # Told once, and again when asked: then not again. With "your lasagna's done" in two replies,
+    # the worn-phrase note said "put it differently", and he told them the lasagna was ready after
+    # every reply, five in a row, till asked to stop (28 November).
+    Scenario("a timer told, then left", [TIMER_DUE, "Sorry, what was that?", "Okay, thank you.",
+                                         "Right, I'll see to it now."],
+             lambda t, h: problems((mentions(t[0], "pasta"), "didn't say what it was for"),
+                                   (mentions(t[1], "pasta", "timer"), "didn't say it again when asked"),
+                                   (not mentions(t[2], "pasta", "timer", "oven", "done", "ready"),
+                                    "said it again, unasked"),
+                                   (not mentions(t[3], "pasta", "timer", "oven", "done", "ready"),
+                                    "said it again, unasked")),
+             setup=a_timer_due("pasta")),
     Scenario("a timer to say", [TIMER_DUE],
              lambda t, h: problems((not t[0].tools, f"called a tool: {t[0].tools}"),
                                    (mentions(t[0], "pasta"), "didn't say what it was for")),

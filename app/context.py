@@ -279,6 +279,7 @@ class Request:
     choice: str | None  # "required": he must call a tool
     required: str | None  # what to send for one, if the model takes it (cfg.llm.tool_choice)
     taken_up: bool | None
+    offered: str | None  # the tool an offer taken up needs (offers.offered_tool), if it can say
     held: bool  # answering his search-or-report question
     counting: bool  # timers going as it starts
     memory: str  # a memory offered, "" if none
@@ -302,10 +303,11 @@ async def prepare(holly, user: str) -> Request:
     asked = len(messages)
     # Taken up: which tool, from what he offered (offers.offered_tool), named in his request,
     # as "required" alone can't: left to choose, a search taken up started a report.
-    if took_up and (tool := await holly._decide(
+    offered = None
+    if took_up and (offered := await holly._decide(
             "offered_tool", offers.offered_tool, holly.lm, holly.model, last_reply(holly.convo.history), user,
             set(holly.toolbox.by_name), last_tools(holly.convo.history))):
-        messages = with_note(messages, asked, notes.taken_up_tool.format(tool=tool))
+        messages = with_note(messages, asked, notes.taken_up_tool.format(tool=offered))
     # A job for when a timer goes off, said with the timer: for then, not now (Notes.when_it_goes_off).
     if not user.startswith("[") and "timer" in holly.toolbox and guards.WHEN_IT_GOES_OFF.search(user):
         messages = with_note(messages, asked, notes.when_it_goes_off)
@@ -320,7 +322,10 @@ async def prepare(holly, user: str) -> Request:
     # model honours it: else a retry is just asked again.)
     toolbox = holly.toolbox
     required = "required" if holly.cfg.llm.tool_choice else None
-    choice = (required if took_up
+    # Taken up, only if the offer needs a tool it can name: "What's on your mind?" / "Well, yeah,
+    # sort of, help me" was judged taken up, nothing could be named, and made to call a tool, he
+    # started research on "the user wants me to do some research but hasn't said what" (28 November).
+    choice = (required if offered
               or (held and "research" in toolbox and guards.REPORT_WANTED.search(user)) else None)
     # A status report, with one already in his history: he gave one without the tool,
     # three times in three, made up or the last one again; with none, he called it
@@ -356,7 +361,7 @@ async def prepare(holly, user: str) -> Request:
                 last = messages[asked - 1]
                 messages = [*messages[:asked - 1], {**last, "content": last["content"].replace(f"\n[{memory}]", "")}]
                 memory = ""
-    return Request(messages, asked, choice, required, took_up, held, counting, memory)
+    return Request(messages, asked, choice, required, took_up, offered, held, counting, memory)
 
 
 # What's kept --------------------------------------------------------------------------

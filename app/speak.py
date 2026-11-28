@@ -457,7 +457,7 @@ class Holly:
                                                               req.memory)
             lookups = 0  # slow tools called this reply
             turn = Turn(user, self.turns, times, lambda kind: self._say_filler(times, kind),
-                        req.held or bool(req.taken_up), self.convo.crew_lines, lambda: self.convo.memory)
+                        req.held or req.offered == "research", self.convo.crew_lines, lambda: self.convo.memory)
             retried = False  # a reply was dropped part-way and asked again (once a turn)
 
             def told() -> list[str]:

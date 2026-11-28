@@ -35,8 +35,8 @@ YES: their reply says yes to, or chooses, something he offered or asked about do
 that needs one of his tools ("yes, please", "go on then", "get it now", "a proper report", "later's fine", \
 "yes, set it", "yes, that one", "talk me through it").
 NO: anything else: no, not now, that's enough; their own news, a remark, or carrying on as if he hadn't \
-offered; a new question or request of their own, not what he offered; or yes to something needing none of \
-his tools.
+offered; a new question or request of their own, not what he offered; yes to his asking what they want \
+("what's on your mind?"), which offers nothing yet; or yes to something needing none of his tools.
 Reply with one word: YES or NO."""
 
 

@@ -224,6 +224,8 @@ def test_taking_him_up_on_research_he_offered_starts_it(make_holly):
     from app import offers
 
     def side(system, user):
+        if system == offers.OFFERED_TOOL_PROMPT:
+            return "research"
         return "YES" if system == offers.TAKEN_UP_PROMPT and user.endswith("They reply: Yes, please.") else ""
 
     lm = FakeLm(["I can do a proper research job on it if you want.", [START], "It's in hand."], side=side)
@@ -243,11 +245,26 @@ def test_taking_him_up_on_anything_he_offered_has_him_do_it(make_holly):
 
     lm = FakeLm(["Want me to set a timer for the pasta?",
                  [("timer", {"action": "set", "duration": "10 minutes", "label": "pasta"})], "Set. Ten minutes."],
-                side=lambda system, user: "YES" if system == offers.TAKEN_UP_PROMPT else "")
+                side=lambda system, user: {offers.TAKEN_UP_PROMPT: "YES", offers.OFFERED_TOOL_PROMPT: "timer"}.get(
+                    system, ""))
     holly = make_holly(lm)
     respond(holly, "The pasta's on.", "Go on then, ten minutes.")
     assert lm.requests[1]["tool_choice"] == "required"
     assert [t["label"] for t in holly.timers.items] == ["pasta"]
+
+
+def test_taken_up_but_no_tool_to_name_calls_none(make_holly):
+    """"What's on your mind?" / "Well, yeah, sort of, help me": judged taken up, with no tool the
+    offer needs, he was made to call one anyway, and started research on nothing (28 November).
+    Not made to, he asks what; and research isn't let start as their choice."""
+    from app import offers
+
+    lm = FakeLm(["What's on your mind? Or is it just another thing for me to do?", "Go on, then: what?"],
+                side=lambda system, user: "YES" if system == offers.TAKEN_UP_PROMPT else "NONE")
+    holly = make_holly(lm)
+    respond(holly, "Hey, can you do me some research please?", "Well, yeah, sort of, help me")
+    assert lm.requests[1]["tool_choice"] is None and not holly.research.jobs
+    assert holly.convo.notes.taken_up_tool.split("{")[0] not in lm.requests[1]["messages"][-1]["content"]
 
 
 def test_turning_research_down_isnt_taking_it_up(make_holly):

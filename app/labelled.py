@@ -272,6 +272,10 @@ TAKEN_UP_LINES: list[tuple[tuple[str, str], bool]] = [
     (("About time. Do you want a recipe for that lasagne now, then?", "I start in January. I'm so excited."), False),
     (("Science — A comet is coming this weekend and bees can apparently count. Not much to do, is there?",
       "Can you tell me more about the comet story?"), False),
+    # His question what they want isn't an offer: taken for yes, he was made to start research on
+    # nothing (28 November).
+    (("What's on your mind? Or is it just another thing for me to do while you sit there?",
+      "Well, yeah, sort of, but it'd be very nice if you could help me"), False),
 ]
 
 
