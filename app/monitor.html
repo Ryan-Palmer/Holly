@@ -6,10 +6,15 @@
 <title>Holly Monitor</title>
 <style>
 :root {
-  --bg: #020a05; --panel: #04140b; --card: #061c10; --line: #0f3d22; --line-hi: #1c6b3c;
-  --fg: #9dffb8; --dim: #4f9b67; --faint: #2c6141; --bright: #d9ffe4;
-  --you: #8fe3ff; --tool: #6fe0d0; --warn: #ffbf47; --bad: #ff6a5c; --glow: rgba(120, 255, 160, .45);
+  --bg: #020a05; --panel: #03120a; --card: #061a0f; --line: #0f3d22; --line-hi: #1c6b3c;
+  --fg: #9dffb8; --dim: #5aa874; --faint: #2f6a46; --bright: #dcffe6;
+  --you: #8fdcff; --you-bg: #06192a; --you-line: #1b4f6e;
+  --holly: #b6ffc8; --holly-bg: #072613; --holly-line: #2b8a4f;
+  --call: #ffd479; --call-bg: #1f1a08; --call-line: #6b5520;
+  --reply: #c9a6ff; --reply-bg: #170f26; --reply-line: #4d3780;
+  --event: #e3e98a; --warn: #ffb347; --bad: #ff6a5c; --glow: rgba(120, 255, 160, .4);
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, "Lucida Console", monospace;
+  --side: 400px;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -17,14 +22,12 @@ body {
   margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.5 var(--mono);
   display: grid; grid-template-rows: auto 1fr; overflow: hidden;
 }
-/* The screen: scanlines and a faint vignette over everything, never in the way. */
-body::after {
+body::after {  /* the screen: scanlines and a faint vignette, never in the way */
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px),
-              radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px),
+              radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.5) 100%);
 }
 ::selection { background: var(--line-hi); color: var(--bright); }
-a { color: var(--tool); }
 
 header {
   display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
@@ -32,105 +35,103 @@ header {
   border-bottom: 1px solid var(--line-hi); background: linear-gradient(#072314, var(--bg));
 }
 .mast { display: flex; align-items: baseline; gap: 12px; }
-.mast h1 {
-  margin: 0; font-size: 26px; letter-spacing: .38em; color: var(--bright);
-  text-shadow: 0 0 6px var(--glow), 0 0 18px var(--glow);
-}
+.mast h1 { margin: 0; font-size: 26px; letter-spacing: .38em; color: var(--bright); text-shadow: 0 0 6px var(--glow), 0 0 18px var(--glow); }
 .mast span { color: var(--dim); letter-spacing: .2em; font-size: 11px; text-transform: uppercase; }
 .lights { display: flex; gap: 14px; flex-wrap: wrap; margin-left: auto; align-items: center; }
 .light { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .12em; color: var(--dim); }
-.light i { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); box-shadow: none; }
+.light i { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
 .light.on i { background: var(--fg); box-shadow: 0 0 8px var(--fg); }
-.light.amber i { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 .light.red i { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
 .light b { color: var(--fg); font-weight: normal; }
-select, button {
-  font: inherit; font-size: 11px; color: var(--fg); background: var(--card); border: 1px solid var(--line-hi);
-  padding: 3px 8px; letter-spacing: .08em; cursor: pointer;
-}
-button:hover, select:hover { border-color: var(--fg); }
+select { font: inherit; font-size: 11px; color: var(--fg); background: var(--card); border: 1px solid var(--line-hi); padding: 3px 8px; }
+button { font: inherit; font-size: 11px; color: var(--fg); background: var(--card); border: 1px solid var(--line-hi); padding: 4px 10px; cursor: pointer; }
 
-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
-#feed { overflow-y: auto; padding: 14px max(16px, env(safe-area-inset-left)) 60px; min-width: 0; }
-aside { border-left: 1px solid var(--line-hi); background: var(--panel); overflow-y: auto; padding: 12px 16px 40px; min-width: 0; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 7px var(--side); min-height: 0; }
+#feed { overflow-y: auto; padding: 14px max(16px, env(safe-area-inset-left)) 70px; min-width: 0; }
+#divider { cursor: col-resize; background: var(--line); border-left: 1px solid var(--line-hi); }
+#divider:hover, #divider.drag { background: var(--line-hi); }
+aside { background: var(--panel); overflow-y: auto; padding: 12px 16px 40px; min-width: 0; }
 @media (max-width: 900px) {
   body { overflow: auto; display: block; }
   main { grid-template-columns: 1fr; }
+  #divider { display: none; }
   #feed { overflow: visible; }
-  aside { border-left: 0; border-top: 1px solid var(--line-hi); }
+  aside { border-top: 1px solid var(--line-hi); }
 }
 
-.turn { margin: 0 0 18px; border-left: 2px solid var(--line); padding-left: 12px; }
-.turn.live { border-left-color: var(--fg); }
-.turn > .head {
-  display: flex; gap: 12px; align-items: baseline; color: var(--dim); font-size: 11px; letter-spacing: .16em;
-  text-transform: uppercase; margin-bottom: 6px;
-}
-.turn > .head .cmd { margin-left: auto; text-transform: none; letter-spacing: 0; color: var(--faint); cursor: copy; }
-.turn > .head .cmd:hover { color: var(--fg); }
+/* A turn: a thin rule with its time, then the conversation as it went. */
+.turn { margin: 0 0 16px; }
+.rule { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 11px; letter-spacing: .12em; margin: 6px 0; }
+.rule::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.rule .cmd { order: 2; letter-spacing: 0; cursor: copy; }
+.rule .cmd:hover { color: var(--fg); }
 
-.card {
-  background: var(--card); border: 1px solid var(--line); margin: 5px 0; min-width: 0;
-}
-.card > summary, .card > .row {
-  display: flex; gap: 10px; align-items: baseline; padding: 5px 10px; cursor: pointer; list-style: none; min-width: 0;
-}
-.card > .row { cursor: default; }
+.card { border: 1px solid var(--line); border-left-width: 3px; margin: 6px 0; background: var(--card); min-width: 0; }
+.card > summary, .card > .row { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 6px 10px; list-style: none; min-width: 0; }
+.card > summary { cursor: pointer; }
 .card > summary::-webkit-details-marker { display: none; }
-.card > summary::before { content: "▸"; color: var(--faint); width: 10px; flex: none; }
-.card[open] > summary::before { content: "▾"; }
-.card > .row::before { content: ""; width: 10px; flex: none; }
-.tag {
-  flex: none; width: 66px; font-size: 10px; letter-spacing: .14em; color: var(--dim); padding-top: 1px;
-}
-.sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
-.sum .note { color: var(--dim); }
-.meta { margin-left: auto; flex: none; color: var(--faint); font-size: 11px; padding-left: 8px; }
-.body { padding: 4px 12px 10px 30px; border-top: 1px dashed var(--line); min-width: 0; }
-pre, .text { white-space: pre-wrap; word-break: break-word; margin: 6px 0; color: var(--bright); }
-pre { font: inherit; }
+.who { flex: none; width: 104px; white-space: nowrap; font-size: 10px; letter-spacing: .16em; padding-top: 2px; }
+.card > summary .who::before { content: "▸ "; color: var(--faint); }
+.card[open] > summary .who::before { content: "▾ "; }
+.card > .row .who::before { content: "  "; white-space: pre; }
+.text { flex: 1 1 260px; min-width: 0; white-space: pre-wrap; word-break: break-word; }
+.meta { margin-left: auto; flex: none; color: var(--faint); font-size: 11px; padding-left: 10px; text-align: right; }
+.chips { display: inline; }
+.chip { display: inline-block; font-size: 10px; letter-spacing: .08em; border: 1px solid currentColor; padding: 0 5px; margin-left: 6px; color: var(--warn); white-space: nowrap; }
+.body { padding: 6px 12px 10px 124px; border-top: 1px dashed var(--line); min-width: 0; }
+@media (max-width: 600px) { .who { width: 64px; } .body { padding-left: 14px; } }
 
-.you { border-color: #14455a; }
-.you .tag, .you .sum { color: var(--you); }
-.you .sum { white-space: normal; }
-.holly .tag { color: var(--fg); }
-.holly .sum { color: var(--bright); white-space: normal; text-shadow: 0 0 5px var(--glow); }
-.tool .tag { color: var(--tool); }
-.net { border-color: #5a4310; }
-.net .tag, .net .sum { color: var(--warn); }
-.flag { color: var(--warn); }
-.bad { border-color: #5d201b; }
-.bad .tag, .bad .sum { color: var(--bad); }
-.bg { opacity: .8; border-style: dashed; }
-.bg .tag { color: var(--faint); }
-
-.notes-hl { color: var(--warn); }
-.msg { border-left: 2px solid var(--line); padding: 2px 0 2px 8px; margin: 6px 0; }
-.msg .role { font-size: 10px; letter-spacing: .14em; color: var(--dim); }
-.msg.user { border-left-color: #14455a; } .msg.user .role { color: var(--you); }
-.msg.tool { border-left-color: #145a52; } .msg.tool .role { color: var(--tool); }
-.msg.system .role { color: var(--faint); }
-.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 6px 0; }
-.kv dt { color: var(--dim); } .kv dd { margin: 0; color: var(--bright); word-break: break-word; }
-.gauge { height: 6px; background: var(--line); margin: 6px 0 2px; position: relative; overflow: hidden; }
-.gauge > i { position: absolute; inset: 0 auto 0 0; background: var(--fg); box-shadow: 0 0 8px var(--fg); }
-.gauge.amber > i { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
-.cursor::after { content: "█"; animation: blink 1s steps(1) infinite; margin-left: 2px; color: var(--fg); }
+.you { border-color: var(--you-line); background: var(--you-bg); }
+.you .who, .you .text { color: var(--you); }
+.event { border-color: #4a4f1f; } .event .who, .event .text { color: var(--event); }
+.holly { border-color: var(--holly-line); background: var(--holly-bg); }
+.holly .who { color: var(--fg); }
+.holly .text { color: var(--holly); text-shadow: 0 0 5px var(--glow); }
+.call { border-color: var(--call-line); background: var(--call-bg); margin-left: 24px; }
+.call .who, .call .text { color: var(--call); }
+.reply { border-color: var(--reply-line); background: var(--reply-bg); margin-left: 24px; }
+.reply .who, .reply .text { color: var(--reply); }
+.bad { border-color: #6d2620; } .bad .who, .bad .text { color: var(--bad); }
+.bg { border-style: dashed; opacity: .85; } .bg .who { color: var(--faint); } .bg .text { color: var(--dim); }
+.pending .text::after { content: " █"; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 
-aside h2 {
-  font-size: 11px; letter-spacing: .24em; color: var(--dim); font-weight: normal; margin: 16px 0 6px;
-  border-bottom: 1px solid var(--line); padding-bottom: 3px; text-transform: uppercase;
-}
-aside h2:first-child { margin-top: 0; }
+h3 { font-size: 10px; letter-spacing: .18em; color: var(--dim); font-weight: normal; margin: 10px 0 4px; text-transform: uppercase; }
+pre { font: inherit; white-space: pre-wrap; word-break: break-word; margin: 4px 0; color: var(--bright); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 4px 0; }
+.kv dt { color: var(--dim); } .kv dd { margin: 0; color: var(--bright); word-break: break-word; }
+.note-line { color: var(--warn); }
+.msg { border-left: 3px solid var(--line); padding: 3px 0 3px 9px; margin: 5px 0; }
+.msg .role { font-size: 10px; letter-spacing: .16em; }
+.msg.user { border-color: var(--you-line); } .msg.user .role, .msg.user pre { color: var(--you); }
+.msg.assistant { border-color: var(--holly-line); } .msg.assistant .role { color: var(--fg); } .msg.assistant pre { color: var(--holly); }
+.msg.call { border-color: var(--call-line); } .msg.call .role, .msg.call pre { color: var(--call); }
+.msg.tool { border-color: var(--reply-line); } .msg.tool .role, .msg.tool pre { color: var(--reply); }
+.msg.system .role { color: var(--faint); } .msg.system pre { color: var(--dim); }
+details.more > summary { cursor: pointer; color: var(--dim); margin: 6px 0; }
+.gauge { height: 6px; background: var(--line); margin: 6px 0 2px; position: relative; overflow: hidden; }
+.gauge > i { position: absolute; inset: 0 auto 0 0; background: var(--fg); box-shadow: 0 0 8px var(--fg); }
+.gauge.full > i { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+
+aside section { margin-bottom: 14px; }
+aside h2 { font-size: 11px; letter-spacing: .22em; color: var(--dim); font-weight: normal; margin: 0 0 6px; border-bottom: 1px solid var(--line); padding-bottom: 3px; text-transform: uppercase; }
+aside details > summary { list-style: none; cursor: pointer; }
+aside details > summary::-webkit-details-marker { display: none; }
+aside details > summary h2::before { content: "▾ "; }
+aside details:not([open]) > summary h2::before { content: "▸ "; }
 aside .empty { color: var(--faint); }
 aside ul { list-style: none; margin: 0; padding: 0; }
-aside li { padding: 3px 0; border-bottom: 1px dotted var(--line); }
-aside details > summary { cursor: pointer; color: var(--dim); }
-#follow { position: fixed; right: 400px; bottom: 16px; z-index: 40; }
+aside li { padding: 4px 0; border-bottom: 1px dotted var(--line); }
+.notes li { padding: 6px 0 6px 14px; text-indent: -14px; color: var(--bright); line-height: 1.6; font-size: 13px; }
+.notes li::before { content: "• "; color: var(--dim); }
+.notes .head { color: var(--dim); text-indent: 0; padding-left: 0; letter-spacing: .08em; padding-top: 10px; }
+.notes .head::before { content: ""; }
+#follow { position: fixed; right: calc(var(--side) + 24px); bottom: 16px; z-index: 40; }
 @media (max-width: 900px) { #follow { right: 16px; } }
 #follow[hidden] { display: none; }
 .waiting { color: var(--dim); padding: 40px 0; text-align: center; letter-spacing: .2em; }
+.key { display: flex; gap: 12px; flex-wrap: wrap; font-size: 10px; letter-spacing: .14em; margin: 0 0 10px; }
+.key span::before { content: "■ "; }
 </style>
 </head>
 <body>
@@ -144,18 +145,20 @@ aside details > summary { cursor: pointer; color: var(--dim); }
   </div>
 </header>
 <main>
-  <section id="feed"><div class="waiting" id="waiting">AWAITING SIGNAL</div></section>
+  <section id="feed"></section>
+  <div id="divider" title="drag to resize"></div>
   <aside id="side"></aside>
 </main>
 <button id="follow" hidden>▼ FOLLOW</button>
 <script>
 "use strict";
-// Holly's event log, as it's written (app/events.py), one event a server-sent message.
+// Holly's event log (app/events.py), one event a server-sent message, drawn as the
+// conversation went: you, Holly, each tool call and its reply. Each card's line has what
+// matters; it opens for the rest.
 const feed = document.getElementById("feed");
 const side = document.getElementById("side");
 const daySel = document.getElementById("day");
-let msgs = {}, turns = {}, turnCount = 0, lastTokens = null, contextLength = null, source = null;
-let following = true;
+let msgs = {}, turns = {}, turnCount = 0, lastTokens = null, source = null, following = true;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -164,216 +167,254 @@ const el = (tag, cls, text) => {
   return e;
 };
 const short = (s, n = 90) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
-const time = iso => iso ? iso.slice(11, 19) : "";
+const clock = iso => iso ? iso.slice(11, 19) : "";
 const secs = ms => ms == null ? "—" : (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + " s";
 const words = s => String(s || "").split(/\s+/).filter(Boolean).length;
-const NAMES = { taken_up: "offer taken up", offered_tool: "tool offered", wants_report: "status report",
-  to_do: "timer job", job_tool: "job's tool", about_the_past: "about the past", memory: "memory offered",
+const thousands = n => n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n);
+const NAMES = { taken_up: "taking up his offer", offered_tool: "the tool it needs", wants_report: "a status report",
+  to_do: "a timer job", job_tool: "the job's tool", about_the_past: "about the past", memory: "a memory to offer",
   held: "answering his question", counting: "timers going" };
 const answer = v => v === true ? "yes" : v === false ? "no" : v === null ? "—" : v === "" ? "none" : String(v);
+function argsText(a) {
+  try { return Object.entries(JSON.parse(a || "{}")).map(([k, v]) => `${k}: ${v}`).join(", "); }
+  catch { return a || ""; }
+}
 
-// A card: a summary line (tag, text, meta), and a body that opens if it has one.
-function card(cls, tag, summary, meta, body) {
-  const c = el(body ? "details" : "div", "card " + (cls || ""));
-  const s = el(body ? "summary" : "div", body ? "" : "row");
-  s.append(el("span", "tag", tag));
-  const sum = el("span", "sum");
-  if (summary instanceof Node) sum.append(summary); else sum.textContent = summary;
-  s.append(sum);
-  const m = el("span", "meta", meta || "");
-  s.append(m);
-  c.append(s);
-  c._sum = sum; c._meta = m;
-  if (body) { const b = el("div", "body"); c.append(b); c._body = b; body(b); }
+// A card: who, the text, a meta line; a body (if `fill` is given) that opens.
+function card(cls, who, text, meta, fill) {
+  const c = el(fill ? "details" : "div", "card " + cls);
+  const top = el(fill ? "summary" : "div", fill ? "" : "row");
+  c._text = el("span", "text");
+  c._words = document.createTextNode(text || "");
+  c._chips = el("span", "chips");
+  c._text.append(c._words, c._chips);
+  c._meta = el("span", "meta", meta || "");
+  top.append(el("span", "who", who), c._text, c._meta);
+  c.append(top);
+  if (fill) {
+    c._body = el("div", "body");
+    c.append(c._body);
+    c._fill = fill;
+    let drawn = false;  // drawn when first opened, and again if it's open when there's more
+    c.addEventListener("toggle", () => { if (c.open && !drawn) { drawn = true; c._fill(c._body); } });
+    c._redraw = () => { if (drawn) { c._body.replaceChildren(); c._fill(c._body); } };
+  }
   return c;
 }
-function kv(pairs) {
-  const d = el("dl", "kv");
-  for (const [k, v] of pairs) { d.append(el("dt", "", k)); d.append(el("dd", "", v)); }
-  return d;
-}
-// A message as he was sent it; notes in brackets after the crew's line picked out.
+function setText(c, text) { c._words.data = text; }
+function chip(c, text, color) { const s = el("span", "chip", text); if (color) s.style.color = color; c._chips.append(s); }
+function kv(pairs) { const d = el("dl", "kv"); for (const [k, v] of pairs) { d.append(el("dt", "", k), el("dd", "", v)); } return d; }
+
+// A message as he was sent it, coloured by who: you, Holly, a tool call, a tool's reply.
 function message(m) {
-  const d = el("div", "msg " + m.role);
-  d.append(el("div", "role", m.role.toUpperCase() + (m.tool_calls ? " → " + m.tool_calls.map(c => c.function.name).join(", ") : "")));
+  const kind = m.role === "assistant" && m.tool_calls ? "call" : m.role;
+  const d = el("div", "msg " + kind);
+  const label = { user: "YOU", assistant: "HOLLY", tool: "TOOL REPLY", system: "HIS PROMPT", call: "HOLLY · TOOL CALL" }[kind] || kind;
+  d.append(el("div", "role", label));
   const text = m.content || "";
   if (m.role === "user") {
-    const pre = el("div", "text");
-    for (const line of text.split("\n")) {
-      pre.append(el("div", /^\[.*\]$/.test(line.trim()) ? "notes-hl" : "", line || " "));
-    }
+    const pre = el("pre");
+    text.split("\n").forEach((line, i) => {
+      if (i) pre.append("\n");
+      pre.append(el("span", /^\[.*\]$/.test(line.trim()) ? "note-line" : "", line));
+    });
     d.append(pre);
   } else if (text) d.append(el("pre", "", text));
-  if (m.tool_calls) for (const c of m.tool_calls) d.append(el("pre", "", c.function.name + " " + c.function.arguments));
+  for (const c of m.tool_calls || []) d.append(el("pre", "", `${c.function.name}(${argsText(c.function.arguments)})`));
   return d;
 }
+function messages(list, title) {
+  const box = el("details", "more");
+  box.append(el("summary", "", title));
+  box.addEventListener("toggle", () => {
+    if (box.open && box.children.length === 1) list.forEach(m => box.append(message(m)));
+  });
+  return box;
+}
 
-function turnOf(e) {
-  const key = e.session + "|" + e.turn;
-  if (turns[key]) return turns[key];
-  document.querySelectorAll(".turn.live").forEach(t => t.classList.remove("live"));
-  const t = el("div", "turn live");
-  const head = el("div", "head");
-  head.append(el("span", "", "TURN " + e.turn), el("span", "", time(e.at)));
-  const cmd = el("span", "cmd", "");
-  head.append(cmd);
-  t.append(head);
-  add(t);
-  turns[key] = { el: t, cmd, checks: null, requests: [], tools: [], holly: null, sentences: [] };
-  return turns[key];
+// To the end, once a frame, while following: scrolling card by card in a burst of events
+// (a day's log, on opening) didn't take.
+let sticking = false;
+function stick() {
+  if (!following || sticking) return;
+  sticking = true;
+  requestAnimationFrame(() => { sticking = false; const s = scroller(); s.scrollTop = s.scrollHeight; });
 }
 function add(node, parent) {
   document.getElementById("waiting")?.remove();
   (parent || feed).append(node);
-  if (following) node.scrollIntoView({ block: "end" });
+  stick();
+}
+function turnOf(e) {
+  const key = e.session + "|" + e.turn;
+  if (turns[key]) return turns[key];
+  const t = { box: el("div", "turn"), cards: [], checks: [], requests: [], wrote: [], tools: [], live: false,
+              you: null, holly: null, last: null, nets: [] };
+  const rule = el("div", "rule");
+  rule.append(el("span", "", clock(e.at)));
+  t.cmd = el("span", "cmd", "");
+  rule.append(t.cmd);
+  t.box.append(rule);
+  add(t.box);
+  turns[key] = t;
+  return t;
+}
+function put(t, c) { t.box.append(c); t.last = c; stick(); }
+
+function youCard(t, said, heardMs) {
+  const event = said.startsWith("[");
+  t.you = card(event ? "event" : "you", event ? "EVENT" : "YOU", event ? said.replace(/^\[|\]$/g, "") : said,
+    heardMs != null ? "heard in " + secs(heardMs) : "", b => {
+      if (!t.checks.length) { b.append(el("div", "", "no side checks")); return; }
+      b.append(el("h3", "", "What the side checks made of it"));
+      b.append(kv(t.checks.map(c => [NAMES[c.name] || c.name, answer(c.answer)])));
+    });
+  put(t, t.you);
+}
+function checksChanged(t) {
+  if (!t.you) return;
+  t.you._chips.replaceChildren();
+  for (const c of t.checks) {
+    if (["counting", "held"].includes(c.name) || !c.answer) continue;
+    chip(t.you, NAMES[c.name] + (c.answer === true ? "" : ": " + short(answer(c.answer), 24)), "var(--dim)");
+  }
+  t.you._redraw?.();
+}
+function callCard(t, name, args) {
+  const c = card("call pending", "TOOL CALL", `${name}(${short(argsText(args), 70)})`, "", b => {
+    b.append(el("h3", "", "Asked"), el("pre", "", args));
+  });
+  c._name = name;
+  t.tools.push(c);
+  put(t, c);
+  return c;
+}
+function replyCard(t, name, result, ms) {
+  const call = [...t.tools].reverse().find(x => x._name === name && !x._done);
+  if (call) { call._done = true; call.classList.remove("pending"); call._meta.textContent = ms != null ? secs(ms) : ""; }
+  put(t, card("reply", "TOOL REPLY", short(result, 110), `${words(result)} words`, b => {
+    b.append(el("h3", "", `${name} answered`), el("pre", "", result));
+  }));
+}
+function hollyCard(t) {
+  const c = card("holly", "HOLLY", "", "", b => hollyBody(t, c, b));
+  c._sentences = [];
+  t.holly = c;
+  put(t, c);
+  return c;
+}
+function hollyBody(t, c, b) {
+  const e = t.done;
+  if (!e) { b.append(el("div", "", "still answering…")); return; }
+  const x = e.times || {};
+  b.append(el("h3", "", "Timings"));
+  b.append(kv([["heard", secs(x.heard)], ["first token", secs(x.first_token)], ["first sentence", secs(x.first_sentence)],
+    ["first sound", secs(x.first_sound)], ["first voice", secs(x.first_voice)],
+    ["searching", x.searching ? secs(x.searching) : "—"], ["done", secs(x.done)]]));
+  if (x.context_tokens && x.context_length) {
+    b.append(el("h3", "", `Context: ${x.context_tokens.toLocaleString()} of ${x.context_length.toLocaleString()} tokens`));
+    b.append(gauge(x.context_tokens / x.context_length));
+  }
+  const kept = e.kept ?? "", spoken = (e.spoken || []).join(" ");
+  if (kept && kept !== spoken) b.append(el("h3", "", "Kept in his history (not quite what was said)"), el("pre", "", kept));
+  const nets = Object.entries(e.nets || {});
+  if (nets.length) b.append(el("h3", "", "Nets"), kv(nets.map(([n, v]) => [n, "×" + v + (e.nets_act === false ? " (counted only)" : "")])));
+  t.requests.forEach((r, i) => {
+    const sent = r.messages, w = t.wrote[i];
+    b.append(el("h3", "", `Request ${i + 1} of ${t.requests.length}: ${sent.length} messages · ${r.choice ? "a tool required" : "his choice"}`));
+    b.append(message(sent[sent.length - 1]));
+    if (w) {
+      b.append(el("div", "", "he wrote: " + (w.raw ? short(w.raw, 200) : "(nothing)") +
+        (w.calls?.length ? " → " + w.calls.map(k => k.name).join(", ") : "") + (w.redo ? `  [asked again: ${w.redo}]` : "")));
+      if (w.reasoning) b.append(el("pre", "", "thinking: " + w.reasoning));
+    }
+    b.append(messages(sent, `the whole request (${sent.length} messages)`));
+  });
+  b.append(el("h3", "", "Model"), el("div", "", e.model + (e.nets_act === false ? " (raw: nets count, don't act)" : "")));
+}
+function gauge(f) {
+  const g = el("div", "gauge" + (f > .8 ? " full" : ""));
+  const i = el("i"); i.style.width = Math.min(100, 100 * f) + "%"; g.append(i);
+  return g;
 }
 
 function onEvent(e) {
   const k = e.kind;
   if (k === "msg") { msgs[e.id] = e.m; return; }
-  const ids = list => (list || []).map(i => msgs[i] || { role: "?", content: "(not in this file)" });
-  if (k === "state") {
-    const hist = ids(e.history);
-    add(card("bg", "MEMORY", `history ${hist.length} messages · notes ${words(e.memory)} words`, time(e.at), b => {
-      b.append(kv([["last talked", e.previous_end || "—"]]));
-      if (e.memory) b.append(el("pre", "", e.memory));
-    }));
-    refreshSide();
-    return;
-  }
+  const ids = list => (list || []).map(i => msgs[i] || { role: "system", content: "(not in this file)" });
+  if (k === "state") return refreshSide();
   if (["doze", "wake", "fold", "research"].includes(k)) return background(e);
   const t = turnOf(e);
-  if (k === "heard") {
-    t.el.append(card("you", e.said.startsWith("[") ? "EVENT" : "YOU", e.said, e.heard_ms != null ? "heard " + secs(e.heard_ms) : ""));
-    setStatus("THINKING", "on");
-  } else if (k === "check") {
-    if (!t.checks) {
-      t.checks = card("", "CHECKS", "", "", b => { t.checksBody = b; });
-      t.checkList = [];
-      t.el.append(t.checks);
-    }
-    t.checkList.push(e);
-    const asked = t.checkList.filter(c => !["counting", "held"].includes(c.name));
-    const notable = t.checkList.filter(c => c.answer && c.answer !== "").map(c => `${NAMES[c.name] || c.name}: ${answer(c.answer)}`);
-    t.checks._sum.textContent = `${asked.length} asked` + (notable.length ? " · " + notable.join(" · ") : " · nothing raised");
-    t.checksBody.replaceChildren(kv(t.checkList.map(c => [NAMES[c.name] || c.name, answer(c.answer)])));
-  } else if (k === "request") {
-    const sent = ids(e.messages);
-    const chars = sent.reduce((n, m) => n + (m.content || "").length + JSON.stringify(m.tool_calls || "").length, 0);
-    const n = t.requests.length + 1;
-    const c = card("", "REQUEST", `${sent.length} messages · ~${Math.round(chars / 4).toLocaleString()} tokens · ${e.choice ? "a tool required" : "his choice"}`,
-      n > 1 ? "#" + n : "", b => {
-        const last = sent[sent.length - 1];
-        b.append(el("div", "role", "THE CREW'S LINE, WITH ITS NOTES"));
-        if (last) b.append(message(last));
-        const all = el("details");
-        all.append(el("summary", "", `the whole request (${sent.length} messages)`));
-        all.addEventListener("toggle", () => {
-          if (all.open && all.children.length === 1) sent.forEach(m => all.append(message(m)));
-        });
-        b.append(all);
-      });
-    c._wrote = el("div");
-    c._body.append(c._wrote);
-    t.requests.push(c);
-    t.el.append(c);
-  } else if (k === "wrote") {
-    const c = t.requests[t.requests.length - 1];
-    if (!c) return;
-    if (e.redo) {
-      c._sum.append(el("span", "flag", ` · asked again: ${e.redo}`));
-      c.classList.add("net");
-    }
-    if (e.calls?.length) c._sum.append(el("span", "note", " · → " + e.calls.map(x => x.name).join(", ")));
-    c._wrote.append(el("div", "role", "WHAT HE WROTE"), el("pre", "", e.raw || "(nothing)"));
-    if (e.reasoning) c._wrote.append(el("div", "role", "HIS REASONING"), el("pre", "", e.reasoning));
-  } else if (k === "tool") {
-    let args = e.arguments;
-    try { args = Object.entries(JSON.parse(e.arguments || "{}")).map(([a, v]) => `${a}: ${v}`).join(", "); } catch {}
-    const c = card("tool", "TOOL", "", "", () => {});
-    c._sum.append(el("span", "", e.name), el("span", "cursor"));
-    c._args = el("span", "note", "  (" + short(args, 50) + ")");
-    c._body.append(el("div", "role", "ASKED"), el("pre", "", e.arguments));
-    c._name = e.name;
-    t.tools.push(c);
-    t.el.append(c);
-  } else if (k === "tool_result") {
-    const c = [...t.tools].reverse().find(x => x._name === e.name && !x._done);
-    if (!c) return;
-    c._done = true;
-    c._sum.querySelector(".cursor")?.remove();
-    c._sum.append(el("span", "", " → " + short(e.result, 80)), c._args);
-    c._meta.textContent = secs(e.ms);
-    c._body.append(el("div", "role", "ANSWERED"), el("pre", "", e.result));
-  } else if (k === "said") {
-    if (!t.holly) {
-      t.holly = card("holly", "HOLLY", "", "");
-      t.el.append(t.holly);
-    }
-    t.sentences.push(e.sentence);
-    t.holly._sum.textContent = t.sentences.join(" ");
+  if (k === "heard") { t.live = true; youCard(t, e.said, e.heard_ms); checksChanged(t); setStatus("THINKING", "on"); }
+  else if (k === "check") { t.checks.push(e); checksChanged(t); }
+  else if (k === "request") { t.requests.push({ messages: ids(e.messages), choice: e.choice }); }
+  else if (k === "wrote") t.wrote.push(e);
+  else if (k === "tool") { t.live = true; callCard(t, e.name, e.arguments); }
+  else if (k === "tool_result") { replyCard(t, e.name, e.result, e.ms); }
+  else if (k === "said") {
+    t.live = true;
+    const c = t.last && t.last === t.holly ? t.holly : hollyCard(t);  // after a tool, a new card
+    c._sentences.push(e.sentence);
+    setText(c, c._sentences.join(" "));
     setStatus("SPEAKING", "on");
-    if (following) t.holly.scrollIntoView({ block: "end" });
-  } else if (k === "net") {
-    t.el.append(card("net", "NET", (e.name || "") + (e.acted ? "" : " (counted, not acted on)"), time(e.at)));
-  } else if (k === "turn") {
-    turnCount += 1;
-    t.cmd.textContent = `python -m app.replay ${turnCount} --show`;
-    t.cmd.title = "copy";
-    t.cmd.onclick = () => navigator.clipboard?.writeText(t.cmd.textContent).catch(() => {});
-    const x = e.times || {};
-    lastTokens = x.context_tokens; contextLength = x.context_length || contextLength;
-    const failed = !!e.failed;
-    const kept = e.kept ?? "";
-    const spoken = (e.spoken || []).join(" ");
-    const parts = [];
-    if (x.first_sound != null) parts.push("first sound " + secs(x.first_sound));
-    else if (x.first_sentence != null) parts.push("first sentence " + secs(x.first_sentence));
-    if (x.done != null) parts.push("done " + secs(x.done));
-    if (x.context_tokens) parts.push(`${x.context_tokens.toLocaleString()} of ${(x.context_length || 0).toLocaleString()} tokens`);
-    const nets = Object.entries(e.nets || {});
-    if (nets.length) parts.push(nets.length + " net" + (nets.length > 1 ? "s" : ""));
-    const c = card(failed ? "bad" : "", failed ? "FAILED" : "DONE", failed ? e.failed : parts.join(" · "), "", b => {
-      b.append(kv([
-        ["heard", secs(x.heard)], ["first token", secs(x.first_token)], ["first sentence", secs(x.first_sentence)],
-        ["first sound", secs(x.first_sound)], ["first voice", secs(x.first_voice)], ["searching", x.searching ? secs(x.searching) : "—"],
-        ["done", secs(x.done)], ["context", x.context_tokens ? `${x.context_tokens} of ${x.context_length}` : "—"],
-        ["model", e.model + (e.nets_act === false ? " (raw)" : "")],
-        ["nets", nets.length ? nets.map(([n, v]) => `${n} ×${v}`).join(", ") : "none"],
-        ["dropped", e.dropped ? `${e.dropped} oldest exchanges, past the hard limit` : "—"],
-      ]));
-      if (x.context_tokens && x.context_length) {
-        const g = el("div", "gauge" + (x.context_tokens / x.context_length > .8 ? " amber" : ""));
-        const i = el("i"); i.style.width = Math.min(100, 100 * x.context_tokens / x.context_length) + "%";
-        g.append(i); b.append(g);
-      }
-      if (!failed && kept !== spoken) {
-        b.append(el("div", "role", "KEPT IN HIS HISTORY (differs from what was said)"), el("pre", "", kept));
-      }
-    });
-    t.el.append(c);
-    t.el.classList.remove("live");
-    setStatus("AWAKE", "on");
-    refreshSide();
+    stick();
   }
+  else if (k === "net") t.nets.push(e);
+  else if (k === "turn") finish(t, e);
+}
+
+// A turn's end: from its summary, what live events didn't draw (a log from before them),
+// and the stats on his last card.
+function finish(t, e) {
+  t.done = e;
+  turnCount += 1;
+  t.cmd.textContent = `python -m app.replay ${turnCount} --show`;
+  t.cmd.title = "click to copy";
+  t.cmd.onclick = () => navigator.clipboard?.writeText(t.cmd.textContent).catch(() => {});
+  if (!t.you) {
+    t.checks = Object.entries(e.decisions || {}).map(([name, a]) => ({ name, answer: a }));
+    youCard(t, e.said || "", e.times?.heard);
+    checksChanged(t);
+  }
+  if (!t.live) {
+    for (const x of e.tools || []) { callCard(t, x.name, x.arguments); replyCard(t, x.name, x.result, null); }
+  }
+  if (e.failed) {
+    put(t, card("bad", "FAILED", e.failed, "", null));
+  } else {
+    let c = t.holly && t.last === t.holly ? t.holly : null;
+    if (!c) { c = hollyCard(t); c._sentences = (t.live ? [] : (e.spoken?.length ? e.spoken : [e.kept || ""])); }
+    if (!c._sentences.length) c._sentences = [e.kept || "(said nothing)"];
+    setText(c, c._sentences.join(" "));
+    const x = e.times || {};
+    lastTokens = x.context_tokens || lastTokens;
+    const bits = [];
+    if (x.first_sound != null) bits.push(secs(x.first_sound) + " to speak");
+    else if (x.first_sentence != null) bits.push(secs(x.first_sentence) + " to first words");
+    if (x.context_tokens) bits.push(thousands(x.context_tokens) + " tokens");
+    c._meta.textContent = bits.join(" · ");
+    c._chips.replaceChildren();
+    for (const [n, v] of Object.entries(e.nets || {})) chip(c, n + (v > 1 ? " ×" + v : "") + (e.nets_act === false ? " (counted)" : ""));
+    c._redraw?.();
+  }
+  setStatus("AWAKE", "on");
+  refreshSide();
 }
 
 function background(e) {
-  if (e.kind === "doze") { setStatus("DOZING", ""); return; }
-  if (e.kind === "wake") { setStatus("AWAKE", "on"); return; }
+  if (e.kind === "doze") return setStatus("DOZING", "");
+  if (e.kind === "wake") return setStatus("AWAKE", "on");
   if (e.kind === "fold") {
-    add(card("bg", "NOTES", `${e.label}: folded ${e.exchanges} exchanges · history ~${e.tokens_before.toLocaleString()} → ~${e.tokens_after.toLocaleString()} tokens`,
-      `${e.write_s} s + ${e.reread_s} s`, b => { b.append(el("div", "role", "HIS NOTES NOW"), el("pre", "", e.notes)); }));
+    add(card("bg", "HIS NOTES", `${e.label}: folded ${e.exchanges} exchanges into his notes · history ~${thousands(e.tokens_before)} → ~${thousands(e.tokens_after)} tokens`,
+      `${e.write_s} s`, b => b.append(el("h3", "", "His notes now"), el("pre", "", e.notes))));
     refreshSide();
   } else if (e.kind === "research") {
-    add(card("bg", "RESEARCH", e.step, time(e.at)));
+    add(card("bg", "RESEARCH", e.step, clock(e.at), null));
     refreshSide();
   }
 }
-
 function setStatus(text, cls) {
-  const l = document.getElementById("l-state");
-  l.className = "light " + (cls || "");
+  document.getElementById("l-state").className = "light " + (cls || "");
   document.getElementById("state-text").textContent = text;
 }
 function setLink(ok) {
@@ -381,70 +422,70 @@ function setLink(ok) {
   document.getElementById("link-text").textContent = ok ? "OPEN" : "LOST";
 }
 
-// The side panel: his notes, history as he's sent it, timers and research.
+// The side panel: what's going on now, then his notes, then his history as he's sent it.
+const openSections = { status: true, timers: true, research: true, notes: true, history: false };
+function section(key, title, content) {
+  const s = el("section");
+  const d = el("details");
+  d.open = openSections[key];
+  d.addEventListener("toggle", () => { openSections[key] = d.open; });
+  const sum = el("summary");
+  sum.append(el("h2", "", title));
+  d.append(sum, ...content);
+  s.append(d);
+  return s;
+}
+function notesList(text) {
+  const ul = el("ul", "notes");
+  for (let line of String(text || "").split("\n")) {
+    line = line.trim();
+    if (!line) continue;
+    const head = !/^[-*•]/.test(line) && (line.endsWith(":") || /^#+\s/.test(line));
+    ul.append(el("li", head ? "head" : "", line.replace(/^#+\s*/, "").replace(/^[-*•]\s*/, "")));
+  }
+  return ul;
+}
 let sideTimer = null;
 function refreshSide() {
   clearTimeout(sideTimer);
   sideTimer = setTimeout(async () => {
     let s;
     try { s = await (await fetch("/state")).json(); } catch { return; }
-    contextLength = s.context_length;
-    const out = [];
-    const h = (t) => out.push(el("h2", "", t));
-    h("Status");
-    const status = kv([["model", s.model], ["last spoke", s.last_spoke ? s.last_spoke.replace("T", " ") : "—"],
-      ["context", lastTokens ? `${lastTokens.toLocaleString()} of ${s.context_length.toLocaleString()} tokens` : "—"]]);
-    out.push(status);
-    if (lastTokens) {
-      const g = el("div", "gauge" + (lastTokens / s.context_length > .8 ? " amber" : ""));
-      const i = el("i"); i.style.width = Math.min(100, 100 * lastTokens / s.context_length) + "%"; g.append(i);
-      out.push(g);
-    }
-    h(`His notes (${words(s.notes)} words)`);
-    out.push(s.notes ? el("pre", "", s.notes) : el("div", "empty", "none yet"));
-    h("Timers and reminders");
-    if (s.timers.length) {
-      const ul = el("ul");
-      s.timers.forEach(x => ul.append(el("li", "", `${x.label} · ${x.kind} · due ${String(x.due).replace("T", " ").slice(0, 16)}`)));
-      out.push(ul);
-    } else out.push(el("div", "empty", "none set"));
-    h("Research");
-    if (s.research.length) {
-      const ul = el("ul");
-      s.research.slice(-8).reverse().forEach(j => ul.append(el("li", "",
-        `${j.title || short(j.request, 50)} · ${j.finished ? "finished" : j.stage} · ${j.done}/${j.questions} questions`)));
-      out.push(ul);
-    } else out.push(el("div", "empty", "none"));
-    h(`His history, as he's sent it (${s.sent.length} messages)`);
-    if (s.sent.length) {
-      const d = el("details");
-      d.append(el("summary", "", "show"));
-      d.addEventListener("toggle", () => {
-        if (d.open && d.children.length === 1) s.sent.forEach(m => d.append(message(m)));
-      });
-      out.push(d);
-    } else out.push(el("div", "empty", "empty"));
-    side.replaceChildren(...out);
+    const status = [kv([["model", s.model], ["last spoke", s.last_spoke ? s.last_spoke.replace("T", " ") : "—"],
+      ["context", lastTokens ? `${lastTokens.toLocaleString()} of ${s.context_length.toLocaleString()} tokens` : "—"]])];
+    if (lastTokens) status.push(gauge(lastTokens / s.context_length));
+    const timers = s.timers.length ? [el("ul")] : [el("div", "empty", "none set")];
+    s.timers.forEach(x => timers[0].append(el("li", "", `${x.label} · ${x.kind} · ${String(x.due).replace("T", " ").slice(0, 16)}`)));
+    const research = s.research.length ? [el("ul")] : [el("div", "empty", "none")];
+    s.research.slice(-6).reverse().forEach(j => research[0].append(el("li", "",
+      `${j.title || short(j.request, 50)} · ${j.finished ? "finished" : j.stage + ` · ${j.done} of ${j.questions} questions`}`)));
+    const history = [el("div", "empty", "as he's sent it: earlier lookups shortened, the nets' cuts left out")];
+    s.sent.forEach(m => history.push(message(m)));
+    side.replaceChildren(
+      section("status", "Status", status),
+      section("timers", `Timers and reminders (${s.timers.length})`, timers),
+      section("research", `Research (${s.research.length})`, research),
+      section("notes", `His notes (${words(s.notes)} words)`, s.notes ? [notesList(s.notes)] : [el("div", "empty", "none yet")]),
+      section("history", `His history (${s.sent.length} messages)`, history));
   }, 150);
 }
 
 function connect(day) {
   if (source) source.close();
   msgs = {}; turns = {}; turnCount = 0;
-  feed.replaceChildren(el("div", "waiting", "AWAITING SIGNAL"));
-  feed.firstChild.id = "waiting";
+  const key = el("div", "key");
+  [["YOU", "--you"], ["HOLLY", "--fg"], ["TOOL CALL", "--call"], ["TOOL REPLY", "--reply"], ["NETS", "--warn"]]
+    .forEach(([n, v]) => { const s = el("span", "", n); s.style.color = `var(${v})`; key.append(s); });
+  const wait = el("div", "waiting", "AWAITING SIGNAL");
+  wait.id = "waiting";
+  feed.replaceChildren(key, wait);
   source = new EventSource("/events" + (day ? "?day=" + encodeURIComponent(day) : ""));
   source.onopen = () => setLink(true);
   source.onerror = () => setLink(false);
   source.onmessage = m => { try { onEvent(JSON.parse(m.data)); } catch (err) { console.error(err, m.data); } };
-  source.addEventListener("day", m => {
-    const d = JSON.parse(m.data);
-    if (feed.querySelector(".turn, .card")) connect(day);  // a new day, or the log cleared: from the start
-    else if (!day) daySel.value = "";
-  });
+  source.addEventListener("day", () => { if (feed.querySelector(".turn")) connect(day); });
   refreshSide();
 }
-
 async function loadDays() {
   let list = [];
   try { list = await (await fetch("/days")).json(); } catch {}
@@ -454,16 +495,33 @@ async function loadDays() {
 }
 daySel.onchange = () => connect(daySel.value);
 
+// The divider: drag it to widen either side; the width is remembered in this browser.
+const divider = document.getElementById("divider");
+try { const w = localStorage.getItem("holly-monitor-side"); if (w) document.documentElement.style.setProperty("--side", w); } catch {}
+divider.addEventListener("pointerdown", e => {
+  divider.setPointerCapture(e.pointerId);
+  divider.classList.add("drag");
+  const move = ev => {
+    const w = Math.max(240, Math.min(window.innerWidth - 320, window.innerWidth - ev.clientX)) + "px";
+    document.documentElement.style.setProperty("--side", w);
+  };
+  const up = () => {
+    divider.classList.remove("drag");
+    divider.removeEventListener("pointermove", move);
+    try { localStorage.setItem("holly-monitor-side", getComputedStyle(document.documentElement).getPropertyValue("--side").trim()); } catch {}
+  };
+  divider.addEventListener("pointermove", move);
+  divider.addEventListener("pointerup", up, { once: true });
+});
+
+// Following stops only when you scroll up yourself: the page's own scrolling isn't you.
 const followBtn = document.getElementById("follow");
-const scroller = () => (matchMedia("(max-width: 900px)").matches ? document.scrollingElement : feed);
-// Following stops only when you scroll up yourself: the page's own scrolling, as events
-// pour in, isn't you.
 let touched = 0;
 for (const kind of ["wheel", "touchmove", "keydown", "mousedown"]) addEventListener(kind, () => { touched = Date.now(); }, { passive: true });
+const scroller = () => (matchMedia("(max-width: 900px)").matches ? document.scrollingElement : feed);
 function onScroll() {
   const s = scroller();
-  const atEnd = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
-  if (atEnd) following = true;
+  if (s.scrollHeight - s.scrollTop - s.clientHeight < 80) following = true;
   else if (Date.now() - touched < 800) following = false;
   followBtn.hidden = following;
 }
@@ -471,7 +529,6 @@ feed.addEventListener("scroll", onScroll);
 window.addEventListener("scroll", onScroll);
 followBtn.onclick = () => { following = true; followBtn.hidden = true; const s = scroller(); s.scrollTop = s.scrollHeight; };
 setInterval(refreshSide, 5000);
-
 loadDays().then(() => connect(""));
 </script>
 </body>
