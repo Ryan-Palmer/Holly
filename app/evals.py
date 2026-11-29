@@ -801,6 +801,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--raw", action="store_true",
                         help="his reply nets count what they would do, and do nothing: the model as it is")
     parser.add_argument("--label", default="", help="a name for the scorecard, to compare runs")
+    parser.add_argument("--live-web", action="store_true",
+                        help="the real web for search, weather and news (default: canned, app/canned_web.py)")
     parser.add_argument("--compare", action="store_true", help="tabulate the scorecards so far, and stop")
     parser.add_argument("--nets", action="store_true",
                         help="the reply nets' counts from real use (app/nets.py), and stop")
@@ -821,6 +823,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Holly is running ({running[0][:80]}): close him first.")
         return 1
     args.runs = args.runs or load_config().evals.scenario_runs
+    scenarios.LIVE_WEB = args.live_web
     if args.only == "voice":  # the latest full scorecard's replies, said and heard
         cards = sorted(RUNS.glob("evals-*.json"), key=lambda f: f.stat().st_mtime)
         latest = next((f for f in reversed(cards) if json.loads(f.read_text(encoding="utf-8")).get("persona_rows")), None)
@@ -830,8 +833,15 @@ def main(argv: list[str] | None = None) -> int:
         voice(latest)
         return 0
     card = asyncio.run(run(args))
+    from .canned_web import MISSES
+
+    card["web"] = "live" if args.live_web else "canned"
+    card["canned_misses"] = sorted(set(MISSES))
     path = write(card)
     print("\n".join(summary(card)) + f"\n-> {path.with_suffix('.md').relative_to(ROOT)}")
+    if MISSES:
+        print("Searches the canned web had no answer for (app/canned_web.py): "
+              + "; ".join(repr(q) for q in sorted(set(MISSES))))
     if args.only is None and not args.raw:
         voice(path.with_suffix(".json"))
     return 0

@@ -104,6 +104,11 @@ def quiet_config(tmp: Path, cfg: Config | None = None, spotify: bool = False) ->
         spotify=dataclasses.replace(cfg.spotify, enabled=spotify and cfg.spotify.enabled))
 
 
+# The web the evals' Holly gets: canned (app/canned_web.py), the same every run and no searches
+# spent, unless a run asks for the real one (evals --live-web).
+LIVE_WEB = False
+
+
 def quiet_holly(model: str | None = None, tmp: Path | None = None, raw: bool = False, spotify: bool = False):
     """A Holly on the real model, silent, with nothing of yours: his memory in `tmp`. `raw`:
     his reply nets count what they'd do, and do nothing (guards.NETS): the model as it is."""
@@ -113,6 +118,10 @@ def quiet_holly(model: str | None = None, tmp: Path | None = None, raw: bool = F
     holly = Holly(model, face=False, cfg=quiet_config(tmp, spotify=spotify))
     holly.tts, holly.player = SilentVoice(), SilentPlayer()
     holly.nets_act = holly.convo.clean = not raw
+    if not LIVE_WEB:
+        from .canned_web import install
+
+        install(holly)
     return holly
 
 

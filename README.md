@@ -304,6 +304,11 @@ too, per model, in `data/nets.json` (`--forget` and `--reset` leave them):
 `python -m app.evals --nets` shows them. A net a new model never trips, in
 the evals or in real talk, can come out.
 
+The evals' Holly gets a canned web (`app/canned_web.py`): fixed answers for
+his searches, a fixed week of weather and a made-up newsroom, so runs compare
+and spend no search credit. `--live-web` uses the real one; the search
+pipeline itself is measured live by `--only search`.
+
 A scorecard goes to `runs/`: Markdown with every reply and transcript, and
 JSON for `--compare`. `--only` runs one part: `persona`, `scenarios`,
 `conversations`, `honesty`, `long`, `folds`, `reports`, `memory`, `status`,

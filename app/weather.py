@@ -150,9 +150,10 @@ class WeatherTool(LookupTool):
 
     def __init__(self, cfg: SearchConfig):
         self.cfg = cfg
+        self.forecast = forecast  # a canned one in the evals (app/canned_web.py)
 
     async def run(self, args: dict, turn: Turn) -> str:
         if not (place := str(args.get("place", "")).strip()):
             return "The weather tool needs a place."
-        found = await self.look_up(f"weather: {place}", lambda: forecast(place, self.cfg), turn)
+        found = await self.look_up(f"weather: {place}", lambda: self.forecast(place, self.cfg), turn)
         return found if isinstance(found, str) else Searcher.for_holly(found)
