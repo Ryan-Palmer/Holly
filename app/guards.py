@@ -91,10 +91,13 @@ DUE_LABEL = re.compile(r"\bThe (?:timer|reminder) '(.*?)': it(?:'s due now| came
 # Something to do when a timer goes off, said with the timer: "set a timer for five minutes and
 # then play the final countdown once it goes off". Told only "set a timer labelled with what to
 # do" (timers.md), he set the timer and played it at once, 8 replays in 8 (28 November).
+# And with a reminder: "could you play some Christmas music when you remind me?" set the reminder
+# without the music, and he promised to play it (28 November).
 WHEN_IT_GOES_OFF = re.compile(
-    r"\b(?:when|once|after|as soon as)\s+(?:it|the (?:timer|alarm|reminder)|that|they)"
+    r"\b(?:(?:when|once|after|as soon as)\s+(?:it|the (?:timer|alarm|reminder)|that|they)"
     r"(?:\s+(?:goes off|go off|has gone off|rings|ring|is up|are up|finishes|finish|is done|ends|end|comes? due)"
-    r"|['’]s\s+(?:up|done|gone off|due))\b",
+    r"|['’]s\s+(?:up|done|gone off|due))"
+    r"|(?:when|as) you remind (?:me|us)|with the reminder)\b",
     re.IGNORECASE)
 ACTION_WORDS = re.compile(r"\b(?:play|put on|music|songs?|album|playlist|weather|forecast|news|headlines|"
                           r"time|look up|search|find out)\b", re.IGNORECASE)

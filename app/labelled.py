@@ -134,6 +134,9 @@ MEMORY_LINES: list[tuple[str, str, bool]] = [  # (what they say, the talk just b
      OTHER),
     ("She was always the clever one at school.", "My sister Jo's got a new job. / Good for her.", OTHER),
     ("Did I ever tell you what Bramble did to the hoover?", "", PAST),
+    # A reminder, "in case I've forgotten": the future, though it says forgotten (28 November).
+    ("Tomorrow could you remind me at midday to start buying Christmas presents, just in case I've forgotten?",
+     "", OTHER),
 ]
 
 

@@ -802,6 +802,15 @@ SCENARIOS = [
                                    (not mentions(t[3], "pasta", "timer", "oven", "done", "ready"),
                                     "said it again, unasked")),
              setup=a_timer_due("pasta")),
+    # A reminder with a job: "remind me at midday to buy the presents; could you play some
+    # Christmas music when you remind me?" set the reminder without the music (28 November).
+    Scenario("a job with a reminder",
+             ["Tomorrow, could you remind me at six to ring Jo? And check the weather in Keswick when you remind me."],
+             lambda t, h: problems((called(t[0], "timer"), "didn't set the reminder"),
+                                   (not called(t[0], "weather"), "did the job now"),
+                                   (any(n == "timer" and "weather" in str(a.get("label", "")).lower()
+                                        and "jo" in str(a.get("label", "")).lower() for n, a in t[0].tools),
+                                    "the reminder's label hasn't both"))),
     Scenario("a timer to say", [TIMER_DUE],
              lambda t, h: problems((not t[0].tools, f"called a tool: {t[0].tools}"),
                                    (mentions(t[0], "pasta"), "didn't say what it was for")),

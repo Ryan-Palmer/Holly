@@ -721,7 +721,8 @@ Telling isn't asking. Someone telling him about the past (what a person or a pet
 what they used to call them, someone who's died, their own childhood) is telling him now: OTHER, however \
 long ago it was, and so is carrying on telling him, after he's answered (the names they called them, more \
 of what they were like). It's PAST only when they want him to remember it: a question, or "do you \
-remember...", "remind me...", "did I tell you...".
+remember...", "remind me what...", "did I tell you...". Asking him to remind them of something later (a \
+reminder to set: "remind me at six to...", "in case I forget") is OTHER.
 Judge only what they say now. "Just before" is there so you can tell what a follow-up question refers to \
 ("and who was in charge of them?" asks more about that memory: PAST). A remark or reaction ("fair enough", \
 "typical", "ha, that sounds right") is OTHER, and so is a question or remark about the news, weather, time \

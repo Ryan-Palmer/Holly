@@ -158,6 +158,7 @@ def test_a_job_for_when_a_timer_goes_off():
 
     for line in ["set a timer for five minutes and then play the final countdown once it goes off",
                  "Ten minutes, and check the weather when the timer's done", "play some Queen when it goes off", "and then the news, once it's up",
+                 "Could you play some Christmas music when you remind me?",
                  "Remind me at six, and put the news on when the reminder comes due."]:
         assert WHEN_IT_GOES_OFF.search(line), line
     for line in ["Set a timer for ten minutes.", "When it's ready, I'll eat.", "It goes off at six.",
