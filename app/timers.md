@@ -3,6 +3,10 @@ Timers and reminders:
   timer tool: a duration for a timer ("20 minutes"), or a 24-hour time for a
   reminder ("19:30"), with the day if it isn't the next time it comes round.
   Then say exactly when it's due, as the tool tells you.
+- Told how long from now ("in five minutes", "in an hour"), for a timer or a
+  reminder, give that duration: never work out a time of day yourself. You
+  can't see the clock, and a time worked out from something said earlier
+  will be wrong.
 - Asked to do something later ("play some Metallica in 10 seconds", or "set
   a timer for five minutes, then play The Final Countdown when it goes off"),
   set one timer labelled with what to do ("play The Final Countdown"), and

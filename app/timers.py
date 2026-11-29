@@ -35,10 +35,14 @@ TOOL = {
                 "action": {"type": "string", "enum": ["set", "list", "cancel"]},
                 "label": {"type": "string", "description":
                           "What it's for, in a few words: 'pasta', 'ring Mum'. To cancel: its label, or 'all'."},
+                # "For a timer" / "for a reminder", these were: "in five minutes, remind me..." got
+                # 'at', a time of day he worked out, and wrong (12:05 at 10:52, 29 November).
                 "duration": {"type": "string", "description":
-                             "For a timer: how long, like '20 minutes', '1 hour 30 minutes', '90 seconds'."},
+                             "How long from now, for a timer or a reminder: '5 minutes', '1 hour 30 minutes', "
+                             "'90 seconds'. Use this whenever they say how long ('in five minutes')."},
                 "at": {"type": "string", "description":
-                       "For a reminder: the time of day, 24-hour, like '19:30' or '07:00'."},
+                       "A time of day they said, 24-hour, like '19:30' or '07:00'. Never one you've worked "
+                       "out: you can't see the clock."},
                 "day": {"type": "string", "description":
                         "With 'at', if not the next time it comes round: 'tomorrow', 'Friday', '25 December'."},
             },
@@ -76,6 +80,28 @@ def parse_duration(text: str) -> datetime.timedelta | None:
     if not total and (bare := re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*", text or "")):
         total = float(bare.group(1)) * 60  # a bare number: minutes
     return datetime.timedelta(seconds=total) if total > 0 else None
+
+
+_WORD_NUMBERS = {w: n for n, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen twenty".split())} | {"thirty": 30, "forty": 40, "forty-five": 45, "fifty": 50,
+                                                      "sixty": 60, "ninety": 90}
+# How long from now, in what was said: "in five minutes", "in 20 mins", "in half an hour", "in an hour".
+_SAID_DURATION = re.compile(
+    r"\bin\s+(half an hour|an? (?:hour|minute)|(?:\d+|" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True))
+    + r")\s+(?:seconds?|secs?|minutes?|mins?|hours?|hrs?))\b", re.IGNORECASE)
+
+
+def said_duration(line: str) -> str | None:
+    """How long from now the crew said, as the tool takes it ("5 minutes"), if they said one
+    plainly, and only one; else None."""
+    found = _SAID_DURATION.findall(line or "")
+    if len(found) != 1:
+        return None
+    words = found[0].lower().split()
+    if words[0] in _WORD_NUMBERS:
+        words[0] = str(_WORD_NUMBERS[words[0]])
+    return " ".join(words)
 
 
 def parse_when(at: str, day_text: str, now: datetime.datetime) -> datetime.datetime | None:
@@ -298,7 +324,8 @@ Someone is talking to Holly, the household computer, about a timer or a reminder
 play music, give the weather, read the news and look things up.
 YES: they want him to do one of those things with a tool when the timer or reminder goes off, not now ("and \
 play some Queen when it goes off", "remind me at six, and read me the news when you do", "wake me at seven \
-with some Bowie"; "then" after a timer means when it's up: "half an hour, then the news").
+with some Bowie"; "then" after a timer means when it's up: "half an hour, then the news"; and "at the \
+same time" with a reminder means when it goes off).
 NO: anything else: a timer or reminder alone; a reminder of something they'll do themselves, whatever it is \
 ("remind me to play football at six", "remind me to check the oven"); something they want now as well as \
 the timer ("play some music, and set a timer for the pasta"); a question about a timer, or cancelling one.
@@ -345,6 +372,14 @@ class TimerTool(Tool):
         self.timers = timers
 
     async def run(self, args: dict, turn: Turn) -> str:
+        # Told how long ("in five minutes"), he gave a time of day he'd worked out instead, and wrong:
+        # 12:05 at 10:52, from another reminder set for 12:00 (29 November). The tool's words for
+        # 'duration' and 'at' (TOOL) got that to half; this, the rest: their duration, not his sum.
+        if (str(args.get("action") or "").lower() == "set" and args.get("at") and not args.get("duration")
+                and (said := said_duration(turn.user))):
+            print(f"{DIM}  (timer: set for {args['at']!r}, but they said 'in {said}': that used){RESET}",
+                  flush=True)
+            args = {k: v for k, v in args.items() if k not in ("at", "day")} | {"duration": said}
         result = self.timers.handle(args)
         print(f"{DIM}  (timer) {result.split('. Tell the crew')[0]}{RESET}", flush=True)
         return result

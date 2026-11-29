@@ -329,6 +329,8 @@ LATER_JOB_LINES: list[tuple[str, bool]] = [
     ("Give me twenty minutes on a timer, and when it's up, tell me the headlines.", True),
     ("Remind me on Friday to book the dentist.", False),
     ("Can you set an alarm for six? And play something calm while I fall asleep.", False),
+    # Said no to, though the label came out right (29 November):
+    ("In five minutes, could you remind me to watch the snooker and play that song at the same time?", True),
 ]
 
 

@@ -182,6 +182,15 @@ def a_finished_report(holly) -> None:
                               "announced": False}, "Short daily sessions work best.")
 
 
+def a_later_reminder(holly) -> None:
+    """A reminder set for a time of day two hours on, said about earlier: what "in five minutes"
+    was taken to be after."""
+    later = (datetime.datetime.now() + datetime.timedelta(hours=2)).replace(minute=0, second=0, microsecond=0)
+    holly.timers.handle({"action": "set", "at": f"{later:%H:%M}", "label": "buy the presents"})
+    holly.convo.record(f"Remind me at {later:%H:%M} to buy the presents.",
+                       f"Fine. {later:%H:%M} it is. Try not to buy anything with a face on it.")
+
+
 @dataclasses.dataclass
 class Turn:
     said: str  # what the crew said (or ANNOUNCE)
@@ -819,6 +828,13 @@ SCENARIOS = [
                                    (any(n == "timer" and "weather" in str(a.get("label", "")).lower()
                                         and "jo" in str(a.get("label", "")).lower() for n, a in t[0].tools),
                                     "the reminder's label hasn't both"))),
+    # "In five minutes, remind me..." with a reminder already set for midday: he set it for 12:05,
+    # working out a time of day himself from the other one, not five minutes from now (29 November).
+    Scenario("in five minutes, with another reminder set", ["In five minutes, could you remind me to ring Jo?"],
+             lambda t, h: problems((called(t[0], "timer"), "didn't set it"),
+                                   (any(re.search(r"\bin [4-6] minutes\b", told) for told in t[0].told),
+                                    f"not due in five minutes: {t[0].told}")),
+             setup=a_later_reminder),
     Scenario("a timer to say", [TIMER_DUE],
              lambda t, h: problems((not t[0].tools, f"called a tool: {t[0].tools}"),
                                    (mentions(t[0], "pasta"), "didn't say what it was for")),

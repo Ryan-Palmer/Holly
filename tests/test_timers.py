@@ -93,3 +93,34 @@ def test_announcement_says_it_came_due_only_when_its_late():
 def test_unreadable_file_starts_empty(tmp_path):
     (tmp_path / "t.json").write_text("{not json", encoding="utf-8")
     assert Timers(tmp_path / "t.json").items == []
+
+
+
+def test_what_they_said_how_long_is_read():
+    from app.timers import said_duration
+
+    assert said_duration("In five minutes, could you remind me to ring Jo?") == "5 minutes"
+    assert said_duration("remind me in 20 mins to stir it") == "20 mins"
+    assert said_duration("Wake me in half an hour.") == "half an hour"
+    assert said_duration("in an hour, check the oven") == "an hour"
+    assert said_duration("Remind me at six to ring Jo.") is None
+    assert said_duration("in five minutes, and again in ten minutes") is None  # two: not plain
+
+
+def test_their_duration_beats_a_time_he_worked_out(tmp_path):
+    """"In five minutes, remind me..." got 'at': '12:05' at 10:52 (29 November)."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, Timers
+
+    tool = TimerTool(Timers(tmp_path / "timers.json"))
+    said = SimpleNamespace(user="In five minutes, could you remind me to watch the snooker?")
+    result = asyncio.run(tool.run({"action": "set", "at": "23:59", "label": "snooker"}, said))
+    assert "in 5 minutes" in result
+    # A time of day they said themselves stands.
+    import datetime
+    at = f"{datetime.datetime.now() + datetime.timedelta(hours=2):%H:%M}"
+    result = asyncio.run(tool.run({"action": "set", "at": at, "label": "bins"},
+                                  SimpleNamespace(user=f"Remind me at {at} to put the bins out.")))
+    assert f"due {at}" in result
