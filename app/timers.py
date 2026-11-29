@@ -286,6 +286,34 @@ def to_do(lm, model: str | None, labels: list[str], quiet: bool = True) -> bool:
         return False
 
 
+# A job for when it goes off, asked for with the timer or reminder: "set a timer for five minutes
+# and then play the final countdown once it goes off" set the timer and played it at once, 8
+# replays in 8; "remind me at midday ... could you play some Christmas music when you remind me?"
+# set the reminder without the music (28 November). A regex on "once it goes off" missed "when
+# you remind me": every new wording would have wanted another. If so, his request says so
+# (persona/notes.toml's when_it_goes_off). Asked only on lines about a timer or reminder
+# (guards.TIMER_ASKED_FOR).
+LATER_JOB_PROMPT = """\
+Someone is talking to Holly, the household computer, about a timer or a reminder. Besides timers, his tools \
+play music, give the weather, read the news and look things up.
+YES: they want him to do one of those things with a tool when the timer or reminder goes off, not now ("and \
+play some Queen when it goes off", "remind me at six, and read me the news when you do", "wake me at seven \
+with some Bowie"; "then" after a timer means when it's up: "half an hour, then the news").
+NO: anything else: a timer or reminder alone; a reminder of something they'll do themselves, whatever it is \
+("remind me to play football at six", "remind me to check the oven"); something they want now as well as \
+the timer ("play some music, and set a timer for the pasta"); a question about a timer, or cancelling one.
+Reply with one word: YES or NO."""
+
+LATER_JOB = register(Decision("later_job", LATER_JOB_PROMPT, lambda line: f"They say: {line}", "YES / NO",
+                              starts("YES")))
+
+
+def later_job(lm, model: str | None, line: str, quiet: bool = True) -> bool:
+    """Do they want something done with a tool when the timer or reminder they're asking for
+    goes off? If it can't be asked, False (no note, as before), or with `quiet` off, the error."""
+    return LATER_JOB.ask(lm, model, line, quiet=quiet)
+
+
 # Which tool a timer's job needs, once it's a job (to_do). Made only to call one, he called the
 # timer tool now and then, found the timer gone ("There's nothing set"), and once gave a
 # forecast he never looked up ("overcast with light rain, 7 degrees"): about 1 run in 15.

@@ -88,16 +88,12 @@ DUE_LABEL = re.compile(r"\bThe (?:timer|reminder) '(.*?)': it(?:'s due now| came
 # "check the weather in Keswick" and didn't, one time in four. Words alone took "go to Jo's
 # school play" and "search for my keys" for jobs too, so these are only asked about
 # (timers.to_do); if the model says so, his reply must call a tool (app/speak.py).
-# Something to do when a timer goes off, said with the timer: "set a timer for five minutes and
-# then play the final countdown once it goes off". Told only "set a timer labelled with what to
-# do" (timers.md), he set the timer and played it at once, 8 replays in 8 (28 November).
-# And with a reminder: "could you play some Christmas music when you remind me?" set the reminder
-# without the music, and he promised to play it (28 November).
-WHEN_IT_GOES_OFF = re.compile(
-    r"\b(?:(?:when|once|after|as soon as)\s+(?:it|the (?:timer|alarm|reminder)|that|they)"
-    r"(?:\s+(?:goes off|go off|has gone off|rings|ring|is up|are up|finishes|finish|is done|ends|end|comes? due)"
-    r"|['’]s\s+(?:up|done|gone off|due))"
-    r"|(?:when|as) you remind (?:me|us)|with the reminder)\b",
+# A timer or reminder asked for, perhaps: the filter before asking the model whether there's a job
+# for when it goes off (timers.later_job). Loose, as it only spares the question on other lines.
+TIMER_ASKED_FOR = re.compile(
+    r"\b(?:timers?|remind|reminder|alarm|wake me)\b"
+    r"|\bin (?:a|an|half an|\d+|one|two|three|four|five|ten|fifteen|twenty|thirty|forty|sixty) "
+    r"(?:seconds?|minutes?|mins?|hours?)\b",
     re.IGNORECASE)
 ACTION_WORDS = re.compile(r"\b(?:play|put on|music|songs?|album|playlist|weather|forecast|news|headlines|"
                           r"time|look up|search|find out)\b", re.IGNORECASE)

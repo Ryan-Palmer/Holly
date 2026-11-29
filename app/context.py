@@ -309,7 +309,8 @@ async def prepare(holly, user: str) -> Request:
             set(holly.toolbox.by_name), last_tools(holly.convo.history))):
         messages = with_note(messages, asked, notes.taken_up_tool.format(tool=offered))
     # A job for when a timer goes off, said with the timer: for then, not now (Notes.when_it_goes_off).
-    if not user.startswith("[") and "timer" in holly.toolbox and guards.WHEN_IT_GOES_OFF.search(user):
+    if (not user.startswith("[") and "timer" in holly.toolbox and guards.TIMER_ASKED_FOR.search(user)
+            and await holly._decide("later_job", timers.later_job, holly.lm, holly.model, user)):
         messages = with_note(messages, asked, notes.when_it_goes_off)
     # "required": the reply must call a tool. So on a retry, and when the crew have just
     # chosen a report in answer to his search-or-report question: then he said "I'll get

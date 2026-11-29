@@ -153,23 +153,23 @@ def test_a_report_asked_for_says_what_on_or_not(line, on):
     assert reported_on(line) is on
 
 
-def test_a_job_for_when_a_timer_goes_off():
-    from app.guards import WHEN_IT_GOES_OFF
+def test_lines_about_a_timer_or_reminder_are_asked_about_a_job():
+    from app.guards import TIMER_ASKED_FOR
+    from app.labelled import LATER_JOB_LINES
 
-    for line in ["set a timer for five minutes and then play the final countdown once it goes off",
-                 "Ten minutes, and check the weather when the timer's done", "play some Queen when it goes off", "and then the news, once it's up",
-                 "Could you play some Christmas music when you remind me?",
-                 "Remind me at six, and put the news on when the reminder comes due."]:
-        assert WHEN_IT_GOES_OFF.search(line), line
-    for line in ["Set a timer for ten minutes.", "When it's ready, I'll eat.", "It goes off at six.",
-                 "Play The Final Countdown."]:
-        assert not WHEN_IT_GOES_OFF.search(line), line
+    assert all(TIMER_ASKED_FOR.search(line) for line, _ in LATER_JOB_LINES)  # every labelled line gets asked
+    for line in ["Play The Final Countdown.", "What's the weather like?", "I'll ring Jo at six."]:
+        assert not TIMER_ASKED_FOR.search(line), line
 
 
 def test_the_job_is_noted_as_for_then_not_now(make_holly):
     from conftest import FakeLm
 
-    holly = make_holly(FakeLm(["Five minutes. Then the music.", "Morning, then."]))
+    from app import timers
+
+    holly = make_holly(FakeLm(["Five minutes. Then the music.", "Morning, then."],
+                              side=lambda system, user: "YES" if system == timers.LATER_JOB_PROMPT
+                              and "Queen" in user else "NO"))
     import asyncio
     asyncio.run(holly.respond("Set a timer for five minutes and then play some Queen once it goes off."))
     asyncio.run(holly.respond("Set a timer for five minutes."))
@@ -177,3 +177,16 @@ def test_the_job_is_noted_as_for_then_not_now(make_holly):
     assert holly.lm.requests[0]["messages"][-1]["content"].count(note) == 1
     assert note not in holly.lm.requests[1]["messages"][-1]["content"]
     assert all(note not in (m.get("content") or "") for m in holly.convo.history)  # this request only
+
+
+def test_the_job_check_is_asked_only_about_timers(make_holly):
+    import asyncio
+
+    from app import timers
+    from conftest import FakeLm
+
+    holly = make_holly(FakeLm(["Evening. You again.", "Ten minutes, then."], side=lambda system, user: "NO"))
+    asyncio.run(holly.respond("Evening, Holly. Long day."))
+    asyncio.run(holly.respond("Set a timer for ten minutes, please."))
+    asked = [r["user"] for r in holly.lm.side_requests if r["system"] == timers.LATER_JOB_PROMPT]
+    assert asked == ["They say: Set a timer for ten minutes, please."]

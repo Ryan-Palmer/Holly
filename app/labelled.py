@@ -305,10 +305,37 @@ OFFERED_TOOL_LINES: list[tuple[tuple, set[str]]] = [  # ((said, reply[, tools hi
 ]
 
 
+# A job for a tool when a timer or reminder goes off, said with it (timers.later_job): the two that
+# went wrong (28 November), then made up, then held out. Lines with no timer words never get asked.
+LATER_JOB_LINES: list[tuple[str, bool]] = [
+    ("The fire's lit now, I still haven't cooked the lasagna though. I was wondering could you possibly set a "
+     "timer for me for five minutes and then play the final countdown once it goes off?", True),
+    ("Hey I tell you what, tomorrow could you remind me at midday to start buying Christmas presents just in case "
+     "I've forgotten. Could you play some Christmas music when you remind me?", True),
+    ("Set a timer for ten minutes and put some Queen on when it's done.", True),
+    ("Remind me at seven to ring Jo, and read me the news when you do.", True),
+    ("Ten minute timer, then play my running playlist.", True),
+    ("Set a reminder for nine tomorrow, and check the weather in Keswick then.", True),
+    ("Set a timer for twenty minutes for the lasagne.", False),
+    ("Remind me to play football with Sam at six.", False),
+    ("Remind me at five to check the oven.", False),
+    ("Play some Christmas music, and set a timer for ten minutes.", False),
+    ("Set a timer for five minutes, and what's the weather like now?", False),
+    ("Remind me tomorrow to put the bins out.", False),
+    ("How long's left on the timer?", False),
+    ("Cancel the pasta timer and put some music on.", False),
+    # Held out:
+    ("Wake me at half seven with some Bowie.", True),
+    ("Give me twenty minutes on a timer, and when it's up, tell me the headlines.", True),
+    ("Remind me on Friday to book the dentist.", False),
+    ("Can you set an alarm for six? And play something calm while I fall asleep.", False),
+]
+
+
 # Each decision's labelled cases, by its name in app/decisions.py.
 CASES = {"about_the_past": MEMORY_LINES, "memory_offered": MEMORY_OFFERS, "wants_report": STATUS_LINES,
          "to_do": ACTION_LABELS, "job_tool": ACTION_TOOLS, "taken_up": TAKEN_UP_LINES,
-         "offered_tool": OFFERED_TOOL_LINES}
+         "offered_tool": OFFERED_TOOL_LINES, "later_job": LATER_JOB_LINES}
 
 # The evals' side checks (scenarios.side_checks): its label on the scorecard, the decision, its
 # cases, its inputs from a case, and whether LM Studio failing is its fallback (quiet) or an ERROR.
@@ -318,4 +345,5 @@ SIDE_CHECKS = [
     ("a timer job's tool", "job_tool", ACTION_TOOLS, lambda label: (label, TOOL_NAMES), False),
     ("an offer taken up", "taken_up", TAKEN_UP_LINES, lambda pair: pair, False),
     ("which tool it needs", "offered_tool", OFFERED_TOOL_LINES, lambda x: (x[0], x[1], TOOL_NAMES, *x[2:]), True),
+    ("a job for when it goes off", "later_job", LATER_JOB_LINES, lambda line: (line,), False),
 ]

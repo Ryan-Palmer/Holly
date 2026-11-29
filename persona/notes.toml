@@ -50,7 +50,7 @@ taken_up_tool = '''[They've taken you up on what you offered: that's the {tool} 
 # called the timer tool now and then, found nothing set, and once made the forecast up.
 job_tool = '''[That's a job for the {tool} tool, so call it.]'''
 
-# Something to do when a timer goes off, said with the timer (guards.WHEN_IT_GOES_OFF): told
+# Something to do when a timer goes off, said with the timer (timers.later_job): told
 # only his timer rules, he set the timer and did the job at once, 8 replays in 8; with the
 # rule spelt out, still 5 in 8.
 when_it_goes_off = '''[What they want done when it goes off is for then, not now: set one timer whose label is that job, in their words ("play ...", "check ..."), not what's being timed; a reminder's label has both ("buy the presents, and play ..."). Don't do it yet.]'''
