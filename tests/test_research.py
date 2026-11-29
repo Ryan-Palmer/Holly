@@ -250,3 +250,22 @@ def test_when_a_report_finished_is_said_as_the_crew_would():
     assert R.when_finished("2026-11-27T07:05:00", now) == "this morning (Friday 27 November 2026)"
     assert R.when_finished("2026-11-26T20:33:00", now) == "yesterday evening (Thursday 26 November 2026)"
     assert R.when_finished("2026-11-24T15:00:00", now) == "Tuesday 24 November 2026"
+
+
+
+def test_a_listing_names_an_older_report_they_may_mean(cfg, tmp_path):
+    """Asked to sum up "the coffee machine report", 8 days old, he listed his research, saw only
+    the last week's, and said there was none (29 November)."""
+    import datetime as dt
+
+    r = R.Research(cfg.research, cfg.search, FakeLm(), "m")
+    now = dt.datetime(2026, 11, 29, 12, 0)
+    for days, title in ((8, "Budget espresso machines"), (3, "Board games for ten-year-olds")):
+        when = (now - dt.timedelta(days=days)).isoformat(timespec="seconds")
+        r.shelf.add({"id": title, "title": title, "request": title + "?", "stage": "done", "asked": when,
+                     "finished": when, "file": "x.md", "summary": "Some findings.", "announced": True}, title)
+    plain = r.handle({"action": "list"}, now)
+    assert "Board games" in plain and "espresso" not in plain and "1 older report" in plain
+    meant = r.handle({"action": "list"}, now, "Holly, can you sum up the coffee machine report?")
+    assert "'Budget espresso machines'" in meant and "may be the one they mean" in meant
+    assert "older report" not in meant  # the one older report is named

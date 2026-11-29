@@ -265,8 +265,9 @@ class Research:
 
     # The tool -------------------------------------------------------------
 
-    def handle(self, args: dict, now: datetime.datetime | None = None) -> str:
-        """Do what the tool call asks; returns what Holly is told."""
+    def handle(self, args: dict, now: datetime.datetime | None = None, said: str = "") -> str:
+        """Do what the tool call asks; returns what Holly is told. `said`: the crew's line, for a
+        listing to name the older reports it may mean (_listing)."""
         now = now or datetime.datetime.now()
         action = str(args.get("action") or "start").lower()
         # He tried "find" (the tool says reports are found from the crew's words): it means sum up.
@@ -276,7 +277,7 @@ class Research:
             return f"The research tool has no action {action!r}; use one of: {', '.join(ACTIONS)}."
         title = " ".join(str(args.get("title") or "").split())
         if action == "list":
-            return self._listing(title, now)
+            return self._listing(title, now, said)
         if action == "cancel":
             with self._lock:
                 gone = [j for j in self._matching(title) if j["stage"] in UNFINISHED]
@@ -351,10 +352,12 @@ class Research:
     def finished_titles(self) -> list[str]:
         return self.shelf.titles()
 
-    def _listing(self, when: str = "", now: datetime.datetime | None = None) -> str:
+    def _listing(self, when: str = "", now: datetime.datetime | None = None, said: str = "") -> str:
         """What's under way, and what's finished lately: not every report ever, which
         at a few a day would soon be hundreds. Or, given days ("last week", "Wednesday"),
-        the reports from then."""
+        the reports from then. And older ones that what was `said` may mean: asked to sum up
+        "the coffee machine report", 8 days old, he listed his research, saw only the last
+        week's and "1 older report, not listed", and said he had none (29 November)."""
         now = now or datetime.datetime.now()
         if spans := days_named(when, now.date()):
             then = self.shelf.on(spans, at_most=LIST_MAX + 1)
@@ -381,9 +384,15 @@ class Research:
                          f"'{r['title']}': given up {when} ({r['error']})")
         if not lines and not older:
             return "There's no research under way or finished."
+        listed = {r["title"] for r in recent}
+        meant = [r for r in self.find(said, widen=False) if r["title"] not in listed][:3] if older and said else []
+        for r in meant:
+            lines.append(f"'{r['title']}': finished {when_finished(r['finished'], now)}, older, and may be the one "
+                         "they mean")
+        older -= len(meant)
         more = (f" And {older} older report{'s' * (older != 1)}, not listed. To find one, call the research tool "
                 "to read, sum up or open it with the crew's own words for it as its title: it searches them all."
-                if older else "")
+                if older > 0 else "")
         return ("Research: " + "; ".join(lines) + "." if lines else "Nothing under way or finished lately.") + more
 
     @staticmethod
@@ -722,7 +731,7 @@ class ResearchTool(Tool):
                     "Put it your own way, about what they asked, and not as you've put it before. Then do "
                     "what they choose. Don't say you've started anything.")
         # In a thread: finding a report by meaning asks LM Studio for a vector.
-        result = await asyncio.to_thread(self.research.handle, args)
+        result = await asyncio.to_thread(self.research.handle, args, None, turn.user)
         shown = result.split(". Tell the crew")[0].split("\n")[0]  # a report read: its first line
         print(f"{DIM}  (research {args.get('action') or 'start'}) {shown}{RESET}", flush=True)
         return result
