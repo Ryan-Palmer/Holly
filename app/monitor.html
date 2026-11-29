@@ -434,13 +434,13 @@ function setLink(ok) {
   document.getElementById("link-text").textContent = ok ? "OPEN" : "LOST";
 }
 
-// The side panel: research in progress first, to keep an eye on; then what's going on now,
-// his reports, notes and history. Built once,
+// The side panel: what's going on now, then research in progress, timers,
+// his reports, notes and history (those three folded to start). Built once,
 // each section's contents updated in place: redrawn whole every few seconds, the reports'
 // filter would lose what was typed in it.
 const sections = {};
-for (const [key, open] of [["research", true], ["status", true], ["timers", true], ["reports", true],
-                           ["notes", true], ["history", false]]) {
+for (const [key, open] of [["status", true], ["research", true], ["timers", true], ["reports", false],
+                           ["notes", false], ["history", false]]) {
   const s = el("section"), d = el("details"), sum = el("summary"), h = el("h2"), body = el("div");
   d.open = open;
   sum.append(h);

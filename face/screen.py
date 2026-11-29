@@ -8,7 +8,12 @@ with `crt`, on an old monitor. One fragment shader draws it all, per pixel, on t
 - halation, a tight glow round bright parts, from the frame's mipmaps (the GPU's own
   shrunken copies, made as each frame arrives);
 - a vignette, reflections (a soft sheen, the glass's rim catching the light), and a soft
-  bar rolling down every few seconds, bending the picture as it passes.
+  bar rolling down every few seconds, bending the picture as it passes;
+- colour fringing: red and blue a little apart towards the sides, as a tube's three beams
+  drift out of line at the edges;
+- now and then, static, as if the ship had passed through a charged patch of space: snow
+  that eases in, peaks and eases out over a few seconds, the lines tearing sideways and the
+  colours parting further while it lasts (`Static`).
 
 SDL's 2D renderer, used before, can't run a shader: its CRT look was layers blended over
 the picture, and its glow, a blur, read as a halo.
@@ -19,6 +24,41 @@ from __future__ import annotations
 import numpy as np
 
 ROLL_S = 4.0  # the rolling bar takes this long to drift down the screen (in 1.5 s, it raced)
+
+
+class Static:
+    """When the screen crackles: bursts at random, `every_s` apart on average, each eased in
+    over `rise_s`, held for `hold_s` and eased out over `fall_s`, at a strength between
+    `peak` (lo, hi). `level(now)` is 0 between them."""
+
+    def __init__(self, every_s: float = 60.0, rise_s: float = 0.8, hold_s: float = 0.5,
+                 fall_s: float = 1.4, peak: tuple[float, float] = (0.35, 0.75), seed: int | None = None,
+                 start: float = 0.0):
+        import random
+
+        self.rng = random.Random(seed)
+        self.every_s, self.rise_s, self.hold_s, self.fall_s, self.peak = every_s, rise_s, hold_s, fall_s, peak
+        self.length = rise_s + hold_s + fall_s
+        self.at = start + self._gap()
+        self.strength = self.rng.uniform(*peak)
+
+    def _gap(self) -> float:  # never two close together: a third of the mean, at least
+        return self.every_s / 3 + self.rng.expovariate(1.5 / self.every_s)
+
+    def level(self, now: float) -> float:
+        while now >= self.at + self.length:  # that one's over: the next
+            self.at += self.length + self._gap()
+            self.strength = self.rng.uniform(*self.peak)
+        x = now - self.at
+        if x < 0:
+            return 0.0
+        if x < self.rise_s:
+            e = x / self.rise_s
+        elif x < self.rise_s + self.hold_s:
+            e = 1.0
+        else:
+            e = 1.0 - (x - self.rise_s - self.hold_s) / self.fall_s
+        return self.strength * e * e * (3 - 2 * e)  # smoothstep: eased at both ends
 
 VERTEX = """
 #version 330
@@ -44,6 +84,9 @@ uniform float vignette;
 uniform float lift;      // the glass's black, lifted
 uniform float bar;       // the rolling bar, 0 to 1 on its way down, or -1
 uniform float bend;      // how far it pushes the picture sideways, of the glass's width
+uniform float fringe;   // red and blue apart at the sides, of the picture's width
+uniform float static_level;  // the static now, 0 to 1
+uniform float seconds;  // for the static's grain, which moves
 uniform float frame_aspect;  // Ditto's frames, width over height: cropped to the glass's shape
 uniform int has_case;    // a picture of the monitor's case, laid over it all
 uniform sampler2D case_image;
@@ -56,6 +99,13 @@ float box_dist(vec2 p, vec2 half_size, float r) {  // < 0 inside a rounded box, 
 }
 
 vec3 at(vec2 uv, float lod) { return textureLod(frame, uv, lod).rgb; }
+
+vec3 split(vec2 uv, float lod, float dx) {  // red and blue `dx` apart, either side of green
+    return vec3(textureLod(frame, uv + vec2(dx, 0.0), lod).r, textureLod(frame, uv, lod).g,
+                textureLod(frame, uv - vec2(dx, 0.0), lod).b);
+}
+
+float hash(vec2 v) { return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
 
 vec3 beam(float dist, vec3 c) {  // a scanline's light at `dist` lines from its centre
     vec3 width = 0.30 + 0.32 * sqrt(c);  // brighter, wider
@@ -95,13 +145,24 @@ void main() {
     float y = uv.y * n - 0.5;
     float f = fract(y);
     float x_lod = 1.2;  // a little horizontal softness, as a beam has
-    vec2 ya = vec2(fuv.x, (floor(y) + 0.5) / n), yb = vec2(fuv.x, (floor(y) + 1.5) / n);
+    float tick = floor(seconds * 30.0);  // the static's grain changes 30 times a second
+    // Static tears the lines sideways, each its own way, now and then a band together.
+    float tear = (hash(vec2(floor(y), tick)) - 0.5) * 0.004 + (hash(vec2(floor(y / 24.0), tick)) - 0.5) * 0.012;
+    float sx = fuv.x + tear * static_level;
+    float dx = (fringe * c.x + fringe * 0.6 * sign(c.x) * static_level) * (cut < 1.0 ? cut : 1.0);
+    vec2 ya = vec2(sx, (floor(y) + 0.5) / n), yb = vec2(sx, (floor(y) + 1.5) / n);
     if (cut >= 1.0) { ya.y = 0.5 + (ya.y - 0.5) / cut; yb.y = 0.5 + (yb.y - 0.5) / cut; }
-    vec3 a = mix(at(ya, 0.0), at(ya, x_lod), 0.5);
-    vec3 b = mix(at(yb, 0.0), at(yb, x_lod), 0.5);
+    vec3 a = mix(split(ya, 0.0, dx), split(ya, x_lod, dx), 0.5);
+    vec3 b = mix(split(yb, 0.0, dx), split(yb, x_lod, dx), 0.5);
     vec3 pic = a * beam(f, a) + b * beam(1.0 - f, b);
     pic *= 1.25;  // the beam's gaps darken it: brought back up
     pic += (at(fuv, 4.0) * 0.7 + at(fuv, 6.0) * 0.3) * halation;
+    if (static_level > 0.0) {  // snow: grains two pixels wide, on the scanlines, the picture dimmed under it
+        float snow = hash(vec2(floor(p.x / 2.0), floor(y)) + tick * 0.37);
+        snow = pow(snow, 3.0) * (0.6 + 0.4 * beam(f, vec3(snow)).r);
+        float flick = 1.0 - 0.25 * static_level * hash(vec2(tick, 7.0));
+        pic = pic * (1.0 - 0.55 * static_level) * flick + vec3(0.95, 1.0, 1.0) * snow * static_level * 1.1;
+    }
     int k = int(mod(gl_FragCoord.x, 3.0));
     // Phosphors are tiny beside a screen: on a small window, a pixel each, they read as a
     // grid over him, so they fade there.
@@ -150,13 +211,15 @@ class Screen:
     def __init__(self, ctx, frame_size: tuple[int, int], crt: bool = False, case: np.ndarray | None = None,
                  aspect: float = 4 / 3, curve: float = 0.07, lines: float = 360, mask: float = 0.22,
                  halation: float = 0.12, vignette: float = 0.5, lift: float = 0.045, bezel: float = 0.065,
-                 every_s: float = 12.0, bend: float = 0.006):
+                 every_s: float = 12.0, bend: float = 0.006, fringe: float = 0.0012,
+                 static: Static | None = None):
         """With `crt`: `case`, a picture of the monitor (h, w, 4 RGBA), its screen opening
         transparent, laid over the glass; without one, a plain bezel, the set `aspect` wide
         (4:3: the middle of Ditto's 16:9)."""
         import moderngl
 
         self.ctx, self.frame_size, self.crt, self.every_s = ctx, frame_size, crt, every_s
+        self.static = static if static is not None else Static()
         self.aspect = aspect
         self.program = ctx.program(vertex_shader=VERTEX, fragment_shader=FRAGMENT)
         self.vao = ctx.vertex_array(self.program, [])
@@ -165,7 +228,7 @@ class Screen:
         self.texture.repeat_x = self.texture.repeat_y = False
         self.texture.build_mipmaps()
         settings = dict(crt=int(crt), curve=curve, lines=lines, mask=mask, halation=halation,
-                        vignette=vignette, lift=lift, bezel=bezel, bend=bend,
+                        vignette=vignette, lift=lift, bezel=bezel, bend=bend, fringe=fringe,
                         frame_aspect=frame_size[0] / frame_size[1], has_case=int(case is not None), corner=0.16)
         if case is not None:
             # The case's opening gives the glass its shape: drawn a little flatter and squarer
@@ -188,8 +251,9 @@ class Screen:
             self.texture.build_mipmaps()  # for the glow and the beam's softness
 
     def rolling(self, now: float) -> bool:
-        """Is the bar on its way down? Then it's worth drawing smoothly, frame or no frame."""
-        return self.crt and now % self.every_s < ROLL_S
+        """Is the bar on its way down, or static on the screen? Then it's worth drawing
+        smoothly, frame or no frame."""
+        return self.crt and (now % self.every_s < ROLL_S or self.static.level(now) > 0)
 
     def draw(self, size: tuple[int, int], now: float):
         """Draw the frame into a window `size` (w, h), as large as fits, centred."""
@@ -202,6 +266,9 @@ class Screen:
         self.program["tv"].value = ((w - dw) / 2, (h - dh) / 2, dw, dh)
         phase = (now % self.every_s) / ROLL_S
         self.program["bar"].value = phase if self.crt and phase < 1 else -1.0
+        if self.crt:
+            self.program["static_level"].value = self.static.level(now)
+            self.program["seconds"].value = now % 1000.0  # small, for the shader's float hash
         self.texture.use(0)
         if self.crt and hasattr(self, "case"):
             self.case.use(1)

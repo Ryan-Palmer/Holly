@@ -190,3 +190,19 @@ def test_a_reply_starts_once_enough_is_in_hand():
     started = Turn(4)  # once playing, it plays on (a stutter is counted, not held)
     started.start = 0
     assert ready_to_start(started)
+
+
+def test_static_eases_in_and_out_now_and_then():
+    """Static on his screen: bursts a while apart, each rising smoothly from nothing to its
+    peak and falling back, never a jump; nothing between them."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).parents[1] / "face"))
+    from screen import Static
+
+    s = Static(every_s=60, rise_s=0.8, hold_s=0.5, fall_s=1.4, seed=1)
+    levels = [s.level(i / 100) for i in range(100 * 3600)]  # an hour, at 100 Hz
+    assert max(abs(a - b) for a, b in zip(levels, levels[1:])) < 0.03  # eased: no jumps
+    bursts = sum(1 for a, b in zip(levels, levels[1:]) if a == 0 and b > 0)
+    assert 30 <= bursts <= 100  # about one a minute
+    assert sum(x > 0 for x in levels) / len(levels) < 0.1  # quiet most of the time
+    assert 0.35 <= max(levels) <= 0.75
