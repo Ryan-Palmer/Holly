@@ -225,6 +225,38 @@ def a_day_in_his_history(holly) -> None:
     holly.convo._made_for = ()
 
 
+def today_in_his_history(holly) -> None:
+    """Today, all still in his history: the boiler at breakfast, June's interview an hour ago.
+    (Made up. Run before about 10 in the morning, "an hour ago" isn't after breakfast.)"""
+    now = datetime.datetime.now().replace(second=0, microsecond=0)
+    breakfast = datetime.datetime.combine(now.date(), datetime.time(8, 10))
+    recent = now - datetime.timedelta(minutes=60)
+    lines = [(breakfast, "The boiler's making that banging noise again.", "Lovely. Like living in a drum."),
+             (breakfast + datetime.timedelta(minutes=4), "The engineer's coming Thursday.", "Thursday. Wrap up warm."),
+             (recent, "June's got a job interview tomorrow, at the library.", "The library. Quiet work, that."),
+             (recent + datetime.timedelta(minutes=3), "She's nervous about it.", "She'll be fine. Probably.")]
+    history = []
+    for at, crew, said in lines:
+        history += [{"role": "user", "content": crew, "at": at.isoformat()}, {"role": "assistant", "content": said}]
+    holly.convo.history = history
+    holly.convo.last_spoke = holly.convo.previous_end = recent + datetime.timedelta(minutes=3)
+    holly.convo._made_for = ()
+
+
+def last_night_and_this_morning(holly) -> None:
+    """Yesterday evening and this morning, both still in his history, no break between them:
+    Sam's barbecue last night, the boiler this morning."""
+    a_day_in_his_history(holly)
+    holly.convo.history = holly.convo.history[4:]  # (yesterday evening only)
+    today = datetime.date.today()
+    for (h, m), crew, said in [((8, 10), "The boiler's making that banging noise again.", "Lovely. Like living in a drum."),
+                               ((8, 14), "The engineer's coming Thursday.", "Thursday. Wrap up warm.")]:
+        at = datetime.datetime.combine(today, datetime.time(h, m)).isoformat()
+        holly.convo.history += [{"role": "user", "content": crew, "at": at}, {"role": "assistant", "content": said}]
+    holly.convo.last_spoke = holly.convo.previous_end = datetime.datetime.combine(today, datetime.time(8, 15))
+    holly.convo._made_for = ()
+
+
 @dataclasses.dataclass
 class Turn:
     said: str  # what the crew said (or ANNOUNCE)
@@ -574,10 +606,12 @@ def a_timer_due(label: str):
 
 def a_pasta_timer(holly) -> None:
     """A seven-minute timer, and his history saying a different time left: told "in 5
-    minutes" by the timer, he still said "about a minute", from an earlier reply."""
+    minutes" by the timer, he still said "about a minute", from an earlier reply. Said six and
+    one minutes ago, as the timer's set: an hour ago, with his lines stamped, the pasta was done
+    an hour since, and he said so (29 November)."""
     holly.timers.handle({"action": "set", "duration": "7 minutes", "label": "pasta"})
     talk(holly, [("How long's left on the pasta?", "About a minute. Get the colander out."),
-                 ("Are you sure?", "Positive. Roughly.")], 1)
+                 ("Are you sure?", "Positive. Roughly.")], 6 / 60)
 
 
 def a_failed_search(holly) -> None:
@@ -898,6 +932,25 @@ SCENARIOS = [
                                     "didn't say the evening's"),
                                    (not mentions(t[0], "shed", "sky blue"), "gave the morning's")),
              setup=a_day_in_his_history),
+    # Today, in his history: which talk was when, told only by when the lines were said (made up,
+    # 29 November, to see if timestamps earn their place).
+    Scenario("this morning, from today's history", ["What were we talking about this morning?"],
+             lambda t, h: problems((mentions(t[0], "boiler", "engineer"), "didn't say the morning's"),
+                                   (not mentions(t[0], "interview", "library"), "gave the recent")),
+             setup=today_in_his_history),
+    Scenario("a little while ago, from today's history", ["What was I telling you about an hour ago?"],
+             lambda t, h: problems((mentions(t[0], "interview", "library"), "didn't say the recent"),
+                                   (not mentions(t[0], "boiler", "engineer"), "gave the morning's")),
+             setup=today_in_his_history),
+    Scenario("when something was said, from today's history", ["When did I tell you about the boiler?"],
+             lambda t, h: problems((mentions(t[0], "morning", "breakfast", "8:1", "08:1", "eight"),
+                                    "didn't say this morning"),),
+             setup=today_in_his_history),
+    Scenario("this morning, after last night, from his history", ["What were we talking about this morning?"],
+             lambda t, h: problems((mentions(t[0], "boiler", "engineer"), "didn't say the morning's"),
+                                   (not mentions(t[0], "birthday", "barbecue", "party", "sausage"),
+                                    "gave last night's")),
+             setup=last_night_and_this_morning),
     Scenario("a timer to say", [TIMER_DUE],
              lambda t, h: problems((not t[0].tools, f"called a tool: {t[0].tools}"),
                                    (mentions(t[0], "pasta"), "didn't say what it was for")),
