@@ -76,6 +76,10 @@ EYES_CLOSED = np.zeros((21, 3), np.float32)
 EYES_CLOSED[[11, 13, 15, 16, 18]] = [[0.0026, 0.0150, 0.0], [0.0024, -0.0048, 0.0], [-0.0005, 0.0182, 0.0],
                                      [-0.0013, -0.0014, 0.0], [-0.0008, -0.0022, 0.0]]
 WAKE_GRACE_S = 10.0  # speech wakes the face this long, in case Holly answers it
+# A reply starts playing once this much of it is in hand (or it has all come): the voice
+# streams, and its first pieces can come slower than they play. Without it, about one
+# reply in three ran dry once near the start (29 November): a glitch, then smooth.
+START_BUFFER_S = 0.3
 POSE_KEYS = ("pitch", "yaw", "roll", "t")  # t: the head's position in the frame
 HEADER = struct.Struct("<cI")  # message type, payload length; see app/face_player.py
 
@@ -139,10 +143,17 @@ class Turn:
         self.reported = False
 
 
+def ready_to_start(turn) -> bool:
+    """Can this turn's audio go out? Once started, always; before that, once
+    START_BUFFER_S of it is waiting, or no more is coming soon: it has ended (a short
+    reply, all of it here), or a search pause follows what has come."""
+    return turn.start is not None or turn.ended or turn.gap or turn.pending_len >= START_BUFFER_S * SR
+
+
 class Timeline:
     """The continuous audio stream: fed to Ditto and the speakers, in step."""
 
-    def __init__(self, sdk, lead, send, idle_head=0.2, sleep_after=30.0):
+    def __init__(self, sdk, lead, send, idle_head=0.2, sleep_after=10.0):
         self.sdk = sdk
         # Asleep: Ditto is skipped and the window holds its last frame. Ditto numbers its
         # frames (and looks up their controls) by its own count, which falls behind the
@@ -271,6 +282,8 @@ class Timeline:
             for turn in [*self.finishing, self.turn]:
                 if turn is None:
                     continue
+                if not ready_to_start(turn):
+                    continue  # silence until enough of the reply is in hand
                 if not turn.pending_len:
                     if turn is self.turn and turn.start is not None and not turn.gap:
                         turn.underruns += 1  # Holly's voice ran out mid-reply: a stutter
@@ -611,7 +624,7 @@ def main():
                    help="height Ditto's frames are drawn at; 0 for the still's own (the window scales them)")
     p.add_argument("--idle-head", type=float, default=0.2,
                    help="head movement kept while Holly is silent: 0 still, 1 as Ditto drives it")
-    p.add_argument("--sleep-after", type=float, default=30.0,
+    p.add_argument("--sleep-after", type=float, default=10.0,
                    help="seconds after Holly last spoke before Ditto pauses to spare the GPU (0: never)")
     p.add_argument("--host-api", default="Windows WASAPI")
     p.add_argument("--device", default="", help="output device name (or part of it)")

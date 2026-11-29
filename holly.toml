@@ -190,7 +190,7 @@ wake_words = ["holly", "hollie", "holley"]
 wake_edge_words = 3
 # He stays awake this long after he last spoke: no wake word needed, and
 # his face keeps moving. Then his face sleeps, and you need "Holly" again.
-awake_s = 30.0
+awake_s = 10.0
 
 [persona]
 system_prompt = "persona/system_prompt.md"

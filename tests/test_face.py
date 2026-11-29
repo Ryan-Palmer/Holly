@@ -166,3 +166,27 @@ def test_he_starts_without_the_face_if_it_isnt_installed(cfg, tmp_path, monkeypa
         (tmp_path / d).write_text("") if "." in Path(d).name else (tmp_path / d).mkdir(exist_ok=True)
     assert face_player.missing(cfg.face) == ""
     assert face_player.missing(dataclasses.replace(cfg.face, image="face/data/none.jpg")).startswith("the still")
+
+
+def test_a_reply_starts_once_enough_is_in_hand():
+    """His voice streams, and its first pieces can come slower than they play: a reply
+    waits for START_BUFFER_S of it before it starts, so it doesn't run dry and glitch."""
+    from face.server import SR, START_BUFFER_S, Turn, ready_to_start
+
+    turn = Turn(1)
+    turn.pending_len = int(START_BUFFER_S * SR) - 1
+    assert not ready_to_start(turn)
+    turn.pending_len += 1
+    assert ready_to_start(turn)
+
+    short = Turn(2)  # a reply shorter than the buffer: all of it here
+    short.pending_len, short.ended = 100, True
+    assert ready_to_start(short)
+
+    searching = Turn(3)  # a few words, then a search: they go out now
+    searching.pending_len, searching.gap = 100, True
+    assert ready_to_start(searching)
+
+    started = Turn(4)  # once playing, it plays on (a stutter is counted, not held)
+    started.start = 0
+    assert ready_to_start(started)

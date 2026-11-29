@@ -80,7 +80,7 @@ class ListenConfig:
     whisper_hotwords: str = "Holly"  # names Whisper is told to expect
     wake_words: tuple[str, ...] = ("holly", "hollie", "holley")
     wake_edge_words: int = 3
-    awake_s: float = 30.0  # after he last spoke: no wake word needed, and his face stays awake
+    awake_s: float = 10.0  # after he last spoke: no wake word needed, and his face stays awake
     # The turn-ending model (app/turn.py): "<Hugging Face repo>/<file>", or "" for none (a
     # turn ends after end_silence_ms, whatever's said).
     turn_model: str = ""
