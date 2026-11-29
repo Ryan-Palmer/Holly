@@ -333,7 +333,7 @@ def test_a_timer_to_do_something_must_call_a_tool(make_holly):
     assert lm.requests[0]["tool_choice"] == "required" and lm.requests[1]["tool_choice"] is None
     # Which tool, named: made only to call one, he called the timer, found nothing set, and
     # once gave a forecast he never looked up.
-    assert lm.requests[0]["messages"][-1]["content"].endswith("[That's a job for the weather tool, so call it.]")
+    assert lm.requests[0]["messages"][-1]["content"].endswith(holly.convo.notes.job_tool.format(tool="weather"))
     holly.timers.items = [{"label": "pasta", "due": due, "kind": "timer"}]
     asyncio.run(holly.announce(announce.timers_due(holly.timers)))
     assert lm.requests[2]["tool_choice"] is None

@@ -48,7 +48,10 @@ taken_up_tool = '''[They've taken you up on what you offered: that's the {tool} 
 
 # A timer to do something with a tool, and which (timers.job_tool): "required" alone, he
 # called the timer tool now and then, found nothing set, and once made the forecast up.
-job_tool = '''[That's a job for the {tool} tool, so call it.]'''
+# Asked the job in conversation ("set a timer and then check the weather once it goes off"),
+# he gave the gist when it came due, no figures, 5 in 8 ("It's raining in Keswick..."); told
+# to give what it says, figures and all, 19 in 20 (29 November).
+job_tool = '''[That's a job for the {tool} tool, so call it, then tell them what it says, figures and all.]'''
 
 # Something to do when a timer goes off, said with the timer (timers.later_job): told
 # only his timer rules, he set the timer and did the job at once, 8 replays in 8; with the

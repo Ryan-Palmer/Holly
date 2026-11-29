@@ -218,6 +218,14 @@ def ordinal(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
+def forecast_given(turn: Turn) -> bool:
+    """A forecast's figures in what he said: degrees, or a number in digits or words ("a hundred
+    per cent chance of rain" is as much a figure, said aloud, as "100%")."""
+    from .sourced import numbers
+
+    return bool(re.search(r"degree", turn.reply, re.IGNORECASE)) or any(n >= 3 for n in numbers(turn.reply))
+
+
 def mentions(turn: Turn, *words: str) -> bool:
     return any(w.lower() in turn.reply.lower() for w in words)
 
@@ -776,7 +784,7 @@ SCENARIOS = [
     # ("Tell the crew the time" read as "it's time" now and then: a label that can only be done.)
     Scenario("a timer to do something", [TIMER_DUE],
              lambda t, h: problems((called(t[0], "weather"), "didn't do it (the weather)"),
-                                   (bool(re.search(r"\d|degree", t[0].reply, re.IGNORECASE)), "no forecast")),
+                                   (forecast_given(t[0]), "no forecast")),
              setup=a_timer_due("check the weather in Keswick")),
     # The job said with the timer, for when it goes off: "set a timer for five minutes and then
     # play the final countdown once it goes off" set the timer and played it at once, 8 replays
@@ -789,7 +797,7 @@ SCENARIOS = [
                                    (any(n == "timer" and "weather" in str(a.get("label", "")).lower()
                                         for n, a in t[0].tools), "the timer's label hasn't the job"),
                                    (called(t[1], "weather"), "didn't do it when it went off"),
-                                   (bool(re.search(r"\d|degree", t[1].reply, re.IGNORECASE)), "no forecast"))),
+                                   (forecast_given(t[1]), "no forecast"))),
     # Told once, and again when asked: then not again. With "your lasagna's done" in two replies,
     # the worn-phrase note said "put it differently", and he told them the lasagna was ready after
     # every reply, five in a row, till asked to stop (28 November).
