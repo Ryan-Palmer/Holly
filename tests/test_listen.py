@@ -61,3 +61,33 @@ def test_deaf_until_his_last_sample_has_played_plus_the_echo_tail(now, last_play
     deaf_until, awake_until = after_speaking(now, last_played, 30.0)
     assert deaf_until == pytest.approx(spoke_until + ECHO_TAIL_S)
     assert awake_until == pytest.approx(spoke_until + 30.0)  # awake for awake_s from the same moment
+
+
+def test_his_face_stays_awake_while_you_talk():
+    """His face is woken as you start, again every couple of seconds while you talk, and
+    as you stop: woken only as you started, it nodded off mid-sentence 10 s in."""
+    import asyncio
+    from types import SimpleNamespace
+    from app import listen
+
+    talking = [False] + [True] * 150 + [False] * 5  # 0.1 s blocks: 15 s of talk
+    queue = asyncio.Queue()
+    for i, _ in enumerate(talking):
+        queue.put_nowait((None, i / 10))
+    detector = SimpleNamespace(in_speech=False, reset=lambda: None)
+    def feed(block, captured):
+        detector.in_speech = talking[round(captured * 10)]
+        return "done" if round(captured * 10) == len(talking) - 1 else None
+    detector.feed = feed
+    wakes = []
+    holly = listen.ListeningHolly.__new__(listen.ListeningHolly)
+    holly.mic = SimpleNamespace(queue=queue)
+    holly.detector = detector
+    holly.player = SimpleNamespace(wake=lambda: wakes.append(len(wakes)))
+    holly.background = SimpleNamespace(wake=lambda: None)
+    holly.pending = lambda: None
+    holly._maybe_doze = lambda: None
+    holly.deaf_until = 0.0
+    assert asyncio.run(holly.next_utterance()) == "done"
+    # at the start, every 2 s through 15 s of talk, and as it stopped
+    assert len(wakes) == 1 + 7 + 1

@@ -73,6 +73,11 @@ def for_holly(text: str, started: float, awake_until: float, wake_words: set[str
     return not wake_words or started <= awake_until or addressed(text, wake_words, edge)
 
 
+# While you talk, the face is told so this often: woken once as you started, it nodded off
+# mid-sentence 10 s in (29 November).
+FACE_AWAKE_EVERY_S = 2.0
+
+
 def after_speaking(now: float, last_played: float | None, awake_s: float) -> tuple[float, float]:
     """(deaf_until, awake_until) once he's replied, counted from when his last sample left
     the speakers (`last_played`), or `now` if that's later: the mic is deaf for the echo
@@ -131,6 +136,7 @@ class ListeningHolly(Holly):
         """Wait for you to say something; returns the detector's Utterance, or an
         Announcement (timers come due, a report finished), checked while nobody's speaking."""
         hearing = False
+        woken = 0.0
         while True:
             block, captured = await self.mic.queue.get()
             if not hearing:
@@ -146,11 +152,16 @@ class ListeningHolly(Holly):
                 hearing = True
                 self.player.wake()  # the face may be asleep; it needs ~0.6 s to come round
                 self.background.wake()
+                woken = captured
                 print(f"{DIM}(listening){RESET}", end="\r", flush=True)
+            elif hearing and self.detector.in_speech and captured - woken >= FACE_AWAKE_EVERY_S:
+                self.player.wake()  # still talking: his face sleeps only after a quiet spell
+                woken = captured
             if utterance:
                 return utterance
             if hearing and not self.detector.in_speech:
                 hearing = False
+                self.player.wake()  # the quiet spell his face sleeps after starts now
                 self.quiet_since = time.perf_counter()
 
     def _turn_checked(self, p: float, audio) -> None:
