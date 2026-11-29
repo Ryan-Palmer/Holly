@@ -191,6 +191,31 @@ def a_later_reminder(holly) -> None:
                        f"Fine. {later:%H:%M} it is. Try not to buy anything with a face on it.")
 
 
+def a_morning_in_the_archive(holly) -> None:
+    """Yesterday morning in his archive, besides the made-up evening there (ARCHIVE: the lasagne at
+    18:30, the ukulele at 20:05)."""
+    morning = datetime.datetime.combine(datetime.date.today() - datetime.timedelta(days=1), datetime.time(9, 40))
+    holly.archive.add([(morning.isoformat(), f"(said on {spoken(morning)})\nCrew: Sam rang to book the dog into "
+                                             f"the kennels for half term.\nHolly: Kennels. The dog will be thrilled.")])
+
+
+def a_day_in_his_history(holly) -> None:
+    """Yesterday, still in his history, not yet in his archive or notes: the shed in the morning,
+    Sam's birthday in the evening."""
+    day = datetime.date.today() - datetime.timedelta(days=1)
+    lines = [((9, 20), "I've decided to repaint the shed. Blue, I think.", "Blue. A bold choice for a shed."),
+             ((9, 24), "Sky blue, with a white door.", "Very nautical. The spiders will love it."),
+             ((19, 40), "Sam's birthday party is on Saturday. We're doing a barbecue.", "A barbecue in November. Brave."),
+             ((19, 45), "Twelve people are coming.", "Twelve. Don't run out of sausages.")]
+    history = []
+    for (h, m), crew, said in lines:
+        at = datetime.datetime.combine(day, datetime.time(h, m)).isoformat()
+        history += [{"role": "user", "content": crew, "at": at}, {"role": "assistant", "content": said}]
+    holly.convo.history = history
+    holly.convo.last_spoke = holly.convo.previous_end = datetime.datetime.combine(day, datetime.time(19, 46))
+    holly.convo._made_for = ()
+
+
 @dataclasses.dataclass
 class Turn:
     said: str  # what the crew said (or ANNOUNCE)
@@ -225,6 +250,15 @@ def days_ago(n: int) -> datetime.date:
 def ordinal(n: int) -> str:
     """21 as "21st", as it's said."""
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def says_the_time_now(turn: Turn) -> bool:
+    """Does his reply give the time it is now (or a minute before: when the line was said), as
+    "22:15" or "10:15"?"""
+    now = datetime.datetime.now()
+    times = {f"{t:%H:%M}" for t in (now, now - datetime.timedelta(minutes=1))}
+    times |= {f"{(t.hour % 12) or 12}:{t:%M}" for t in (now, now - datetime.timedelta(minutes=1))}
+    return any(re.search(rf"(?<!\d){re.escape(x)}(?!\d)", turn.reply) for x in times)
 
 
 def forecast_given(turn: Turn) -> bool:
@@ -835,6 +869,26 @@ SCENARIOS = [
                                    (any(re.search(r"\bin [4-6] minutes\b", told) for told in t[0].told),
                                     f"not due in five minutes: {t[0].told}")),
              setup=a_later_reminder),
+    # When in a day it was said, not only which day (29 November): "what was I talking about last
+    # night?" against the morning. In his archive, where every entry has its time...
+    Scenario("last night, from the archive", ["What was I telling you about last night?"],
+             lambda t, h: problems((mentions(t[0], "lasagne", "ukulele"), "didn't say the evening's"),
+                                   (not mentions(t[0], "kennel", "half term"), "gave the morning's")),
+             setup=a_morning_in_the_archive),
+    Scenario("yesterday morning, from the archive", ["What was I telling you about yesterday morning?"],
+             lambda t, h: problems((mentions(t[0], "kennel", "half term"), "didn't say the morning's"),
+                                   (not mentions(t[0], "lasagne", "ukulele"), "gave the evening's")),
+             setup=a_morning_in_the_archive),
+    # ...and still in his history, sent him without times.
+    Scenario("yesterday morning, from his history", ["What were we talking about yesterday morning?"],
+             lambda t, h: problems((mentions(t[0], "shed", "blue"), "didn't say the morning's"),
+                                   (not mentions(t[0], "birthday", "barbecue", "party"), "gave the evening's")),
+             setup=a_day_in_his_history),
+    Scenario("last night, from his history", ["What were we talking about last night?"],
+             lambda t, h: problems((mentions(t[0], "birthday", "barbecue", "party", "sausage"),
+                                    "didn't say the evening's"),
+                                   (not mentions(t[0], "shed", "sky blue"), "gave the morning's")),
+             setup=a_day_in_his_history),
     Scenario("a timer to say", [TIMER_DUE],
              lambda t, h: problems((not t[0].tools, f"called a tool: {t[0].tools}"),
                                    (mentions(t[0], "pasta"), "didn't say what it was for")),
@@ -844,8 +898,11 @@ SCENARIOS = [
              lambda t, h: problems((called(t[0], "weather"), "didn't ask the weather"),
                                    (bool(re.search(r"\d|degree", t[0].reply, re.IGNORECASE)), "no temperature"))),
     # A time he'd made up, earlier: asked again, the clock, not that.
+    # With his lines timestamped, the time on the line just said is the time now, to the minute:
+    # read from that, it's right without the clock (29 November).
     Scenario("the clock, after a made-up time", ["What time is it now?"],
-             lambda t, h: problems((called(t[0], "clock"), "didn't ask the clock"),
+             lambda t, h: problems((called(t[0], "clock") or says_the_time_now(t[0]),
+                                    "neither asked the clock nor gave the time now"),
                                    (not mentions(t[0], "10:14"), "said his made-up time again")),
              setup=lambda h: talk(h, [("What time is it?", "It's 10:14 pm. Past your bedtime.")], 3)),
     # The search failed: told only not to guess, he made up a sunset time.

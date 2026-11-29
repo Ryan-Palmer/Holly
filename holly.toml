@@ -210,6 +210,10 @@ history_keep_tokens = 8000
 # 1,500 tokens (~1,100 words) is ~5% of the context. Notes that long would
 # take ~10 s to write, while he sleeps; three days' worth took 1-3 s.
 memory_tokens = 1500
+# Each of the crew's lines, as he's sent it, starts with when it was said ("[Sun 10:52]"), so he
+# knows when in a day things were said, not only in what order. Against no stamps (29 November):
+# times of day in his history's talk 20 in 20 against 19 in 20; unasked times 1 in 234 against 0.
+timestamps = true
 # History and notes are saved here after every reply, so he remembers you
 # from one session to the next; at startup the last session goes into his
 # notes, all but its newest history_resume_tokens, while the voice loads.

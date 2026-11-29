@@ -24,7 +24,7 @@ from pathlib import Path
 
 from . import archive, guards, offers, status, timers
 from .console import DIM, RESET
-from .persona import API_KEYS, about_the_crew, today, today_date, week_around, when
+from .persona import API_KEYS, about_the_crew, now, today, today_date, week_around, when
 
 
 @dataclasses.dataclass(frozen=True)
@@ -129,6 +129,26 @@ def history_as_sent(history: list[dict], clean: bool, notes: Notes) -> list[dict
     return sent
 
 
+def stamp(at: datetime.datetime, day_before: datetime.date | None) -> str:
+    """When a line was said, before it: "[Sun 10:52] ", the day only when it's another day than
+    the line before's."""
+    return f"[{at:%a %H:%M}] " if at.date() != day_before else f"[{at:%H:%M}] "
+
+
+def stamped(history: list[dict], sent: list[dict]) -> tuple[list[dict], datetime.date | None]:
+    """`sent` (history_as_sent of `history`) with each of the crew's lines starting with when it
+    was said, from `history`'s "at"; and the day of the last. Lines kept without one (from
+    before times were kept) go as they are."""
+    out, day = [], None
+    for m, s in zip(history, sent):
+        if m["role"] == "user" and m.get("at"):
+            at = datetime.datetime.fromisoformat(m["at"])
+            s = {**s, "content": stamp(at, day) + (s.get("content") or "")}
+            day = at.date()
+        out.append(s)
+    return out, day
+
+
 def worn_phrases(history: list[dict], replies: int = 8, at_most: int = 4) -> list[str]:
     """Openings (three words) and phrases (four) in more than one of his last few replies, in
     `history` as he's sent it (history_as_sent), so what's cut from it isn't quoted back to
@@ -166,6 +186,9 @@ def messages_for(convo, user_text: str | None = None, taken_up: bool | None = No
     kept in his history, and being last, they leave LM Studio's cache of the rest."""
     notes = convo.notes
     history = history_as_sent(convo.history, convo.clean, notes)
+    day = None
+    if convo.stamps:
+        history, day = stamped(convo.history, history)
     tail = []
     if user_text is not None:
         note = notes.speaking_up if user_text.startswith("[") else notes.in_character
@@ -175,7 +198,11 @@ def messages_for(convo, user_text: str | None = None, taken_up: bool | None = No
             user_text += f"\n[{memory}]"
         if taken_up is False:
             note += f"\n{notes.passed_over}"
-        tail = [{"role": "user", "content": f"{user_text}\n{note}"}]
+        said = ""
+        if convo.stamps:  # (the day before: the last line's, or none, so the first has its day)
+            said = stamp(now(), day)
+            convo.last_stamp = said
+        tail = [{"role": "user", "content": f"{said}{user_text}\n{note}"}]
     return [*preamble(convo), *history, *tail]
 
 
@@ -369,12 +396,13 @@ async def prepare(holly, user: str) -> Request:
 
 
 def kept(said: str, user: str, steps: list[dict], called: set[str], history: list[dict], clean: bool,
-         crew_before: bool, fired) -> str:
+         crew_before: bool, fired, stamped: str = "") -> str:
     """His reply as it's kept in his history. Cleaned (`clean`), as what wasn't said isn't
     kept either (guards.without_offers); and a time of day he gave, unasked and unchecked,
     marked as a guess (guards.GUESSED), if `fired(guards.GUESS_MARKED)` says to."""
     unasked_countdown = not guards.TIME_ASKED.search(user)
-    this_turn = [user] + [m.get("content") or "" for m in steps if m["role"] == "tool"]
+    # (With `stamped`, when the line was said, as he was sent it: a time from that is no guess.)
+    this_turn = [stamped + user] + [m.get("content") or "" for m in steps if m["role"] == "tool"]
     if clean:
         said = guards.without_offers(said, countdowns=unasked_countdown,
                                      told=this_turn if unasked_countdown else None,

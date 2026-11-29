@@ -24,7 +24,8 @@ def cfg(tmp_path):
     c = load_config()
     return dataclasses.replace(
         c,
-        persona=dataclasses.replace(c.persona, memory_file=tmp_path / "memory.json"),
+        # (No timestamps on his lines: the tests that want them turn them on.)
+        persona=dataclasses.replace(c.persona, memory_file=tmp_path / "memory.json", timestamps=False),
         recall=dataclasses.replace(c.recall, file=tmp_path / "archive.db", records_file=tmp_path / "records.db",
                                    embed_model=""),
         timers=dataclasses.replace(c.timers, file=tmp_path / "timers.json"),

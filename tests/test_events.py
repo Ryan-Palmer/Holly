@@ -53,7 +53,7 @@ def test_a_replayed_turn_sends_what_he_was_sent(make_holly, monkeypatch):
     assert ev.comparable([{"role": "tool", "tool_call_id": "x9", "content": ""}]) == [
         {"role": "tool", "tool_call_id": "call1", "content": ""}]
     assert sources == ["timer: recorded"] and not again.side_requests  # side checks given, not asked
-    assert persona.PINNED == datetime.date.today()
+    assert persona.PINNED.date() == datetime.date.today()  # and the moment, for timestamps
 
 
 def test_a_tool_not_in_the_log_isnt_run_on_a_replay(make_holly, monkeypatch):

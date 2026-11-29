@@ -102,6 +102,7 @@ class PersonaConfig:
     history_resume_tokens: int = 1_500  # of the last session's history, kept word for word at startup
     memory_tokens: int = 1_500  # his notes' length, at most
     memory_file: Path | None = None  # where history and notes are kept between sessions
+    timestamps: bool = False  # each of the crew's lines sent with when it was said (app/context.py)
 
 
 @dataclass(frozen=True)
@@ -285,7 +286,7 @@ def load_config(path: Path = DEFAULT_CONFIG) -> Config:
             examples=base / p["examples"],
             **({"notes": base / p["notes"]} if p.get("notes") else {}),
             memory_file=base / p["memory_file"] if p.get("memory_file") else None,
-            **{k: p[k] for k in ("history_soft_tokens", "history_hard_tokens", "history_keep_tokens",
+            **{k: p[k] for k in ("timestamps", "history_soft_tokens", "history_hard_tokens", "history_keep_tokens",
                                  "history_resume_tokens", "memory_tokens") if k in p},
         ),
         face=FaceConfig(**raw.get("face", {})),

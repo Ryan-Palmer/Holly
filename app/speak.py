@@ -463,7 +463,7 @@ class Holly:
             def told() -> list[str]:
                 """What he's been given this turn: the crew's line, a memory offered, and his
                 tools' answers."""
-                return ([user] + ([self.memory] if self.memory else [])
+                return ([self.convo.last_stamp + user] + ([self.memory] if self.memory else [])
                         + [m.get("content") or "" for m in messages[asked:] if m["role"] == "tool"])
 
             def crew_unasked() -> bool:
@@ -671,7 +671,7 @@ class Holly:
             return times
         # What wasn't said (say, above) isn't kept either.
         said = context.kept("".join(last_said).strip(), user, steps, called, self.convo.history, self.nets_act,
-                            crew_before, self.fired)
+                            crew_before, self.fired, self.convo.last_stamp if self.convo.stamps else "")
         dropped = self.convo.record(user, said, steps)
         self.events.turn(dict(self._turn, kept=said, nets=dict(self.nets - nets_before), dropped=dropped),
                          self.convo.history[-(len(steps) + 2):])

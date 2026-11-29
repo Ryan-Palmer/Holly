@@ -286,3 +286,47 @@ def test_raw_his_history_is_sent_as_it_was(cfg):
     c.record("Coal prices?", "Up again. Anything else you need me to dig up?")
     assert [m["content"] for m in c.messages_for() if m["role"] == "assistant"] == [
         "Up again. Anything else you need me to dig up?"]
+
+
+def test_timestamps_on_his_lines_as_sent(cfg, monkeypatch):
+    """With timestamps on, each of the crew's lines as he's sent it starts with when it was said,
+    the day only when it changes; his history keeps them as they were."""
+    import dataclasses
+    import datetime as dt
+
+    from app import persona
+
+    c = convo(dataclasses.replace(cfg, persona=dataclasses.replace(cfg.persona, timestamps=True)))
+    c.history = [{"role": "user", "content": "Morning.", "at": "2026-11-28T23:58:00"},
+                 {"role": "assistant", "content": "Night, more like."},
+                 {"role": "user", "content": "Still up.", "at": "2026-11-29T00:03:00"},
+                 {"role": "assistant", "content": "Clearly."},
+                 {"role": "user", "content": "Kept from before times were."},
+                 {"role": "assistant", "content": "Right."}]
+    monkeypatch.setattr(persona, "PINNED", dt.datetime(2026, 11, 29, 0, 9))
+    sent = c.messages_for("In five minutes, remind me to sleep.")
+    users = [m["content"] for m in sent if m["role"] == "user"]
+    assert users[0] == "[Sat 23:58] Morning." and users[1] == "[Sun 00:03] Still up."
+    assert users[2] == "Kept from before times were."
+    assert users[3].startswith("[00:09] In five minutes")  # the same day as the last: no day
+    assert c.last_stamp == "[00:09] " and c.history[0]["content"] == "Morning."
+    off = convo(cfg)
+    off.history = c.history
+    assert [m["content"] for m in off.messages_for("Hi.") if m["role"] == "user"][0] == "Morning."
+
+
+def test_a_time_from_his_stamp_is_no_guess(make_holly, cfg, monkeypatch):
+    import asyncio
+    import dataclasses
+    import datetime as dt
+
+    from app import guards, persona
+    from conftest import FakeLm
+
+    monkeypatch.setattr(persona, "PINNED", dt.datetime(2026, 11, 29, 10, 52))
+    holly = make_holly(FakeLm(["Evening. You again, I see.", "It's 10:52, and you're up."]),
+                       cfg=dataclasses.replace(cfg, persona=dataclasses.replace(cfg.persona, timestamps=True)))
+    asyncio.run(holly.respond("Evening, Holly."))
+    asyncio.run(holly.respond("Am I up early?"))
+    assert holly.convo.history[-1]["content"] == "It's 10:52, and you're up."
+    assert not holly.nets[guards.GUESS_CUT] and not holly.nets[guards.GUESS_MARKED]

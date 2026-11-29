@@ -100,7 +100,7 @@ def recorded_tools(holly, recorded: list[dict], live: bool) -> list[str]:
 def prepare(holly, events: list[dict], turn: dict, say: str | None = None, live: bool = False) -> list[str]:
     """`holly` as he was just before `turn`; returns where each tool's answer comes from."""
     state = ev.state_before(events, turn)
-    persona.PINNED = datetime.date.fromisoformat(turn["at"][:10])
+    persona.PINNED = datetime.datetime.fromisoformat(turn["at"])  # the day, and the moment (stamps)
     holly.convo.history = copy.deepcopy(state["history"])
     holly.convo.memory = state["memory"]
     holly.convo.previous_end = (datetime.datetime.fromisoformat(state["previous_end"])

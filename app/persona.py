@@ -17,12 +17,20 @@ CHARS_PER_TOKEN = 4  # roughly, for English
 TOOL_RESULT_CHARS = 600  # of each tool result, in the transcript the notes are written from
 
 
-# The day it is, for a replay of a turn from another day (app/replay.py): None, today.
-PINNED: datetime.date | None = None
+# The day it is, or the moment, for a replay of a turn from another day (app/replay.py): None, now.
+PINNED: datetime.date | datetime.datetime | None = None
+
+
+def now() -> datetime.datetime:
+    if isinstance(PINNED, datetime.datetime):
+        return PINNED
+    if PINNED:
+        return datetime.datetime.combine(PINNED, datetime.datetime.now().time())
+    return datetime.datetime.now()
 
 
 def today_date() -> datetime.date:
-    return PINNED or datetime.date.today()
+    return now().date()
 
 
 def today() -> str:
@@ -217,6 +225,10 @@ class Conversation:
         # His replies sent without what the reply nets cut (messages_for); off with them
         # (Holly.nets_act, evals --raw), to see the model as it is.
         self.clean = True
+        # Each of the crew's lines, as he's sent it, starts with when it was said (context.stamped);
+        # the newest's, for checking a time he gives against (guards.guessed_time).
+        self.stamps = cfg.timestamps
+        self.last_stamp = ""
         self._made_for: tuple = ()
         self.preamble: list[dict] = []
         self.load()
