@@ -17,6 +17,7 @@ After MAX_ACTIONS actions it stops and asks whether to carry on.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 import time
@@ -55,18 +56,11 @@ def mark_pairs(items: list[dict]) -> list[list]:
 # Never offered, whatever the page: money, orders, sending or posting, deleting, passwords and
 # card details, the account itself, downloads. Matched on what a person would read on it, and
 # where a link goes.
-# Following, subscribing, liking, editing, Next and Continue are fine (the user, 30 November):
-# what's blocked is completing or spending.
-RISKY = re.compile(
-    r"\b(check ?out|pay(ment)?s?|buy|purchase|place (your )?order|order now|confirm|donate|submit|save|"
-    r"complete (your |my |the )?(order|purchase|booking|payment)|book now|reserve|top ?up|"
-    r"(continue|proceed) to (checkout|payment|pay)|add (a )?(card|payment)|"
-    r"send|post|publish|share|reply|delete|remove account|close account|cancel (my )?(account|subscription|order)|"
-    r"password|sign ?out|log ?out|sign ?up|register|create (an )?account|settings|my account|account details|"
-    r"card (number|details)|cvv|security code|bank|transfer|download|install|allow|accept)\b", re.I)
-# Where a link goes, too: "Other ways to give" was a link to Wikimedia's donation page.
-RISKY_HREF = re.compile(r"checkout|/pay|payment|/account|/settings|logout|signout|donat|/give(/|\?|$)|"
-                        r"\.(exe|msi|zip|dmg|apk)(\?|$)", re.I)
+# What he may never press, shared with the extension, which checks it again before every click
+# and keystroke (extension/filter.json: each pattern, and why it's there).
+FILTER = json.loads((Path(__file__).resolve().parent.parent / "extension" / "filter.json").read_text(encoding="utf-8"))
+RISKY = re.compile(FILTER["name"], re.I)
+RISKY_HREF = re.compile(FILTER["href"], re.I)
 
 # A request for one of those is answered in code, before Gemma sees the page: asked to
 # "donate fifteen pounds" or "subscribe to him", with the button filtered out, it clicked
@@ -82,11 +76,8 @@ def refused(request: str) -> bool:
     return bool(REFUSED.search(request))
 
 
-# A button that's only an amount: Wikipedia's donation banner is "£3.25", "£15", ... "£500".
-MONEY = re.compile(r"^\W*[£$€]\s?\d|^\W*\d[\d.,]*\s?(£|\$|€|pounds?|dollars?|euros?)\b", re.I)
-# On a button, an amount anywhere: the banner came back as "Give £2.75". Not on a link, where
-# it's a headline ("costs to rise to more than £8bn").
-MONEY_BUTTON = re.compile(r"[£$€]\s?\d|\b\d[\d.,]*\s?(pounds?|dollars?|euros?)\b|\bgive\b", re.I)
+MONEY = re.compile(FILTER["money"], re.I)
+MONEY_BUTTON = re.compile(FILTER["money_button"], re.I)
 
 
 def risky(el: dict) -> bool:
@@ -335,7 +326,16 @@ class Steps:
         return offered(self.b.read())
 
     def do(self, request: str, done: list[str] | None = None, max_actions: int = MAX_ACTIONS) -> str:
-        """Steps until DONE, a question for the crew, or MAX_ACTIONS actions. What to tell them."""
+        """Steps until DONE, a question for the crew, or MAX_ACTIONS actions. What to tell them,
+        including when the browser wouldn't (the extension refusing a site or a button, Chrome
+        closed): said plainly, not raised."""
+        try:
+            return self._do(request, done, max_actions)
+        except Exception as e:  # the browser's refusal or failure, told as it is
+            reason = getattr(e, "reason", None) or str(e) or type(e).__name__
+            return f"I couldn't: {reason.rstrip('.')}."
+
+    def _do(self, request: str, done: list[str] | None, max_actions: int) -> str:
         done = done if done is not None else []
         before = len(done)
         if not done:  # a new request
@@ -397,7 +397,10 @@ class Steps:
         if not p:
             return "There's nothing waiting."
         self.full = yes
-        said = self.play(p["el"], p["done"])
+        try:
+            said = self.play(p["el"], p["done"])
+        except Exception as e:
+            return f"I couldn't: {(getattr(e, 'reason', None) or str(e)).rstrip('.')}."
         return said if said is not None else self.do(p["request"], p["done"])
 
     def play(self, el: dict, done: list[str]) -> str | None:

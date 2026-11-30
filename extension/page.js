@@ -140,6 +140,16 @@ globalThis.holly = (() => {
       return {boxes, width: innerWidth, height: innerHeight, scale: devicePixelRatio};
     },
 
+    // What the extension checks before acting on it, read afresh from the page itself: the
+    // same fields Holly was offered it by, so the same filter applies.
+    describe(n) {
+      const el = find(n);
+      if (!el) throw new Error('that one has gone from the page');
+      return {kind: kindOf(el), name: nameOf(el), href: el.href ? String(el.href).split('#')[0] : '',
+              type: (el.getAttribute('type') || '').toLowerCase(),
+              autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(), download: el.hasAttribute('download')};
+    },
+
     // Where to click it for real (the extension sends the mouse there through Chrome's debugger):
     // its middle, in CSS pixels, once it's scrolled into view.
     where(n) {

@@ -200,3 +200,15 @@ def test_a_players_full_screen_button_is_done_as_the_command():
     b.at = SHOW
     said = bs.Steps(b, ScriptedLm("CLICK 3"), None, say=lambda *_: None).do("make it full screen")
     assert said == "Done." and ("command", "fullscreen", "") in b.log and ("click", "Full screen (f)") not in b.log
+
+
+def test_a_refusal_from_the_browser_is_said_not_raised():
+    """The extension refuses a listed site, or a button: Holly says so."""
+    from app.browser_link import Refused
+
+    class Refusing(FakeBrowser):
+        def go(self, url):
+            raise Refused("go", "that's one of the sites you've told me to leave alone")
+
+    said = bs.Steps(Refusing(PAGES), ScriptedLm(f"OPEN {HOME}"), None, say=lambda *_: None).do("open the TV site")
+    assert said == "I couldn't: that's one of the sites you've told me to leave alone."

@@ -6,11 +6,13 @@
 <style>
   body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; min-width: 320px; color: #111; }
   h1 { font-size: 16px; margin: 0 0 8px; }
+  h2 { font-size: 14px; margin: 16px 0 4px; }
+  textarea { width: 100%; box-sizing: border-box; padding: 6px; font: 13px monospace; margin: 6px 0; }
   p { margin: 6px 0; color: #444; }
   code { background: #f2f2f2; padding: 1px 4px; border-radius: 3px; }
   input { width: 100%; box-sizing: border-box; padding: 6px; font: 13px monospace; margin: 6px 0; }
   button { padding: 6px 14px; }
-  #status { margin-top: 8px; font-weight: 600; }
+  #status, #sitesStatus { margin-top: 8px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -19,8 +21,15 @@
 <input id="token" type="password" autocomplete="off" placeholder="token">
 <button id="save">Save</button>
 <div id="status"></div>
+<h2>Sites he won't use</h2>
+<p>One a line, like <code>mybank.co.uk</code>: that site and every page of it. He won't open them,
+read them or press anything on them.</p>
+<textarea id="sites" rows="6" placeholder="mybank.co.uk"></textarea>
+<button id="saveSites">Save sites</button>
+<div id="sitesStatus"></div>
 <p>He only ever works in his own tab, in the yellow "Holly" group, and only through Holly
-running on this PC.</p>
+running on this PC. Whatever he's asked, he never presses anything that pays, orders, sends,
+submits, saves, deletes, or touches your password or account.</p>
 <script src="options.js"></script>
 </body>
 </html>

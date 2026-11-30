@@ -16,6 +16,35 @@ let ws = null;
 let pingTimer = null;
 let retryMs = 1000;
 
+// The last-moment checks, here as well as in Holly: what's never pressed (filter.json, shared
+// with app/browser_steps.py), and the sites you've listed in the options for him to leave alone.
+importScripts('filter.js');
+const riskyReady = fetch(chrome.runtime.getURL('filter.json')).then(r => r.json()).then(hollyFilter);
+
+async function blockedSites() {
+  const {blockedSites} = await chrome.storage.local.get('blockedSites');
+  return blockedSites || [];
+}
+
+// A site on your list, or any page of it (bbc.co.uk covers www.bbc.co.uk/iplayer).
+async function guardSite(url) {
+  let host;
+  try { host = new URL(url).hostname.toLowerCase(); } catch (e) { return; }
+  for (const site of await blockedSites()) {
+    const s = site.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+    if (s && (host === s || host.endsWith('.' + s))) {
+      throw new Error("that's one of the sites you've told me to leave alone");
+    }
+  }
+}
+
+// Checked against the page itself just before acting: never anything risky.
+async function guardElement(tabId, n) {
+  const el = await inPage(tabId, 'describe', [n]);
+  if ((await riskyReady)(el)) throw new Error(`that's not one I'll press: "${el.name.slice(0, 60)}"`);
+  return el;
+}
+
 function badge(text, colour) {
   chrome.action.setBadgeText({text});
   chrome.action.setBadgeBackgroundColor({color: colour});
@@ -105,6 +134,7 @@ async function hollyTab() {
 async function needTab() {
   const tab = await hollyTab();
   if (!tab) throw new Error("there's no page open yet");
+  await guardSite(tab.url || '');
   return tab;
 }
 
@@ -186,6 +216,7 @@ const OPS = {
   // Opens the page in his tab, making the tab (in the "Holly" group) if there isn't one yet.
   async go({url}) {
     if (!/^https?:\/\//i.test(url)) throw new Error('only web pages: ' + url);
+    await guardSite(url);
     let tab = await hollyTab();
     if (tab) {
       await chrome.tabs.update(tab.id, {url, active: true});
@@ -202,18 +233,23 @@ const OPS = {
   async read() {
     const tab = await hollyTab();
     if (!tab || !/^https?:/.test(tab.url || '')) return [];
+    await guardSite(tab.url);
     return inPage(tab.id, 'read', [90]);
   },
 
   async click({n}) {
     const tab = await needTab();
+    await guardElement(tab.id, n);
     await inPage(tab.id, 'click', [n]);
     await loaded(tab.id);
   },
 
   async type({n, words, enter}) {
     const tab = await needTab();
-    await inPage(tab.id, 'type', [n, words, !!enter]);
+    const el = await guardElement(tab.id, n);
+    if (!el.kind.endsWith('box')) throw new Error(`"${el.name.slice(0, 40)}" isn't a box to type in`);
+    enter = !!enter && el.kind === 'search box';  // in a form, Enter is submitting it
+    await inPage(tab.id, 'type', [n, words, enter]);
     if (enter) await loaded(tab.id);
   },
 
@@ -238,6 +274,7 @@ const OPS = {
       const items = await inPage(tab.id, 'read', [150]);
       const button = items.find(e => /^(enter |go )?full ?screen\b/i.test(e.name) && e.kind !== 'link');
       if (!button) throw new Error("the player has no full screen button I can see");
+      await guardElement(tab.id, button.n);
       const at = await inPage(tab.id, 'where', [button.n]);
       await new Promise(r => setTimeout(r, 150));
       await clickAt(target, at);
@@ -260,6 +297,7 @@ const OPS = {
     const target = {tabId: tab.id};
     await chrome.debugger.attach(target, '1.3');
     try {
+      await guardElement(tab.id, n);
       await clickAt(target, await inPage(tab.id, 'where', [n]));
     } finally {
       await chrome.debugger.detach(target).catch(() => {});
@@ -277,6 +315,7 @@ const OPS = {
   async media() {
     const tab = await hollyTab();
     if (!tab || !/^https?:/.test(tab.url || '')) return {found: false};
+    await guardSite(tab.url);
     const m = await inPage(tab.id, 'media');
     if (!m.playing && (await chrome.tabs.get(tab.id)).audible) return {...m, found: true, playing: true, audible: true};
     return m;
@@ -309,6 +348,7 @@ const OPS = {
   // A new tab in his group, which becomes his: a blank one, or a page.
   async newTab({url}) {
     if (url && !/^https?:\/\//i.test(url)) throw new Error('only web pages: ' + url);
+    if (url) await guardSite(url);
     const old = await hollyTab();
     const tab = await chrome.tabs.create({url: url || 'about:blank', active: true, windowId: old?.windowId});
     const groupId = old?.groupId > -1 ? old.groupId : await chrome.tabs.group({tabIds: [tab.id]});

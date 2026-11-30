@@ -43,6 +43,19 @@ CLOSED_BAD_HELLO = 4401
 class NotConnected(RuntimeError):
     """No extension is connected: Chrome closed, or the extension not installed."""
 
+    @property
+    def reason(self) -> str:
+        return str(self)
+
+
+class Refused(RuntimeError):
+    """The extension wouldn't, or couldn't: `reason` is its own words ("that's one of the sites
+    you've told me to leave alone"), fit to tell the crew."""
+
+    def __init__(self, op: str, reason: str):
+        super().__init__(f"the extension couldn't {op}: {reason}")
+        self.reason = reason
+
 
 def token(path: Path = TOKEN_FILE) -> str:
     """The shared secret, made the first time: 32 random characters, kept in data/ (not in git)."""
@@ -169,7 +182,7 @@ class Link:
         finally:
             self.pending.pop(n, None)
         if not msg.get("ok"):
-            raise RuntimeError(f"the extension couldn't {op}: {msg.get('error', 'no reason given')}")
+            raise Refused(op, msg.get("error") or "no reason given")
         return msg.get("result")
 
     # From any thread ----------------------------------------------------------------
