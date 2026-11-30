@@ -1,0 +1,268 @@
+// Holly's page script: what runs inside a web page, for his Chrome extension (background.js
+// injects it) and for the Playwright test bench (app/browser_steps.py reads this file), so
+// the two can't drift apart. It reads the page as a person would see it, draws the numbers on
+// for a screenshot, and clicks, types and scrolls. Deciding what to do, and what's safe, is
+// Holly's (app/browser_steps.py); this only does what it's told.
+globalThis.holly = (() => {
+  const SELECTOR = 'a[href], button, input:not([type=hidden]), textarea, select, [role=button], [role=link], '
+    + '[role=tab], [role=menuitem], [role=searchbox], [role=combobox], [contenteditable=true]';
+
+  const nameOf = el => {
+    let n = el.getAttribute('aria-label') || '';
+    const by = el.getAttribute('aria-labelledby');
+    if (!n && by) n = by.split(' ').map(id => document.getElementById(id)?.innerText || '').join(' ');
+    if (!n) n = el.innerText || el.getAttribute('title') || el.getAttribute('placeholder') || el.value || '';
+    if (!n) { const img = el.querySelector('img[alt]'); if (img) n = img.alt; }
+    return n.replace(/\s+/g, ' ').trim().slice(0, 140);
+  };
+
+  const kindOf = el => {
+    const t = el.tagName.toLowerCase(), type = (el.getAttribute('type') || '').toLowerCase();
+    const role = el.getAttribute('role');
+    if (t === 'input' && ['submit', 'button', 'image'].includes(type)) return 'button';
+    if (t === 'input' && ['checkbox', 'radio'].includes(type)) return type;
+    if (t === 'input' || t === 'textarea' || role === 'searchbox' || role === 'combobox' || el.isContentEditable) {
+      return (type === 'search' || role === 'searchbox' || /search/i.test(nameOf(el) + el.name)) ? 'search box' : 'text box';
+    }
+    if (t === 'select') return 'list';
+    if (t === 'a' || role === 'link') return 'link';
+    return role === 'tab' ? 'tab' : 'button';
+  };
+
+  // The page and every shadow root in it, even closed ones (an extension can open those): a
+  // player keeps its controls in one (iPlayer's pause, skip trailer and full screen buttons had
+  // no numbers until this looked).
+  const shadowOf = el => {
+    if (el.shadowRoot) return el.shadowRoot;
+    if (el instanceof HTMLElement && globalThis.chrome?.dom?.openOrClosedShadowRoot) {
+      try { return chrome.dom.openOrClosedShadowRoot(el); } catch (e) { /* not one it'll open */ }
+    }
+    return null;
+  };
+  const roots = () => {
+    const out = [document];
+    const walk = root => {
+      for (const el of root.querySelectorAll('*')) {
+        const s = shadowOf(el);
+        if (s) { out.push(s); walk(s); }
+      }
+    };
+    walk(document);
+    return out;
+  };
+  const queryAll = selector => roots().flatMap(r => [...r.querySelectorAll(selector)]);
+  const find = n => queryAll('[data-holly-n="' + n + '"]')[0] || null;
+
+  // The page's main video, and the element in the page itself holding it (itself, or the host of
+  // the shadow root it's in): playing ones first, then the biggest. Players hide it in shadow
+  // roots, even closed ones (iPlayer's showed no <video> at all), which an extension can open.
+  const mainVideo = () => {
+    const found = [];
+    const walk = (root, host) => {
+      for (const el of root.querySelectorAll('*')) {
+        if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') found.push([el, host || el]);
+        const shadow = shadowOf(el);
+        if (shadow) walk(shadow, host || el);
+      }
+    };
+    walk(document, null);
+    let video = null, holder = null, score = -1;
+    for (const [v, h] of found) {
+      const r = h.getBoundingClientRect();
+      const s = (v.paused ? 0 : 1e9) + (v.tagName === 'AUDIO' ? 1 : r.width * r.height);
+      if (s > score) { video = v; holder = h; score = s; }
+    }
+    return {video, holder};
+  };
+
+  // A small note on the page, so you can see what he's doing.
+  const note = text => {
+    document.querySelectorAll('.holly-note').forEach(m => m.remove());
+    const m = document.createElement('div');
+    m.className = 'holly-note';
+    m.textContent = 'Holly: ' + text;
+    m.style.cssText = 'position:fixed;z-index:2147483647;right:16px;bottom:16px;max-width:420px;pointer-events:none;'
+      + 'background:#111;color:#ffe600;font:600 14px/1.3 sans-serif;padding:8px 12px;border-radius:6px;'
+      + 'box-shadow:0 2px 8px rgba(0,0,0,.4)';
+    document.body.appendChild(m);
+    setTimeout(() => m.remove(), 2500);
+  };
+
+  return {
+    // Every link, button and box, in reading order (what's on screen first, then below), numbered
+    // on the page itself (data-holly-n) so a pick is clicked exactly.
+    read(limit) {
+      queryAll('[data-holly-n]').forEach(el => el.removeAttribute('data-holly-n'));
+      const seen = new Set(), shown = [], below = [];
+      for (const el of queryAll(SELECTOR)) {
+        const r = el.getBoundingClientRect();
+        if (r.width < 4 || r.height < 4 || !el.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
+        if (r.bottom < 0) continue;  // scrolled past
+        const k = kindOf(el), n = nameOf(el);
+        if (!n && !k.endsWith('box')) continue;
+        const href = el.href ? String(el.href).split('#')[0] : '';
+        const key = k + '|' + n + '|' + href;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const item = {el, kind: k, name: n, href, type: (el.getAttribute('type') || '').toLowerCase(),
+                      autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(),
+                      download: el.hasAttribute('download'), below: r.top > innerHeight, top: r.top, left: r.left};
+        (item.below ? below : shown).push(item);
+      }
+      const order = (a, b) => (Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left);
+      const all = shown.sort(order).concat(below.sort(order)).slice(0, limit);
+      return all.map((it, i) => {
+        it.el.setAttribute('data-holly-n', String(i));
+        const {el, top, left, ...rest} = it;
+        return {n: i, ...rest};
+      });
+    },
+
+    // The numbers he's given, on yellow labels at each thing's top left, for a screenshot. Only
+    // what's offered gets one. Returns where the labelled things are (CSS pixels), for cropping.
+    marks(pairs) {
+      document.querySelectorAll('.holly-mark').forEach(m => m.remove());
+      const boxes = [];
+      for (const [n, label] of pairs) {
+        const el = find(n);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+        const m = document.createElement('div');
+        m.className = 'holly-mark';
+        m.textContent = label;
+        m.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;background:#ffe600;color:#000;'
+          + 'font:bold 13px/1 sans-serif;padding:2px 3px;border:1px solid #000;border-radius:3px;'
+          + 'left:' + Math.max(0, r.left) + 'px;top:' + Math.max(0, r.top) + 'px';
+        document.body.appendChild(m);
+        boxes.push([r.left, r.top, r.right, r.bottom]);
+      }
+      return {boxes, width: innerWidth, height: innerHeight, scale: devicePixelRatio};
+    },
+
+    // Where to click it for real (the extension sends the mouse there through Chrome's debugger):
+    // its middle, in CSS pixels, once it's scrolled into view.
+    where(n) {
+      const el = find(n);
+      if (!el) throw new Error('that one has gone from the page');
+      el.scrollIntoView({block: 'center', inline: 'center'});
+      const r = el.getBoundingClientRect();
+      note('clicking "' + nameOf(el).slice(0, 60) + '"');
+      return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+    },
+
+    // The middle of the main video's holder, to move the mouse over: players show their controls then.
+    videoMiddle() {
+      const {holder} = mainVideo();
+      if (!holder) return null;
+      const r = holder.getBoundingClientRect();
+      return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+    },
+
+    marksOff() {
+      document.querySelectorAll('.holly-mark').forEach(m => m.remove());
+    },
+
+    click(n) {
+      const el = find(n);
+      if (!el) throw new Error('that one has gone from the page');
+      el.scrollIntoView({block: 'center', inline: 'center'});
+      note('clicking "' + nameOf(el).slice(0, 60) + '"');
+      el.focus?.();
+      el.click();
+      return true;
+    },
+
+    // Types the words in as if typed: the value set through the browser's own setter, so pages
+    // built with React and the like notice, then input and change. Enter only when asked, which
+    // Holly does only for a search box: in a form, Enter would be submitting it.
+    type(n, words, enter) {
+      const el = find(n);
+      if (!el) throw new Error('that box has gone from the page');
+      el.scrollIntoView({block: 'center'});
+      note('typing "' + words.slice(0, 60) + '"');
+      el.focus();
+      if (el.isContentEditable) {
+        el.textContent = words;
+      } else {
+        const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, words);
+      }
+      el.dispatchEvent(new Event('input', {bubbles: true}));
+      el.dispatchEvent(new Event('change', {bubbles: true}));
+      if (enter) {
+        for (const type of ['keydown', 'keypress', 'keyup']) {
+          el.dispatchEvent(new KeyboardEvent(type, {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true}));
+        }
+        // A script's Enter doesn't submit a form by itself, as a person's does: a search box's
+        // form is sent here, and only a search box's.
+        if (el.form && !el.form.dataset.hollySent) {
+          el.form.dataset.hollySent = '1';
+          setTimeout(() => { delete el.form.dataset.hollySent; }, 3000);
+          el.form.requestSubmit?.();
+        }
+      }
+      return true;
+    },
+
+    scroll(down) {
+      window.scrollBy({top: down ? 700 : -700, behavior: 'instant'});
+      return true;
+    },
+
+    // The main video's state, its holder marked data-holly-video: what full screen and scrolling
+    // reach, from the page's own world too.
+    media() {
+      document.querySelectorAll('[data-holly-video]').forEach(v => v.removeAttribute('data-holly-video'));
+      const {video: best, holder} = mainVideo();
+      if (!best) return {found: false};
+      holder.setAttribute('data-holly-video', '1');
+      return {found: true, playing: !best.paused && !best.ended && best.readyState > 2, muted: best.muted,
+              fullscreen: !!document.fullscreenElement, seconds: Math.round(best.currentTime)};
+    },
+
+    // Brings the video into view, centred, as you'd scroll to it yourself.
+    showMedia() {
+      const v = document.querySelector('[data-holly-video]');
+      if (!v) return false;
+      v.scrollIntoView({block: 'center', behavior: 'instant'});
+      return true;
+    },
+
+    // Full screen needs a person's gesture: the extension calls this through Chrome's debugger,
+    // which lends it one. The player's own box goes full screen where there is one, so its
+    // controls come too.
+    fullscreen() {
+      const v = document.querySelector('[data-holly-video]') || document.querySelector('video');
+      if (!v) throw new Error('no video on the page');
+      let box = v;
+      for (let p = v.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) {
+        const r = p.getBoundingClientRect(), rv = v.getBoundingClientRect();
+        if (Math.abs(r.width - rv.width) < 40 && Math.abs(r.height - rv.height) < 120) box = p;
+      }
+      return box.requestFullscreen().then(() => true);
+    },
+
+    exitFullscreen() {
+      if (document.fullscreenElement) document.exitFullscreen();
+      return true;
+    },
+
+    pause() {
+      const v = mainVideo().video;
+      if (!v) throw new Error('nothing playing on the page');
+      note('pausing');
+      v.pause();
+      return true;
+    },
+
+    resume() {
+      const v = mainVideo().video;
+      if (!v) throw new Error('nothing to play on the page');
+      note('playing');
+      return v.play().then(() => true);
+    },
+
+    note,
+  };
+})();

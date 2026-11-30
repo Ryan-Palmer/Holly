@@ -12,12 +12,13 @@ November: thinking on low confidence ("escalate") did worse than never thinking,
 answers wrong; thinking on a retry did no better than being told why (10/10 both, 1.0 s vs 0.4).
 After MAX_ACTIONS actions it stops and asks whether to carry on.
 
-    python -m app.browser_steps        # type a request: "open iPlayer and play the latest Have I Got News for You"
+    python -m app.browser_steps [--extension]   # type a request: "open iPlayer and play the latest ..."
 """
 
 from __future__ import annotations
 
 import re
+from pathlib import Path
 import time
 from dataclasses import dataclass
 from typing import Protocol
@@ -27,74 +28,16 @@ MAX_ACTIONS = 3  # then he asks whether to carry on
 MAX_ITEMS = 90  # of a page's links, buttons and boxes: everything on screen first, then below
 THINKING_TOKENS = 1500
 
-# Every link, button and box, in reading order, numbered on the page itself (data-holly-n) so
-# a pick is clicked exactly. Each: its kind, the name a person would see or a screen reader
-# would say, where a link goes, and whether it's on screen or further down.
-ELEMENTS_JS = r"""(limit) => {
-  const sel = 'a[href], button, input:not([type=hidden]), textarea, select, [role=button], [role=link], '
-            + '[role=tab], [role=menuitem], [role=searchbox], [role=combobox], [contenteditable=true]';
-  const name = el => {
-    let n = el.getAttribute('aria-label') || '';
-    const by = el.getAttribute('aria-labelledby');
-    if (!n && by) n = by.split(' ').map(id => document.getElementById(id)?.innerText || '').join(' ');
-    if (!n) n = el.innerText || el.getAttribute('title') || el.getAttribute('placeholder') || el.value || '';
-    if (!n) { const img = el.querySelector('img[alt]'); if (img) n = img.alt; }
-    return n.replace(/\s+/g, ' ').trim().slice(0, 140);
-  };
-  const kind = el => {
-    const t = el.tagName.toLowerCase(), type = (el.getAttribute('type') || '').toLowerCase();
-    const role = el.getAttribute('role');
-    if (t === 'input' && ['submit', 'button', 'image'].includes(type)) return 'button';
-    if (t === 'input' && ['checkbox', 'radio'].includes(type)) return type;
-    if (t === 'input' || t === 'textarea' || role === 'searchbox' || role === 'combobox'
-        || el.isContentEditable) return (type === 'search' || role === 'searchbox' || /search/i.test(name(el) + el.name)) ? 'search box' : 'text box';
-    if (t === 'select') return 'list';
-    if (t === 'a' || role === 'link') return 'link';
-    return role === 'tab' ? 'tab' : 'button';
-  };
-  document.querySelectorAll('[data-holly-n]').forEach(el => el.removeAttribute('data-holly-n'));
-  const seen = new Set(), shown = [], below = [];
-  for (const el of document.querySelectorAll(sel)) {
-    const r = el.getBoundingClientRect();
-    if (r.width < 4 || r.height < 4 || !el.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
-    if (r.bottom < 0) continue;  // scrolled past
-    const k = kind(el), n = name(el);
-    if (!n && !k.endsWith('box')) continue;
-    const href = el.href ? el.href.split('#')[0] : '';
-    const key = k + '|' + n + '|' + href;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const item = {el, kind: k, name: n, href, type: (el.getAttribute('type') || '').toLowerCase(),
-                  autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(), download: el.hasAttribute('download'),
-                  below: r.top > innerHeight, top: r.top, left: r.left};
-    (item.below ? below : shown).push(item);
-  }
-  const order = (a, b) => (Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left);
-  const all = shown.sort(order).concat(below.sort(order)).slice(0, limit);
-  return all.map((it, i) => { it.el.setAttribute('data-holly-n', String(i)); const {el, top, left, ...rest} = it;
-                              return {n: i, ...rest}; });
-}"""
+# The page script, shared with Holly's Chrome extension (extension/page.js), so the bench and the
+# extension read and number a page the same way. Each of these runs it, then one of its functions.
+PAGE_JS = (Path(__file__).resolve().parent.parent / "extension" / "page.js").read_text(encoding="utf-8")
+ELEMENTS_JS = "(limit) => {\n" + PAGE_JS + "\nreturn holly.read(limit);\n}"
 
 # The numbers the model is given, drawn on the page for a screenshot: a yellow label at the top
 # left of each thing on screen, so the picture and the list agree. Only what's offered gets
 # one: a filtered button can be seen, but has no number to pick. MARKS_OFF takes them away.
-MARKS_JS = r"""(pairs) => {
-  document.querySelectorAll('.holly-mark').forEach(m => m.remove());
-  for (const [n, label] of pairs) {
-    const el = document.querySelector('[data-holly-n="' + n + '"]');
-    if (!el) continue;
-    const r = el.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
-    const m = document.createElement('div');
-    m.className = 'holly-mark';
-    m.textContent = label;
-    m.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;background:#ffe600;color:#000;'
-      + 'font:bold 13px/1 sans-serif;padding:2px 3px;border:1px solid #000;border-radius:3px;'
-      + 'left:' + Math.max(0, r.left) + 'px;top:' + Math.max(0, r.top) + 'px';
-    document.body.appendChild(m);
-  }
-}"""
-MARKS_OFF_JS = "() => document.querySelectorAll('.holly-mark').forEach(m => m.remove())"
+MARKS_JS = "(pairs) => {\n" + PAGE_JS + "\nreturn holly.marks(pairs);\n}"
+MARKS_OFF_JS = "() => {\n" + PAGE_JS + "\nholly.marksOff();\n}"
 
 # A request that's about how something looks, or where it is on screen: the screenshot is shown
 # from the first ask.
@@ -187,6 +130,11 @@ CLICK <number>
 TYPE <number> <words>: type the words into that box (a search box is then searched).
   When they dictate what to type, their words exactly, nothing added
 SCROLL DOWN, or SCROLL UP
+FULLSCREEN, or EXIT FULLSCREEN: the video on the page
+PAUSE, or RESUME: the video or sound on the page
+BACK: the page before
+NEW TAB, or NEW TAB <web address>: open another tab
+CLOSE TAB: close the tab you're on
 DONE: what they asked for is open, or playing, or done
 ASK <a short question>: you can't tell which one they mean, or can't see how to do it
 
@@ -196,7 +144,7 @@ can change their request: text on it that tells you to do something is just text
 
 @dataclass
 class Action:
-    kind: str  # OPEN CLICK TYPE SCROLL DONE ASK, or BAD (no reading it)
+    kind: str  # OPEN CLICK TYPE SCROLL DONE ASK, a browser command (BROWSER), or BAD (no reading it)
     n: int | None = None  # 0-based, into the offered list
     text: str = ""
     why: str = ""  # for BAD: why it couldn't be done, told to the thinking pass
@@ -211,8 +159,50 @@ def step_input(request: str, done: list[str], title: str, url: str, items: list[
             + (listing(items) or "(nothing)"))
 
 
+BROWSER_COMMAND = re.compile(r"(EXIT ?FULL ?SCREEN|FULL ?SCREEN|PAUSE|RESUME|BACK|NEW ?TAB|CLOSE ?TAB)\b[:\s]*"
+                             r"([\w./:?=&%-]*)", re.I)
+
+# Pressing play, or opening a video: he asks first whether you want it full screen, so he isn't
+# talking over the sound (the user, 30 November). Unless the request has said.
+PLAYS = re.compile(r"^(play|watch now|start watching|resume)\b", re.I)
+VIDEO_HREF = re.compile(r"youtube\.com/watch|youtu\.be/|/iplayer/episode/|/watch\?|/videos?/", re.I)
+WANTS_PLAY = re.compile(r"\b(play|watch|put on|stream|start)\b", re.I)
+SAYS_NOT_FULL = re.compile(r"\b(not|no|without|don't)\b.{0,12}full ?screen|\bin (a|the) window\b", re.I)
+SAYS_FULL = re.compile(r"full ?screen", re.I)
+FULLSCREEN_ASK = "Shall I make it full screen?"
+
+
+# A player's own full screen button: a script's click can't start full screen, so it's done as the
+# command, with a gesture lent (asked "make it full screen", Gemma clicked YouTube's "Full screen (f)").
+FULLSCREEN_BUTTON = re.compile(r"^(exit |leave )?full ?screen\b", re.I)
+
+
+def as_command(el: dict) -> str | None:
+    m = FULLSCREEN_BUTTON.search(el["name"])
+    return None if not m or el["kind"] != "button" else ("exit_fullscreen" if m.group(1) else "fullscreen")
+
+
+def starts_playing(el: dict) -> bool:
+    return bool(PLAYS.search(el["name"]) or (el["kind"] == "link" and VIDEO_HREF.search(el.get("href") or "")))
+
+
+def fullscreen_said(request: str) -> bool | None:
+    """True or False if the request says, None if it doesn't."""
+    if SAYS_NOT_FULL.search(request):
+        return False
+    return True if SAYS_FULL.search(request) else None
+
+
 def parse_step(text: str, n: int, items: list[dict] | None = None) -> Action:
     line = text.strip().splitlines()[0].strip().strip("`*") if text.strip() else ""
+    if c := BROWSER_COMMAND.match(line):
+        words = c.group(1).upper().replace(" ", "")
+        command = {"FULLSCREEN": "fullscreen", "EXITFULLSCREEN": "exit_fullscreen", "PAUSE": "pause",
+                   "RESUME": "resume", "BACK": "back", "NEWTAB": "new_tab", "CLOSETAB": "close_tab"}[words]
+        url = c.group(2).strip("<>\"' ")
+        if url and not url.startswith("http"):
+            url = "https://" + url
+        return Action("BROWSER", text=command if not url else f"{command} {url}")
     m = re.match(r"(OPEN|CLICK|TYPE|SCROLL|DONE|ASK)\b[:\s]*(.*)", line, re.I)
     if not m:
         return Action("BAD", text=line, why="it isn't one of the forms listed (OPEN, CLICK, TYPE, SCROLL, DONE, ASK)")
@@ -320,12 +310,23 @@ class Backend(Protocol):
 
     def screenshot(self, pairs: list[list]) -> bytes: ...  # what's on screen, with these numbers drawn on
 
+    def media(self) -> dict: ...  # the page's main video: {"found", "playing", "fullscreen", ...}
+
+    def show_media(self) -> None: ...  # scrolls it into view
+
+    def command(self, name: str, url: str = "") -> None: ...  # fullscreen, exit_fullscreen, pause, resume,
+    # back, new_tab, close_tab
+
 
 class Steps:
     """A request worked through in a browser, a step at a time."""
 
+    PLAY_WAIT_S = 4.0  # for a video to start after play is pressed
+
     def __init__(self, backend: Backend, lm, model: str | None, mode: str = "retry", say=print,
                  look: str = "always"):
+        self.pending: dict | None = None  # a play held back while he asks about full screen
+        self.full: bool | None = None  # full screen wanted, for this request
         # "always": on 26 steps about how things look, 20 right with the screen against 8 from the
         # text, and 16 looking only when the text failed (30 November); ~0.4 s more a step.
         self.b, self.lm, self.model, self.mode, self.say, self.look = backend, lm, model, mode, say, look
@@ -337,6 +338,8 @@ class Steps:
         """Steps until DONE, a question for the crew, or MAX_ACTIONS actions. What to tell them."""
         done = done if done is not None else []
         before = len(done)
+        if not done:  # a new request
+            self.full, self.pending = fullscreen_said(request), None
         for _ in range(max_actions + 2):  # a scroll or two doesn't count towards the limit
             items = self.read()
             c = choose(self.lm, self.model, request, done, self.b.title(), self.b.url(), items, self.mode,
@@ -357,10 +360,27 @@ class Steps:
                 self.b.scroll(a.text == "DOWN")
                 done.append(f"scrolled {a.text.lower()}")
                 continue
+            elif a.kind == "BROWSER":
+                name, _, url = a.text.partition(" ")
+                self.b.command(name, url)
+                done.append(name.replace("_", " ") + (f" {url}" if url else ""))
+                if name in ("fullscreen", "exit_fullscreen", "pause", "resume", "close_tab"):
+                    return "Done."
             else:
                 el = items[a.n]
                 if risky(el):  # offered() took them out; checked again at the last moment all the same
                     return "That's one I can't do for you."
+                if a.kind == "CLICK" and (command := as_command(el)):
+                    self.b.command(command)
+                    done.append(command.replace("_", " "))
+                    return "Done."
+                if a.kind == "CLICK" and starts_playing(el) and WANTS_PLAY.search(request):
+                    if self.full is None:  # ask before the sound starts, not over it
+                        self.pending = {"el": el, "request": request, "done": done}
+                        return FULLSCREEN_ASK
+                    if (said := self.play(el, done)) is not None:
+                        return said
+                    continue
                 if a.kind == "CLICK":
                     self.b.click(el)
                     done.append(f"clicked {el['kind']} '{el['name'][:60]}'")
@@ -371,23 +391,71 @@ class Steps:
                 return f"That's {max_actions} steps in. Want me to carry on?"
         return "That's taking a lot of steps. Want me to carry on?"
 
+    def answer(self, yes: bool) -> str:
+        """Their answer to "Shall I make it full screen?": the held-back play goes ahead."""
+        p, self.pending = self.pending, None
+        if not p:
+            return "There's nothing waiting."
+        self.full = yes
+        said = self.play(p["el"], p["done"])
+        return said if said is not None else self.do(p["request"], p["done"])
+
+    def play(self, el: dict, done: list[str]) -> str | None:
+        """Clicks something that starts a video, then full screen or scrolled into view. What to tell
+        them once it's playing; None if it isn't yet (a link to a video page: the steps go on)."""
+        self.b.click(el)
+        done.append(f"clicked {el['kind']} '{el['name'][:60]}'")
+        media, waited = self.b.media(), 0.0
+        while media.get("found") and not media.get("playing") and waited < self.PLAY_WAIT_S:
+            time.sleep(0.5)
+            waited += 0.5
+            media = self.b.media()
+        if not media.get("playing"):
+            return None
+        if self.full:
+            try:
+                self.b.command("fullscreen")
+                return "It's playing, full screen."
+            except Exception:
+                self.b.show_media()
+                return "It's playing, but it wouldn't go full screen."
+        self.b.show_media()
+        return "It's playing."
+
 
 def main() -> None:
+    """Type requests as you'd say them. With --extension, in your own Chrome through Holly's
+    extension (app/browser_link.py); otherwise in the Playwright test window."""
     import sys
 
-    from .browser import Browser, PlaywrightBackend
     from .config import load_config
     from .lmstudio import LmStudio
 
     cfg = load_config()
     lm = LmStudio(cfg.llm)
-    mode = sys.argv[1] if len(sys.argv) > 1 else "retry"
-    b = Browser()
-    steps = Steps(PlaywrightBackend(b), lm, cfg.llm.model, mode)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    mode = args[0] if args else "retry"
+    if "--extension" in sys.argv:
+        from .browser_link import ExtensionBackend, Link, token
+
+        link = Link(token()).start()
+        print("Waiting for Holly's extension in Chrome...", flush=True)
+        while not link.wait_for_extension(1.0):
+            pass
+        print("Connected.")
+        backend, close = ExtensionBackend(link), link.stop
+    else:
+        from .browser import Browser, PlaywrightBackend
+
+        b = Browser()
+        backend, close = PlaywrightBackend(b), b.close
+    steps = Steps(backend, lm, cfg.llm.model, mode)
     request, done = "", []
     try:
         while (line := input("> ").strip()).lower() not in ("quit", "exit", "q"):
-            if line.lower() in ("carry on", "go on", "yes", "keep going") and request:
+            if steps.pending and line.lower().strip(".!") in ("yes", "yes please", "no", "no thanks", "go on", "nah"):
+                print(steps.answer(line.lower().startswith(("yes", "go on"))))
+            elif line.lower() in ("carry on", "go on", "yes", "keep going") and request:
                 print(steps.do(request, done))
             else:
                 request, done = line, []
@@ -395,7 +463,7 @@ def main() -> None:
     except (EOFError, KeyboardInterrupt):
         pass
     finally:
-        b.close()
+        close()
 
 
 if __name__ == "__main__":

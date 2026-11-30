@@ -210,6 +210,18 @@ class ExtensionBackend:
     def scroll(self, down: bool) -> None:
         self.link.ask("scroll", down=down)
 
+    def media(self) -> dict:
+        return self.link.ask("media")
+
+    def show_media(self) -> None:
+        self.link.ask("showMedia")
+
+    COMMANDS = {"fullscreen": "fullscreen", "exit_fullscreen": "exitFullscreen", "pause": "pause",
+                "resume": "resume", "back": "back", "new_tab": "newTab", "close_tab": "closeTab"}
+
+    def command(self, name: str, url: str = "") -> None:
+        self.link.ask(self.COMMANDS[name], **({"url": url} if url else {}))
+
     def screenshot(self, pairs: list[list]) -> bytes:
         """A JPEG of the page with these numbers drawn on, sent base64 (or as a data: URL)."""
         data = self.link.ask("screenshot", pairs=pairs)

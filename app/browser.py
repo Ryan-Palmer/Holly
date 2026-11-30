@@ -237,6 +237,41 @@ class PlaywrightBackend:
         self.b.page.mouse.wheel(0, 700 if down else -700)
         self.b.page.wait_for_timeout(1000)
 
+    def _page_call(self, body: str):
+        from .browser_steps import PAGE_JS
+
+        return self.b.page.evaluate("async () => {\n" + PAGE_JS + "\n" + body + "\n}")
+
+    def media(self) -> dict:
+        return self._page_call("return holly.media();")
+
+    def show_media(self) -> None:
+        self._page_call("holly.media(); holly.showMedia();")
+
+    def command(self, name: str, url: str = "") -> None:
+        page = self.b.page
+        if name == "fullscreen":  # as the extension does: a gesture lent through Chrome's debugger
+            self._page_call("holly.media();")
+            cdp = page.context.new_cdp_session(page)
+            r = cdp.send("Runtime.evaluate", {"expression": "document.querySelector('[data-holly-video]')"
+                                              ".requestFullscreen()", "userGesture": True, "awaitPromise": True})
+            cdp.detach()
+            if r.get("exceptionDetails"):
+                raise RuntimeError("full screen refused")
+        elif name in ("exit_fullscreen", "pause", "resume"):
+            js = {"exit_fullscreen": "exitFullscreen", "pause": "pause", "resume": "resume"}[name]
+            self._page_call(f"holly.media(); return await holly.{js}();")
+        elif name == "back":
+            page.go_back()
+        elif name == "new_tab":
+            self.b.page = page.context.new_page()
+            if url:
+                self.b.go(url)
+        elif name == "close_tab":
+            page.close()
+            pages = self.b.ctx.pages
+            self.b.page = pages[-1] if pages else self.b.ctx.new_page()
+
     def screenshot(self, pairs: list[list]) -> bytes:
         """What's on screen as a JPEG, with the numbers drawn on, then taken off again."""
         from .browser_steps import MARKS_JS, MARKS_OFF_JS

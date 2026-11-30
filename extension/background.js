@@ -1,0 +1,353 @@
+// Holly's extension, the background worker. It connects to Holly on this PC (app/browser_link.py,
+// ws://127.0.0.1:8766) with the token you pasted into its options, and does what he asks in his
+// own tab, kept in a tab group called "Holly": open a page, read it, click, type, scroll, and
+// take a screenshot with the numbers on. It never touches your other tabs. What's safe to do is
+// decided by Holly (app/browser_steps.py); this side only carries it out.
+//
+// The badge on its icon: "key" no token yet, "off" Holly not reachable, "…" acting, blank ready.
+
+const LINK = 'ws://127.0.0.1:8766';
+const PING_MS = 20000;          // keeps Chrome's background worker awake while connected
+const LOAD_TIMEOUT_MS = 15000;  // for a page to load
+const SETTLE_MS = 800;          // after it's loaded, for scripts to draw it
+const SHOT_MAX_WIDTH = 1600;    // pixels sent to Holly: wider windows are cropped, then scaled
+
+let ws = null;
+let pingTimer = null;
+let retryMs = 1000;
+
+function badge(text, colour) {
+  chrome.action.setBadgeText({text});
+  chrome.action.setBadgeBackgroundColor({color: colour});
+}
+
+// The link -----------------------------------------------------------------------------
+
+async function connect() {
+  if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
+  const {token} = await chrome.storage.local.get('token');
+  if (!token) { badge('key', '#888'); return; }
+  try {
+    ws = new WebSocket(LINK);
+  } catch (e) {
+    retry();
+    return;
+  }
+  ws.onopen = () => ws.send(JSON.stringify({hello: token, version: 1}));
+  ws.onmessage = event => {
+    const m = JSON.parse(event.data);
+    if (m.welcome) {
+      retryMs = 1000;
+      badge('', '#000');
+      clearInterval(pingTimer);
+      pingTimer = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('{"ping":1}'), PING_MS);
+    } else if (m.id !== undefined) {
+      handle(m);
+    }
+  };
+  ws.onclose = event => {
+    clearInterval(pingTimer);
+    ws = null;
+    badge(event.code === 4401 ? 'key' : 'off', '#888');  // 4401: the token was wrong
+    if (event.code !== 4401) retry();
+  };
+  ws.onerror = () => {};
+}
+
+function retry() {
+  setTimeout(connect, retryMs);
+  retryMs = Math.min(retryMs * 2, 30000);
+}
+
+// If Chrome put the worker to sleep, an alarm wakes it to reconnect.
+chrome.alarms.create('holly-link', {periodInMinutes: 0.5});
+chrome.alarms.onAlarm.addListener(connect);
+chrome.runtime.onStartup.addListener(connect);
+chrome.runtime.onInstalled.addListener(connect);
+chrome.runtime.onMessage.addListener(m => { if (m?.connect) { retryMs = 1000; connect(); } });
+chrome.storage.onChanged.addListener(changes => { if (changes.token) { ws?.close(); connect(); } });
+connect();
+
+async function handle(m) {
+  badge('…', '#e8a000');
+  try {
+    const result = await OPS[m.op](m);
+    ws?.send(JSON.stringify({id: m.id, ok: true, result: result ?? null}));
+  } catch (e) {
+    ws?.send(JSON.stringify({id: m.id, ok: false, error: String(e?.message || e)}));
+  } finally {
+    badge('', '#000');
+  }
+}
+
+// His tab --------------------------------------------------------------------------------
+
+// His tab: the one he last used. If that's forgotten (session storage goes when the extension is
+// reloaded) or closed, the tab showing in his "Holly" group, or the last one in it.
+async function hollyTab() {
+  const {tabId} = await chrome.storage.session.get('tabId');
+  if (tabId !== undefined) {
+    try {
+      return await chrome.tabs.get(tabId);
+    } catch (e) { /* closed */ }
+  }
+  for (const group of await chrome.tabGroups.query({title: 'Holly'})) {
+    const tabs = await chrome.tabs.query({groupId: group.id});
+    const tab = tabs.find(t => t.active) || tabs[tabs.length - 1];
+    if (tab) {
+      await chrome.storage.session.set({tabId: tab.id});
+      return tab;
+    }
+  }
+  return null;
+}
+
+async function needTab() {
+  const tab = await hollyTab();
+  if (!tab) throw new Error("there's no page open yet");
+  return tab;
+}
+
+async function loaded(tabId) {
+  const start = Date.now();
+  while (Date.now() - start < LOAD_TIMEOUT_MS) {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.status === 'complete') break;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  await new Promise(r => setTimeout(r, SETTLE_MS));
+}
+
+// page.js's functions, run in his tab.
+async function inPage(tabId, name, args = []) {
+  await chrome.scripting.executeScript({target: {tabId}, files: ['page.js']});
+  const [r] = await chrome.scripting.executeScript({
+    target: {tabId},
+    func: async (name, args) => {
+      try {
+        return {ok: true, value: await globalThis.holly[name](...args)};
+      } catch (e) {
+        return {ok: false, error: String(e?.message || e)};
+      }
+    },
+    args: [name, args],
+  });
+  if (!r?.result?.ok) throw new Error(r?.result?.error || "couldn't run on that page");
+  return r.result.value;
+}
+
+// A screenshot cropped to what's labelled (on a very wide window the page sits in a strip),
+// then scaled to at most SHOT_MAX_WIDTH, as a base64 JPEG.
+async function crop(dataUrl, marks) {
+  const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  const s = bmp.width / marks.width;  // screenshot pixels per CSS pixel
+  let left = 0, right = marks.width;
+  if (marks.boxes.length) {
+    left = Math.max(0, Math.min(...marks.boxes.map(b => b[0])) - 24);
+    right = Math.min(marks.width, Math.max(...marks.boxes.map(b => b[2])) + 24);
+    if (right - left < 1000) {  // not narrower than an ordinary window
+      const mid = (left + right) / 2;
+      left = Math.max(0, mid - 500);
+      right = Math.min(marks.width, left + 1000);
+    }
+  }
+  const sw = (right - left) * s, sh = bmp.height;
+  const ow = Math.min(SHOT_MAX_WIDTH, Math.round(sw)), oh = Math.round(sh * ow / sw);
+  const canvas = new OffscreenCanvas(ow, oh);
+  canvas.getContext('2d').drawImage(bmp, left * s, 0, sw, sh, 0, 0, ow, oh);
+  const bytes = new Uint8Array(await (await canvas.convertToBlob({type: 'image/jpeg', quality: 0.7})).arrayBuffer());
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+
+// Real mouse input, through the debugger (attached by the caller).
+function mouse(target, type, {x, y}, extra = {}) {
+  return chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {type, x, y, ...extra});
+}
+
+async function clickAt(target, at) {
+  await mouse(target, 'mouseMoved', at);
+  await mouse(target, 'mousePressed', at, {button: 'left', clickCount: 1});
+  await mouse(target, 'mouseReleased', at, {button: 'left', clickCount: 1});
+}
+
+// What Holly can ask -----------------------------------------------------------------------
+
+const OPS = {
+  async title() {
+    return (await hollyTab())?.title || '';
+  },
+
+  async url() {
+    return (await hollyTab())?.url || 'about:blank';
+  },
+
+  // Opens the page in his tab, making the tab (in the "Holly" group) if there isn't one yet.
+  async go({url}) {
+    if (!/^https?:\/\//i.test(url)) throw new Error('only web pages: ' + url);
+    let tab = await hollyTab();
+    if (tab) {
+      await chrome.tabs.update(tab.id, {url, active: true});
+    } else {
+      tab = await chrome.tabs.create({url, active: true});
+      const groupId = await chrome.tabs.group({tabIds: [tab.id]});
+      await chrome.tabGroups.update(groupId, {title: 'Holly', color: 'yellow'});
+      await chrome.storage.session.set({tabId: tab.id});
+    }
+    await chrome.windows.update(tab.windowId, {focused: true});
+    await loaded(tab.id);
+  },
+
+  async read() {
+    const tab = await hollyTab();
+    if (!tab || !/^https?:/.test(tab.url || '')) return [];
+    return inPage(tab.id, 'read', [90]);
+  },
+
+  async click({n}) {
+    const tab = await needTab();
+    await inPage(tab.id, 'click', [n]);
+    await loaded(tab.id);
+  },
+
+  async type({n, words, enter}) {
+    const tab = await needTab();
+    await inPage(tab.id, 'type', [n, words, !!enter]);
+    if (enter) await loaded(tab.id);
+  },
+
+  // Full screen, as a person does it: the mouse moved over the player (its controls show), then a
+  // real click on its own full screen button, both through Chrome's debugger, which sends real
+  // input: a script's click can't start full screen. Chrome shows its "started debugging" bar
+  // only while attached, for this one step.
+  async fullscreen() {
+    const tab = await needTab();
+    await chrome.tabs.update(tab.id, {active: true});
+    const target = {tabId: tab.id};
+    await chrome.debugger.attach(target, '1.3');
+    let clicked;
+    try {
+      // Chrome's "started debugging" bar comes in after attaching and pushes the page down:
+      // measured before it settles, the click lands short.
+      await new Promise(r => setTimeout(r, 700));
+      const middle = await inPage(tab.id, 'videoMiddle');
+      if (!middle) throw new Error('no video on the page');
+      await mouse(target, 'mouseMoved', middle);
+      await new Promise(r => setTimeout(r, 500));
+      const items = await inPage(tab.id, 'read', [150]);
+      const button = items.find(e => /^(enter |go )?full ?screen\b/i.test(e.name) && e.kind !== 'link');
+      if (!button) throw new Error("the player has no full screen button I can see");
+      const at = await inPage(tab.id, 'where', [button.n]);
+      await new Promise(r => setTimeout(r, 150));
+      await clickAt(target, at);
+      clicked = {button: button.name, at};
+    } finally {
+      await chrome.debugger.detach(target).catch(() => {});
+    }
+    await new Promise(r => setTimeout(r, 1000));
+    if (!(await inPage(tab.id, 'media')).fullscreen) {
+      throw new Error(`clicked "${clicked.button}" at ${Math.round(clicked.at.x)},${Math.round(clicked.at.y)}, `
+        + "but it didn't go full screen");
+    }
+    return clicked;
+  },
+
+  // A real click (through the debugger) on something Holly picked: for what a script's click won't do.
+  async trustedClick({n}) {
+    const tab = await needTab();
+    await chrome.tabs.update(tab.id, {active: true});
+    const target = {tabId: tab.id};
+    await chrome.debugger.attach(target, '1.3');
+    try {
+      await clickAt(target, await inPage(tab.id, 'where', [n]));
+    } finally {
+      await chrome.debugger.detach(target).catch(() => {});
+    }
+    await loaded(tab.id);
+  },
+
+  async exitFullscreen() {
+    const tab = await needTab();
+    await inPage(tab.id, 'exitFullscreen');
+  },
+
+  // The video's state; if the page won't show its video, Chrome's own word for it: the tab is
+  // making sound.
+  async media() {
+    const tab = await hollyTab();
+    if (!tab || !/^https?:/.test(tab.url || '')) return {found: false};
+    const m = await inPage(tab.id, 'media');
+    if (!m.playing && (await chrome.tabs.get(tab.id)).audible) return {...m, found: true, playing: true, audible: true};
+    return m;
+  },
+
+  async showMedia() {
+    const tab = await needTab();
+    await inPage(tab.id, 'media');
+    return inPage(tab.id, 'showMedia');
+  },
+
+  async pause() {
+    const tab = await needTab();
+    await inPage(tab.id, 'media');
+    await inPage(tab.id, 'pause');
+  },
+
+  async resume() {
+    const tab = await needTab();
+    await inPage(tab.id, 'media');
+    await inPage(tab.id, 'resume');
+  },
+
+  async back() {
+    const tab = await needTab();
+    await chrome.tabs.goBack(tab.id);
+    await loaded(tab.id);
+  },
+
+  // A new tab in his group, which becomes his: a blank one, or a page.
+  async newTab({url}) {
+    if (url && !/^https?:\/\//i.test(url)) throw new Error('only web pages: ' + url);
+    const old = await hollyTab();
+    const tab = await chrome.tabs.create({url: url || 'about:blank', active: true, windowId: old?.windowId});
+    const groupId = old?.groupId > -1 ? old.groupId : await chrome.tabs.group({tabIds: [tab.id]});
+    if (old?.groupId > -1) await chrome.tabs.group({tabIds: [tab.id], groupId});
+    else await chrome.tabGroups.update(groupId, {title: 'Holly', color: 'yellow'});
+    await chrome.storage.session.set({tabId: tab.id});
+    if (url) await loaded(tab.id);
+  },
+
+  // Closes his tab; the next one left in his group, if any, becomes his.
+  async closeTab() {
+    const tab = await needTab();
+    const others = tab.groupId > -1 ? (await chrome.tabs.query({groupId: tab.groupId})).filter(t => t.id !== tab.id) : [];
+    await chrome.tabs.remove(tab.id);
+    if (others.length) {
+      const next = others[others.length - 1];
+      await chrome.tabs.update(next.id, {active: true});
+      await chrome.storage.session.set({tabId: next.id});
+    } else {
+      await chrome.storage.session.remove('tabId');
+    }
+  },
+
+  async scroll({down}) {
+    const tab = await needTab();
+    await inPage(tab.id, 'scroll', [!!down]);
+    await new Promise(r => setTimeout(r, 600));
+  },
+
+  // His tab is brought to the front first: Chrome can only photograph the tab that's showing.
+  async screenshot({pairs}) {
+    const tab = await needTab();
+    await chrome.tabs.update(tab.id, {active: true});
+    const marks = await inPage(tab.id, 'marks', [pairs]);
+    try {
+      const shot = await chrome.tabs.captureVisibleTab(tab.windowId, {format: 'jpeg', quality: 80});
+      return await crop(shot, marks);
+    } finally {
+      await inPage(tab.id, 'marksOff');
+    }
+  },
+};

@@ -22,3 +22,6 @@ face/data/
 
 # Holly's memory of your conversations (app/persona.py)
 /data/
+
+# The extension's icons: made locally from face/data by extension/make_icons.py, never committed.
+/extension/icons/

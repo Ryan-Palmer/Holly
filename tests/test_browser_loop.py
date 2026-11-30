@@ -28,6 +28,19 @@ class FakeBrowser:
         self.log.append(("click", el["name"]))
         if el.get("href"):
             self.at = el["href"]
+        if el["name"] == "Play":
+            self.playing = True
+
+    playing = False
+
+    def media(self):
+        return {"found": self.at == SHOW, "playing": self.playing}
+
+    def show_media(self):
+        self.log.append(("show media",))
+
+    def command(self, name, url=""):
+        self.log.append(("command", name, url))
 
     def type(self, el, words, enter):
         self.log.append(("type", el["name"], words, enter))
@@ -82,10 +95,43 @@ def test_three_steps_then_it_asks_to_carry_on():
 def test_carrying_on_counts_afresh():
     done: list[str] = []
     run(f"OPEN {HOME}", "TYPE 2 quiz", "CLICK 1", done=done)
-    b, lm = FakeBrowser(PAGES), ScriptedLm("CLICK 1", "DONE")
+    b, lm = FakeBrowser(PAGES), ScriptedLm("SCROLL DOWN", "DONE")
     b.at = SHOW
-    assert bs.Steps(b, lm, None, say=lambda *_: None).do("play the quiz", done) == "Done."
-    assert ("click", "Play") in b.log
+    assert bs.Steps(b, lm, None, say=lambda *_: None).do("show me the quiz", done) == "Done."
+
+
+def at_the_show(*answers):
+    b = FakeBrowser(PAGES)
+    b.at = SHOW
+    return b, bs.Steps(b, ScriptedLm(*answers), None, say=lambda *_: None)
+
+
+def test_before_pressing_play_he_asks_about_full_screen():
+    """Asked first, so he isn't talking over the sound (the user, 30 November)."""
+    b, steps = at_the_show("CLICK 1")
+    assert steps.do("play the quiz") == bs.FULLSCREEN_ASK
+    assert ("click", "Play") not in b.log  # not yet
+    assert steps.answer(True) == "It's playing, full screen."
+    assert b.log == [("screenshot", ["1", "2"]), ("click", "Play"), ("command", "fullscreen", "")]
+
+
+def test_no_to_full_screen_brings_the_video_into_view():
+    b, steps = at_the_show("CLICK 1")
+    steps.do("play the quiz")
+    assert steps.answer(False) == "It's playing." and ("show media",) in b.log
+
+
+def test_said_in_the_request_he_doesnt_ask():
+    b, steps = at_the_show("CLICK 1")
+    assert steps.do("play the quiz full screen") == "It's playing, full screen."
+    b, steps = at_the_show("CLICK 1")
+    assert steps.do("play the quiz, not full screen") == "It's playing."
+
+
+def test_a_browser_command_is_carried_out():
+    b, steps = at_the_show("EXIT FULLSCREEN")
+    assert steps.do("come out of full screen") == "Done."
+    assert ("command", "exit_fullscreen", "") in b.log
 
 
 def test_a_scroll_doesnt_count():
@@ -145,3 +191,12 @@ def test_by_default_he_sees_the_screen_whenever_theres_a_page():
     """20 of 26 steps about looks right with the screen, 8 without (30 November)."""
     said, b, lm = run(f"OPEN {HOME}", "TYPE 2 quiz", "CLICK 1")
     assert lm.images == [None, b"\xff\xd8 a picture", b"\xff\xd8 a picture"]  # a blank page: nothing to see
+
+
+def test_a_players_full_screen_button_is_done_as_the_command():
+    """A script's click can't start full screen; the command lends a gesture."""
+    pages = dict(PAGES, **{SHOW: PAGES[SHOW] + [{"kind": "button", "name": "Full screen (f)"}]})
+    b = FakeBrowser(pages)
+    b.at = SHOW
+    said = bs.Steps(b, ScriptedLm("CLICK 3"), None, say=lambda *_: None).do("make it full screen")
+    assert said == "Done." and ("command", "fullscreen", "") in b.log and ("click", "Full screen (f)") not in b.log

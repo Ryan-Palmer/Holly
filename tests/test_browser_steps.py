@@ -85,3 +85,31 @@ def test_only_a_search_box_gets_enter():
 
 def test_an_amount_in_a_headline_link_is_fine():
     assert not bs.risky({"kind": "link", "name": "Ajax programme costs to rise to more than £8bn", "href": ""})
+
+
+@pytest.mark.parametrize("text, command", [
+    ("FULLSCREEN", "fullscreen"), ("FULL SCREEN", "fullscreen"), ("EXIT FULLSCREEN", "exit_fullscreen"),
+    ("PAUSE", "pause"), ("RESUME", "resume"), ("BACK", "back"), ("NEW TAB", "new_tab"),
+    ("NEW TAB bbc.co.uk/iplayer", "new_tab https://bbc.co.uk/iplayer"), ("CLOSE TAB", "close_tab"),
+])
+def test_reading_a_browser_command(text, command):
+    a = bs.parse_step(text, 0)
+    assert a.kind == "BROWSER" and a.text == command
+
+
+@pytest.mark.parametrize("el, plays", [
+    ({"kind": "button", "name": "Play Have I Got News for You. Series 72: Episode 8."}, True),
+    ({"kind": "link", "name": "Start watching", "href": "https://www.bbc.co.uk/iplayer/episode/m0034rgn/x"}, True),
+    ({"kind": "link", "name": "Telescope", "href": "https://www.youtube.com/watch?v=7eH3CzZ_eHQ"}, True),
+    ({"kind": "link", "name": "Search iPlayer", "href": "https://search.bbc.co.uk/search"}, False),
+    ({"kind": "button", "name": "Player settings"}, False),
+])
+def test_what_starts_a_video(el, plays):
+    assert bs.starts_playing(el) is plays
+
+
+@pytest.mark.parametrize("said, full", [("play it full screen", True), ("play it fullscreen", True),
+                                        ("play it, not full screen", False), ("play it in a window", False),
+                                        ("play the latest episode", None)])
+def test_full_screen_said_or_not(said, full):
+    assert bs.fullscreen_said(said) is full
