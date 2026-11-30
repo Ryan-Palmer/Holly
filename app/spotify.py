@@ -58,11 +58,11 @@ TOOL = {
                                                       "now_playing", "volume", "shuffle", "queue"]},
                 "query": {"type": "string", "description":
                           "For play or queue: what to play, as the crew said it: 'Talking Heads', "
-                          "'Once in a Lifetime by Talking Heads', 'my running playlist'."},
+                          "'Once in a Lifetime by Talking Heads', 'my running playlist'. "
+                          "For volume: 0 to 100, or 'up' or 'down'."},
                 "kind": {"type": "string", "enum": ["track", "artist", "album", "playlist", "liked"],
                          "description": "For play: what the query is. 'liked' is the crew's liked songs "
                                         "(no query needed)."},
-                "volume": {"type": "string", "description": "For volume: 0 to 100, or 'up' or 'down'."},
                 "on": {"type": "boolean", "description": "For shuffle: on or off."},
             },
             "required": ["action"],
@@ -357,7 +357,9 @@ class Spotify:
         if device.get("supports_volume") is False:
             return f"Spotify can't change the volume on {device.get('name', 'that device')}."
         current = device.get("volume_percent") or 0
-        said = str(args.get("volume") or "").strip().lower().rstrip("%")
+        # The level goes in `query`: given a field of its own, he put it in `query` anyway, and
+        # every change was refused (30 November). `volume` still read, as older calls had it.
+        said = str(args.get("query") or args.get("volume") or "").strip().lower().rstrip("%")
         if said in ("up", "louder"):
             level = current + self.cfg.volume_step
         elif said in ("down", "quieter", "lower"):
@@ -366,7 +368,10 @@ class Spotify:
             try:
                 level = round(float(said))
             except ValueError:
-                return "The volume needs a number from 0 to 100, or 'up' or 'down'."
+                # Said as a hint, he took it as done (30 November): replayed, 13 of 24 claimed it
+                # changed; worded as a failure, 3 of 24.
+                return ("Not done: the volume is as it was. It needs a number from 0 to 100, or 'up' or "
+                        "'down'. Tell the crew it didn't change.")
         level = max(0, min(100, level))
         self.sp.volume(level)
         return f"Volume {current}% -> {level}%."
@@ -421,8 +426,7 @@ def main() -> None:
             for d in Spotify(cfg).sp.devices().get("devices", []):
                 print(f"{d['name']} ({d['type']}){' - active' if d.get('is_active') else ''}")
         else:
-            key = "volume" if args.action == "volume" else "query"
-            call = {"action": args.action, key: args.query, "kind": args.kind}
+            call = {"action": args.action, "query": args.query, "kind": args.kind}
             if args.action == "shuffle":
                 call["on"] = args.query.lower() not in ("off", "false", "no")
             print(Spotify(cfg).handle(call))
