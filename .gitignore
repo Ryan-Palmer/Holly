@@ -25,3 +25,6 @@ face/data/
 
 # The extension's icons: made locally from face/data by extension/make_icons.py, never committed.
 /extension/icons/
+
+# The monitor's waiting-screen ship (app/monitor_ship.js): made by hand, kept local; the page does without it.
+/app/monitor_ship.js

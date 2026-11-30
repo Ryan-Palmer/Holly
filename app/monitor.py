@@ -38,6 +38,7 @@ from . import context, events as ev
 from .config import load_config
 
 PAGE = Path(__file__).with_name("monitor.html")
+SHIP = Path(__file__).with_name("monitor_ship.js")  # the waiting screen's ship; the page does without it
 POLL_S = 0.3
 
 
@@ -157,6 +158,11 @@ def app(folder: Path, cfg, day: str | None = None) -> Starlette:
     async def page(request: Request):
         return FileResponse(PAGE)
 
+    async def ship(request: Request):
+        if SHIP.exists():
+            return FileResponse(SHIP, media_type="text/javascript")
+        return Response("", media_type="text/javascript")  # no ship: the plain text
+
     async def stream(request: Request):
         return StreamingResponse(follow(folder, request.query_params.get("day") or day, request),
                                  media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
@@ -174,7 +180,7 @@ def app(folder: Path, cfg, day: str | None = None) -> Starlette:
         got = report_page(cfg, request.path_params["n"])
         return HTMLResponse(got) if got else Response("No such report.", status_code=404)
 
-    return Starlette(routes=[Route("/", page), Route("/events", stream), Route("/state", now),
+    return Starlette(routes=[Route("/", page), Route("/ship.js", ship), Route("/events", stream), Route("/state", now),
                              Route("/days", listed), Route("/reports", finished),
                              Route("/report/{n:int}", one)])
 

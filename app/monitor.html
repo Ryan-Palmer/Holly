@@ -142,6 +142,7 @@ aside li { padding: 4px 0; border-bottom: 1px dotted var(--line); }
 @media (max-width: 900px) { #follow { right: 16px; } }
 #follow[hidden] { display: none; }
 .waiting { color: var(--dim); padding: 40px 0; text-align: center; letter-spacing: .2em; }
+.waiting canvas { display: block; width: 100%; max-width: 640px; height: 280px; margin: 0 auto 18px; }
 .key { display: flex; gap: 12px; flex-wrap: wrap; font-size: 10px; letter-spacing: .14em; margin: 0 0 10px; }
 .key span::before { content: "■ "; }
 </style>
@@ -162,6 +163,7 @@ aside li { padding: 4px 0; border-bottom: 1px dotted var(--line); }
   <aside id="side"></aside>
 </main>
 <button id="follow" hidden>▼ FOLLOW</button>
+<script src="/ship.js"></script>
 <script>
 "use strict";
 // Holly's event log (app/events.py), one event a server-sent message, drawn as the
@@ -533,6 +535,72 @@ function refreshSide() {
   }, 150);
 }
 
+// The waiting screen's ship (app/monitor_ship.js): a green wireframe turning slowly about its
+// vertical axis until the first event takes the waiting line away, canvas and all. About 24
+// frames a second, two strokes a frame (far side dim, near side bright); still, at three
+// quarters, for reduced motion.
+function shipCanvas(ship) {
+  const canvas = el("canvas");
+  const g = canvas.getContext("2d");
+  const css = getComputedStyle(document.documentElement);
+  const bright = css.getPropertyValue("--fg").trim(), faint = css.getPropertyValue("--faint").trim();
+  // Centred on its own middle, scaled to its widest reach so it never leaves the frame.
+  const lo = [0, 1, 2].map(k => Math.min(...ship.v.map(p => p[k])));
+  const hi = [0, 1, 2].map(k => Math.max(...ship.v.map(p => p[k])));
+  const mid = lo.map((x, k) => (x + hi[k]) / 2);
+  const pts = ship.v.map(p => p.map((x, k) => x - mid[k]));
+  const reach = Math.max(...pts.map(([x, , z]) => Math.hypot(x, z)));
+  const tall = Math.max(...pts.map(([, y]) => Math.abs(y)));
+  const tilt = 0.32, ct = Math.cos(tilt), st = Math.sin(tilt), eye = reach * 3.2;
+  const xs = new Float32Array(pts.length), ys = new Float32Array(pts.length), zs = new Float32Array(pts.length);
+  let w = 0, h = 0, dpr = 0;
+  function draw(angle) {
+    const cw = canvas.clientWidth, ch = canvas.clientHeight, r = window.devicePixelRatio || 1;
+    if (!cw || !ch) return;
+    if (cw !== w || ch !== h || r !== dpr) {
+      w = cw; h = ch; dpr = r;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    // Fits at its widest, with room for the perspective's swell on the near side.
+    const scale = Math.min(w / 2 / reach, h / 2 / (tall * ct + reach * st)) * 0.8 * dpr;
+    const ca = Math.cos(angle), sa = Math.sin(angle), cx = canvas.width / 2, cy = canvas.height / 2;
+    pts.forEach(([x, y, z], i) => {
+      const x1 = x * ca + z * sa, z1 = z * ca - x * sa;  // turn about y
+      const y2 = y * ct - z1 * st, z2 = z1 * ct + y * st;  // then tip it towards us
+      const k = eye / (eye + z2);
+      xs[i] = cx + x1 * k * scale; ys[i] = cy - y2 * k * scale; zs[i] = z2;
+    });
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.lineCap = "round";
+    for (const near of [false, true]) {
+      g.beginPath();
+      for (const [a, b] of ship.e) {
+        if ((zs[a] + zs[b] < 0) !== near) continue;
+        g.moveTo(xs[a], ys[a]); g.lineTo(xs[b], ys[b]);
+      }
+      g.strokeStyle = near ? bright : faint;
+      if (near) { g.globalAlpha = 0.22; g.lineWidth = 4 * dpr; g.stroke(); }  // the glow, cheaply
+      g.globalAlpha = near ? 0.95 : 0.8; g.lineWidth = 1.1 * dpr; g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  const start = -0.75;  // three quarters, prow to the right, as in the pictures
+  requestAnimationFrame(() => draw(start));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    addEventListener("resize", function again() { canvas.isConnected ? draw(start) : removeEventListener("resize", again); });
+    return canvas;
+  }
+  const t0 = performance.now(), period = 48000;  // one turn in 48 s
+  let last = 0, shown = false;
+  (function frame(now) {
+    if (canvas.isConnected) shown = true;
+    else if (shown || now - t0 > 1000) return;  // the signal came (or a new day's page): stop
+    if (now - last > 40) { last = now; draw(start + (now - t0) / period * Math.PI * 2); }
+    requestAnimationFrame(frame);
+  })(t0);
+  return canvas;
+}
+
 function connect(day) {
   if (source) source.close();
   msgs = {}; turns = {}; turnCount = 0;
@@ -541,6 +609,7 @@ function connect(day) {
     .forEach(([n, v]) => { const s = el("span", "", n); s.style.color = `var(${v})`; key.append(s); });
   const wait = el("div", "waiting", "AWAITING SIGNAL");
   wait.id = "waiting";
+  if (window.SHIP) wait.prepend(shipCanvas(window.SHIP));
   feed.replaceChildren(key, wait);
   source = new EventSource("/events" + (day ? "?day=" + encodeURIComponent(day) : ""));
   source.onopen = () => setLink(true);

@@ -174,3 +174,17 @@ def test_finished_reports_are_listed_and_open_as_pages(make_holly, cfg):
     assert "<b>works</b>" not in page.text  # a report's own HTML isn't run
     assert client.get(f"/report/{listed[0]['n']}").status_code == 404  # only files in his research folder
     assert client.get("/report/999").status_code == 404
+
+
+def test_the_waiting_ship_is_served_and_the_page_does_without_it(make_holly, cfg, tmp_path, monkeypatch):
+    holly = make_holly(FakeLm())
+    client = TestClient(monitor.app(holly.events.folder, cfg))
+    assert '<script src="/ship.js">' in client.get("/").text
+    ship = tmp_path / "ship.js"
+    ship.write_text("window.SHIP = { v: [], e: [] };", encoding="utf-8")
+    monkeypatch.setattr(monitor, "SHIP", ship)
+    got = client.get("/ship.js")
+    assert got.status_code == 200 and "javascript" in got.headers["content-type"] and "window.SHIP" in got.text
+    monkeypatch.setattr(monitor, "SHIP", tmp_path / "gone.js")  # kept local, not in this clone
+    got = client.get("/ship.js")
+    assert got.status_code == 200 and got.text == ""  # no ship: the plain "AWAITING SIGNAL"
