@@ -42,6 +42,20 @@ def test_taken_up_names_the_tool_in_his_request(make_holly):
     assert "that's the search tool" not in holly.convo.history[-4]["content"]  # in this request only
 
 
+def test_a_yes_while_the_browser_waits_is_the_browsers(make_holly):
+    # "Not quite at the top. Carry on?" / "Yes please Holly": asked which tool, the model said
+    # research, and a report on scrolling started (30 November). The browser waiting settles it.
+    lm = FakeLm([[("browser", {"request": "carry on"})], "There."],
+                side=lambda s, u: "YES" if s == offers.TAKEN_UP_PROMPT else "research")
+    holly = make_holly(lm)
+    holly.toolbox.by_name["browser"].waiting = "carry on"
+    holly.convo.history += [{"role": "user", "content": "Scroll back up to the top, please."},
+                            {"role": "assistant", "content": "Still not quite at the top. Carry on?"}]
+    asyncio.run(holly.respond("Yes please Holly"))
+    assert "that's the browser tool, so call it" in lm.requests[0]["messages"][-1]["content"]
+    assert not any(r["system"] == offers.OFFERED_TOOL_PROMPT for r in lm.side_requests)
+
+
 def test_not_taken_up_names_nothing(make_holly):
     lm = FakeLm(["Fair enough."], side=lambda s, u: "NO" if s == offers.TAKEN_UP_PROMPT else "search")
     holly = make_holly(lm)

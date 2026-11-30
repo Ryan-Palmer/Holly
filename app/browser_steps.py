@@ -120,7 +120,8 @@ OPEN <web address>: go to a website (when the one they want isn't open)
 CLICK <number>
 TYPE <number> <words>: type the words into that box (a search box is then searched).
   When they dictate what to type, their words exactly, nothing added
-SCROLL DOWN, or SCROLL UP
+SCROLL DOWN, or SCROLL UP: a screenful
+SCROLL TOP, or SCROLL BOTTOM: right to the top or the bottom of the page
 FULLSCREEN, or EXIT FULLSCREEN: the video on the page
 PAUSE, or RESUME: the video or sound on the page
 BACK: the page before
@@ -158,9 +159,28 @@ BROWSER_COMMAND = re.compile(r"(EXIT ?FULL ?SCREEN|FULL ?SCREEN|PAUSE|RESUME|BAC
 PLAYS = re.compile(r"^(play|watch now|start watching|resume)\b", re.I)
 VIDEO_HREF = re.compile(r"youtube\.com/watch|youtu\.be/|/iplayer/episode/|/watch\?|/videos?/", re.I)
 WANTS_PLAY = re.compile(r"\b(play|watch|put on|stream|start)\b", re.I)
-SAYS_NOT_FULL = re.compile(r"\b(not|no|without|don't)\b.{0,12}full ?screen|\bin (a|the) window\b", re.I)
+SAYS_NOT_FULL = re.compile(r"\b(not|no|without|don't|dont|do not)\b.{0,30}full ?screen|\bin (a|the) window\b", re.I)
 SAYS_FULL = re.compile(r"full ?screen", re.I)
 FULLSCREEN_ASK = "Shall I make it full screen?"
+
+# A request that's only a scroll, done as said, with no model: "scroll down a little bit more" ran
+# three scrolls and asked to carry on, and "scroll back up to the top" three screenfuls short of it
+# (30 November). One screenful for a bit; to the top or the bottom in one go.
+SCROLL_ONLY = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:scroll|go|move|jump)(?: it| the page)?"
+                         r"(?: back)? (down|up)\b(?:\s+(?:a|an?other|little|bit|tiny|touch|some|more|again|"
+                         r"further|please|the page|page))*\W*$", re.I)
+SCROLL_END = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:scroll|go|move|jump)\b(?:[\w\s']{0,30}?)\b"
+                        r"(?:to )?(?:the )?(top|bottom|end)(?: of (?:the|this) page)?(?:\s+(?:please|now|again))*\W*$",
+                        re.I)
+
+
+def scroll_said(request: str) -> tuple[bool, bool] | None:
+    """(down, end) if the request is only a scroll, None if it's more than one."""
+    if m := SCROLL_END.match(request):
+        return m.group(1).lower() != "top", True
+    if m := SCROLL_ONLY.match(request):
+        return m.group(1).lower() == "down", False
+    return None
 
 
 # A player's own full screen button: a script's click can't start full screen, so it's done as the
@@ -171,6 +191,12 @@ FULLSCREEN_BUTTON = re.compile(r"^(exit |leave )?full ?screen\b", re.I)
 def as_command(el: dict) -> str | None:
     m = FULLSCREEN_BUTTON.search(el["name"])
     return None if not m or el["kind"] != "button" else ("exit_fullscreen" if m.group(1) else "fullscreen")
+
+
+def has_player(items: list[dict]) -> bool:
+    """Is the player on the page, its full screen button with it? Only then is full screen asked
+    about before pressing play: not from a list of results (the user, 30 November)."""
+    return any(as_command(e) == "fullscreen" for e in items)
 
 
 def starts_playing(el: dict) -> bool:
@@ -218,7 +244,8 @@ def parse_step(text: str, n: int, items: list[dict] | None = None) -> Action:
             return Action("BAD", text=line, why="OPEN needs a web address, like www.example.com")
         return Action(kind, text=url if url.startswith("http") else "https://" + url)
     if kind == "SCROLL":
-        return Action(kind, text="UP" if "UP" in rest.upper() else "DOWN")
+        words = rest.upper()
+        return Action(kind, text=next((w for w in ("TOP", "BOTTOM", "UP") if w in words), "DOWN"))
     return Action(kind, text=rest)
 
 
@@ -297,7 +324,7 @@ class Backend(Protocol):
 
     def type(self, el: dict, words: str, enter: bool) -> None: ...
 
-    def scroll(self, down: bool) -> None: ...
+    def scroll(self, down: bool, end: bool = False) -> None: ...  # end: right to the top or the bottom
 
     def screenshot(self, pairs: list[list]) -> bytes: ...  # what's on screen, with these numbers drawn on
 
@@ -340,6 +367,12 @@ class Steps:
         before = len(done)
         if not done:  # a new request
             self.full, self.pending = fullscreen_said(request), None
+            if (scroll := scroll_said(request)) is not None:
+                down, end = scroll
+                self.b.scroll(down, end)
+                done.append(f"scrolled {'to the ' + ('bottom' if down else 'top') if end else ('down' if down else 'up')}")
+                self.say(f"  [said] scrolled {'down' if down else 'up'}{' to the end' if end else ''}")
+                return "Done."
         for _ in range(max_actions + 2):  # a scroll or two doesn't count towards the limit
             items = self.read()
             c = choose(self.lm, self.model, request, done, self.b.title(), self.b.url(), items, self.mode,
@@ -348,6 +381,10 @@ class Steps:
             self.say(f"  [{c.how}, sure {c.sure}, {c.seconds:.1f} s] {a}"
                      + (f"  ({items[a.n]['kind']}: {items[a.n]['name'][:60]})" if a.n is not None else ""))
             if a.kind == "DONE":
+                if self.full is None and WANTS_PLAY.search(request) and self.b.media().get("playing"):
+                    self.b.command("pause")  # it started by itself: paused while he asks
+                    self.pending = {"paused": True, "request": request, "done": done}
+                    return FULLSCREEN_ASK
                 return "Done."
             if a.kind == "ASK":
                 return a.text or "I'm not sure what to do next."
@@ -357,8 +394,9 @@ class Steps:
                 self.b.go(a.text)
                 done.append(f"opened {a.text}")
             elif a.kind == "SCROLL":
-                self.b.scroll(a.text == "DOWN")
-                done.append(f"scrolled {a.text.lower()}")
+                end = a.text in ("TOP", "BOTTOM")
+                self.b.scroll(a.text in ("DOWN", "BOTTOM"), end)
+                done.append(f"scrolled {'to the ' if end else ''}{a.text.lower()}")
                 continue
             elif a.kind == "BROWSER":
                 name, _, url = a.text.partition(" ")
@@ -375,10 +413,13 @@ class Steps:
                     done.append(command.replace("_", " "))
                     return "Done."
                 if a.kind == "CLICK" and starts_playing(el) and WANTS_PLAY.search(request):
-                    if self.full is None:  # ask before the sound starts, not over it
+                    # The player's here: ask before the sound starts, not over it. Not yet (a
+                    # video in a list, a Play that brings the player up): clicked, and if it
+                    # starts by itself, paused while he asks (play).
+                    if self.full is None and has_player(items):
                         self.pending = {"el": el, "request": request, "done": done}
                         return FULLSCREEN_ASK
-                    if (said := self.play(el, done)) is not None:
+                    if (said := self.play(el, done, request)) is not None:
                         return said
                     continue
                 if a.kind == "CLICK":
@@ -398,14 +439,18 @@ class Steps:
             return "There's nothing waiting."
         self.full = yes
         try:
+            if p.get("paused"):  # it had started by itself: carried on from where it was paused
+                self.b.command("resume")
+                return self.shown()
             said = self.play(p["el"], p["done"])
         except Exception as e:
             return f"I couldn't: {(getattr(e, 'reason', None) or str(e)).rstrip('.')}."
         return said if said is not None else self.do(p["request"], p["done"])
 
-    def play(self, el: dict, done: list[str]) -> str | None:
+    def play(self, el: dict, done: list[str], request: str = "") -> str | None:
         """Clicks something that starts a video, then full screen or scrolled into view. What to tell
-        them once it's playing; None if it isn't yet (a link to a video page: the steps go on)."""
+        them once it's playing; None if it isn't yet (a link to a video page: the steps go on).
+        Started with full screen not yet asked about: paused, and asked."""
         self.b.click(el)
         done.append(f"clicked {el['kind']} '{el['name'][:60]}'")
         media, waited = self.b.media(), 0.0
@@ -415,6 +460,14 @@ class Steps:
             media = self.b.media()
         if not media.get("playing"):
             return None
+        if self.full is None:
+            self.b.command("pause")
+            self.pending = {"paused": True, "request": request, "done": done}
+            return FULLSCREEN_ASK
+        return self.shown()
+
+    def shown(self) -> str:
+        """It's playing: full screen if they want it, else scrolled into view."""
         if self.full:
             try:
                 self.b.command("fullscreen")

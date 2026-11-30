@@ -28,13 +28,13 @@ class FakeBrowser:
         self.log.append(("click", el["name"]))
         if el.get("href"):
             self.at = el["href"]
-        if el["name"] == "Play":
+        if el["name"] == "Play" or el.get("href") == WATCH:  # a watch page starts by itself
             self.playing = True
 
     playing = False
 
     def media(self):
-        return {"found": self.at == SHOW, "playing": self.playing}
+        return {"found": self.at in (SHOW, WATCH), "playing": self.playing}
 
     def show_media(self):
         self.log.append(("show media",))
@@ -47,8 +47,8 @@ class FakeBrowser:
         if enter and el.get("goes"):
             self.at = el["goes"]
 
-    def scroll(self, down):
-        self.log.append(("scroll", down))
+    def scroll(self, down, end=False):
+        self.log.append(("scroll", down) + (("end",) if end else ()))
 
     def screenshot(self, pairs):
         self.log.append(("screenshot", [label for _, label in pairs]))
@@ -70,12 +70,17 @@ class ScriptedLm:
 HOME = "https://tv.example/"
 RESULTS = "https://tv.example/search?q=quiz"
 SHOW = "https://tv.example/quiz"
+CLIPS = "https://tv.example/clips"
+WATCH = "https://tv.example/watch?v=quiz"
 PAGES = {
     HOME: [{"kind": "link", "name": "Search", "href": RESULTS + "&blank"},
            {"kind": "search box", "name": "Search TV", "goes": RESULTS}],
     RESULTS: [{"kind": "link", "name": "The Quiz", "href": SHOW}],
     SHOW: [{"kind": "button", "name": "Play"}, {"kind": "button", "name": "Buy the box set"},
-           {"kind": "text box", "name": "Your message"}, {"kind": "button", "name": "Submit"}],
+           {"kind": "text box", "name": "Your message"}, {"kind": "button", "name": "Submit"},
+           {"kind": "button", "name": "Full screen (f)"}],  # the player, its full screen button with it
+    CLIPS: [{"kind": "link", "name": "The Quiz: the best bits", "href": WATCH}],  # no player yet
+    WATCH: [{"kind": "button", "name": "Pause (k)"}, {"kind": "button", "name": "Full screen (f)"}],
 }
 
 
@@ -112,7 +117,28 @@ def test_before_pressing_play_he_asks_about_full_screen():
     assert steps.do("play the quiz") == bs.FULLSCREEN_ASK
     assert ("click", "Play") not in b.log  # not yet
     assert steps.answer(True) == "It's playing, full screen."
-    assert b.log == [("screenshot", ["1", "2"]), ("click", "Play"), ("command", "fullscreen", "")]
+    assert b.log == [("screenshot", ["1", "2", "3"]), ("click", "Play"), ("command", "fullscreen", "")]
+
+
+def test_from_a_list_he_finds_the_video_first_and_asks_with_it_paused():
+    """No player on a list of results: asked there, it was before he'd found the video (the user,
+    30 November). Opened, it starts by itself: paused while he asks, carried on after."""
+    b = FakeBrowser(PAGES)
+    b.at = CLIPS
+    steps = bs.Steps(b, ScriptedLm("CLICK 1"), None, say=lambda *_: None)
+    assert steps.do("play the best bits of the quiz") == bs.FULLSCREEN_ASK
+    assert [e for e in b.log if e[0] != "screenshot"] == [("click", "The Quiz: the best bits"),
+                                                           ("command", "pause", "")]
+    assert steps.answer(True) == "It's playing, full screen."
+    assert b.log[-2:] == [("command", "resume", ""), ("command", "fullscreen", "")]
+
+
+def test_done_with_it_playing_by_itself_he_still_asks():
+    b = FakeBrowser(PAGES)
+    b.at, b.playing = WATCH, True
+    steps = bs.Steps(b, ScriptedLm("DONE"), None, say=lambda *_: None)
+    assert steps.do("play the quiz clip") == bs.FULLSCREEN_ASK and ("command", "pause", "") in b.log
+    assert steps.answer(False) == "It's playing." and b.log[-2:] == [("command", "resume", ""), ("show media",)]
 
 
 def test_no_to_full_screen_brings_the_video_into_view():

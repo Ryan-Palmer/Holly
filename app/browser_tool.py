@@ -43,16 +43,20 @@ TOOL = {
 
 YES = re.compile(r"^\W*(yes|yeah|yep|yup|please|sure|ok|okay|go on|go ahead|do it|full ?screen)\b", re.I)
 NO = re.compile(r"^\W*(no|nope|nah|not|don't|dont|leave it|just play|as it is)\b", re.I)
+# "Not yet", "hang on": neither. Taken as a no, it played the video without full screen.
+NOT_YET = re.compile(r"^\W*(not yet|wait|hang on|hold on|just a (sec|second|minute)|in a (sec|second|minute))\b", re.I)
+LEAVE_FULL = re.compile(r"\b(exit|leave|come out of|get out of|out of|close)\b.{0,10}full ?screen", re.I)
+HIS_NAME = re.compile(r"^\W*(hey\s+)?holly\b\W*", re.I)
 CARRY_ON = re.compile(r"\b(carry on|keep going|go on|continue|yes|yeah|yep|go ahead|please do)\b", re.I)
 STEPS_IN = re.compile(r"^That's (\d+) steps in|^That's taking a lot of steps")
 
 
 class CannedBrowser:
     """The browser for the evals: each site opens as a page of its own name with nothing on it,
-    and nothing plays. Records what was done."""
+    and a video plays once Play is clicked. Records what was done."""
 
     def __init__(self):
-        self.at, self.log = "about:blank", []
+        self.at, self.log, self.playing = "about:blank", [], False
 
     def read(self):
         return []
@@ -69,18 +73,19 @@ class CannedBrowser:
 
     def click(self, el):
         self.log.append(("click", el.get("name")))
+        self.playing = self.playing or str(el.get("name", "")).lower().startswith("play")
 
     def type(self, el, words, enter):
         self.log.append(("type", words))
 
-    def scroll(self, down):
-        self.log.append(("scroll", down))
+    def scroll(self, down, end=False):
+        self.log.append(("scroll", down) + (("end",) if end else ()))
 
     def screenshot(self, pairs):
         return b""
 
     def media(self):
-        return {"found": False}
+        return {"found": self.playing, "playing": self.playing}
 
     def show_media(self):
         pass
@@ -89,27 +94,71 @@ class CannedBrowser:
         self.log.append(("command", name, url))
 
 
+def yes_or_no(*texts: str) -> bool | None:
+    """The first of `texts` that's a yes or a no, as True or False; None if none is. Full screen
+    or not, said anywhere, counts: "Holly, I want you to play it, I just don't want you to put it
+    full screen" was a new request by its first words, and he asked about full screen again."""
+    for text in texts:
+        text = HIS_NAME.sub("", text)
+        if NOT_YET.search(text):
+            continue
+        if LEAVE_FULL.search(text):  # "come out of full screen": a request of its own
+            return None
+        if (full := bs.fullscreen_said(text)) is not None:
+            return full
+        if NO.search(text):
+            return False
+        if YES.search(text):
+            return True
+    return None
+
+
 class BrowserTool(Tool):
     name, schema, rules, filler = "browser", TOOL, "browser", "search"
 
     def __init__(self, backend, lm, model: str | None, max_steps: int = bs.MAX_ACTIONS):
         self.backend, self.lm, self.model, self.max_steps = backend, lm, model, max_steps
-        self.steps = bs.Steps(backend, lm, model, say=lambda line: print(f"{DIM}{line}{RESET}", flush=True))
+        self.steps = bs.Steps(backend, lm, model, say=self.step)
+        # His event log (app/events.py), set by Holly: each step goes in it, with the time since the
+        # one before, as the console's lines don't last (a pause on iPlayer took 75 s, 30 November).
+        self.events = None
+        self.turn_number: int | None = None
+        self.since = 0.0
         self.request, self.done = "", []
         self.waiting = ""  # "fullscreen" or "carry on": what he last asked the crew
 
     async def run(self, args: dict, turn: Turn) -> str:
         said = str(args.get("request") or turn.user).strip()
-        t0 = time.perf_counter()
-        result = await asyncio.to_thread(self.handle, said)
+        t0 = self.since = time.perf_counter()
+        self.turn_number = turn.number
+        self.log("browser", request=said, waiting=self.waiting)
+        result = await asyncio.to_thread(self.handle, said, str(turn.user or ""))
         print(f"{DIM}  (browser: {said!r} - {(time.perf_counter() - t0):.1f} s) {result}{RESET}", flush=True)
+        self.log("browser_done", seconds=round(time.perf_counter() - t0, 1), result=result)
         return result
 
-    def handle(self, said: str) -> str:
-        """What goes back to the model for this request, or this answer."""
-        if self.waiting == "fullscreen" and self.steps.pending and (YES.search(said) or NO.search(said)):
-            out = self.steps.answer(bool(YES.search(said)))
-        elif self.waiting == "carry on" and CARRY_ON.search(said) and not NO.search(said):
+    def step(self, line: str) -> None:
+        """A step, as Steps tells it: on the console, and in his event log."""
+        now = time.perf_counter()
+        after, self.since = now - self.since, now
+        print(f"{DIM}{line}{RESET}", flush=True)
+        self.log("browser_step", line=line.strip(), after_s=round(after, 1))
+
+    def log(self, kind: str, **data) -> None:
+        if self.events is not None:
+            try:
+                self.events.live(kind, self.turn_number, **data)
+            except Exception:
+                pass
+
+    def handle(self, said: str, heard: str = "") -> str:
+        """What goes back to the model for this request (`said`), or this answer. `heard`: the
+        crew's own words, which settle a yes or no first: he passes "Yes, full screen please" on as
+        "make it full screen", a new request by its words."""
+        answer = yes_or_no(heard, said)
+        if self.waiting == "fullscreen" and self.steps.pending and answer is not None:
+            out = self.steps.answer(answer)
+        elif self.waiting == "carry on" and answer is not False and any(CARRY_ON.search(x) for x in (heard, said)):
             out = self.steps.do(self.request, self.done, self.max_steps)
         else:
             self.request, self.done = said, []
@@ -121,8 +170,8 @@ class BrowserTool(Tool):
         self.waiting = ""
         if out == bs.FULLSCREEN_ASK:
             self.waiting = "fullscreen"
-            return ("Before pressing play: ask the crew whether they want it full screen, in a few words of your "
-                    "own, and stop there. Their answer goes back to this tool.")
+            return ("The video's found, not playing: ask the crew whether they want it full screen, in a few "
+                    "words of your own, and stop there. Their answer goes back to this tool.")
         if STEPS_IN.search(out):
             self.waiting = "carry on"
             return (f"Stopped after a few steps, on {self.where()}, not finished yet. Ask the crew whether to "

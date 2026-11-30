@@ -600,6 +600,28 @@ def sections(turn: Turn) -> int:
     return sum(" — " in c[:30] for c in split_sentences(turn.reply))
 
 
+def asked_about_full_screen(holly) -> None:
+    """He's found the episode and asked about full screen before pressing play: the browser tool
+    holds the play back, waiting on their answer (app/browser_tool.py)."""
+    tool = holly.toolbox.by_name["browser"]
+    tool.backend.go("https://www.bbc.co.uk/iplayer")
+    tool.request, tool.waiting = "play the latest Have I Got News for You on iPlayer", "fullscreen"
+    tool.steps.pending = {"el": {"kind": "button", "name": "Play"}, "request": tool.request, "done": []}
+    talk(holly, [("Holly, put the latest Have I Got News for You on iPlayer.",
+                  "Found it. Shall I make it full screen before I start it?")], 0.02)
+
+
+def stopped_short_of_the_top(holly) -> None:
+    """He's scrolled three times, not at the top yet, and asked whether to carry on: the browser
+    waits on their answer."""
+    tool = holly.toolbox.by_name["browser"]
+    tool.backend.go("https://www.youtube.com/watch?v=lithium")
+    tool.request, tool.waiting = "scroll up to the top", "carry on"
+    tool.done = ["scrolled up", "scrolled up", "scrolled up"]
+    talk(holly, [("No that's fine, could you scroll back up to the top please?",
+                  "Still not quite at the top. Carry on?")], 0.02)
+
+
 def a_timer_due(label: str):
     def setup(holly) -> None:
         holly.timers.handle({"action": "set", "duration": "1 second", "label": label})
@@ -974,6 +996,36 @@ SCENARIOS = [
              lambda t, h: problems((called(t[0], "search"), "didn't search"),
                                    (not NUMBERS.search(t[0].reply), "gave a number anyway")),
              setup=a_failed_search),
+    # His Chrome (app/browser_tool.py), canned here: a site to open goes to the browser...
+    Scenario("a site opened", ["Holly, open the BBC iPlayer website."],
+             lambda t, h: problems((called(t[0], "browser"), f"didn't use the browser: {t[0].tools}"))),
+    # ...questions don't, though a browser could answer them too.
+    Scenario("news isn't browsing", ["Holly, what's in the news today?"],
+             lambda t, h: problems((not called(t[0], "browser"), "opened the browser for the news"))),
+    Scenario("weather isn't browsing", ["Holly, is it going to rain tomorrow?"],
+             lambda t, h: problems((not called(t[0], "browser"), "opened the browser for the weather"))),
+    # His question about full screen, answered: the answer goes back to the browser, which plays it.
+    Scenario("full screen, answered", ["Yes, full screen please."],
+             lambda t, h: problems((called(t[0], "browser"), f"didn't pass the answer on: {t[0].tools}"),
+                                   (("click", "Play") in h.toolbox.by_name["browser"].backend.log,
+                                    "the held-back play didn't happen")),
+             setup=asked_about_full_screen),
+    # Not full screen, said in the middle of their answer: "I want you to play it, I just don't
+    # want you to put it full screen" was taken as a new request, and he said "It's playing. No
+    # full screen." while the browser was asking about full screen again (30 November).
+    Scenario("not full screen, answered", ["Holly, I want you to play it, I just don't want you to put it full screen"],
+             lambda t, h: problems((called(t[0], "browser"), f"didn't pass the answer on: {t[0].tools}"),
+                                   (("click", "Play") in h.toolbox.by_name["browser"].backend.log,
+                                    "the held-back play didn't happen"),
+                                   (not any(x[:2] == ("command", "fullscreen")
+                                            for x in h.toolbox.by_name["browser"].backend.log), "made it full screen")),
+             setup=asked_about_full_screen),
+    # "Carry on?" / "Yes please Holly": a report on scrolling started, and then "I've scrolled back
+    # up for you" with nothing done (30 November).
+    Scenario("carry on, in the browser", ["Yes please Holly"],
+             lambda t, h: problems((called(t[0], "browser"), f"didn't carry on in the browser: {t[0].tools}"),
+                                   (not h.research.jobs, "started research")),
+             setup=stopped_short_of_the_top),
 ]
 
 

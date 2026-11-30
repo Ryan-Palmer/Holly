@@ -215,8 +215,10 @@ globalThis.holly = (() => {
       return true;
     },
 
-    scroll(down) {
-      window.scrollBy({top: down ? 700 : -700, behavior: 'instant'});
+    // A screenful or so; or, with `end`, right to the top or the bottom.
+    scroll(down, end) {
+      if (end) window.scrollTo({top: down ? document.documentElement.scrollHeight : 0, behavior: 'instant'});
+      else window.scrollBy({top: down ? 700 : -700, behavior: 'instant'});
       return true;
     },
 

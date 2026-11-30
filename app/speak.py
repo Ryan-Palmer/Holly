@@ -246,6 +246,8 @@ class Holly:
         self.replaying: dict | None = None
         self._turn: dict = {}  # this turn's event, filled as it goes
         self.background.events = self.events  # his folds and research steps, for the monitor
+        if "browser" in self.toolbox:  # and the browser's steps
+            self.toolbox.by_name["browser"].events = self.events
 
     async def _decide(self, name: str, fn, *args):
         """A side check's answer (fn(*args), in a worker thread), kept with the turn; or,

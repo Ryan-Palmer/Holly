@@ -54,6 +54,8 @@ up, talking them through or opening a report he wrote himself.
 news: the news, or reading more of a story from the news, as given by the news tool.
 weather: a forecast. clock: the time. timer: setting a timer or a reminder.
 spotify: music. recall: something from before. status: a status report on the Red Dwarf crew.
+browser: something in their web browser: opening a site, playing a video, full screen, scrolling,
+carrying on with what he was doing there.
 If he offered a choice (a quick search now, or a proper report), the one they chose. "Get it
 now", "now's fine" or "later's fine", to a search he offered, is search.
 Reply with one word: the tool's name, or NONE if it's unclear."""

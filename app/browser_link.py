@@ -220,8 +220,8 @@ class ExtensionBackend:
     def type(self, el: dict, words: str, enter: bool) -> None:
         self.link.ask("type", n=el["n"], words=words, enter=enter)
 
-    def scroll(self, down: bool) -> None:
-        self.link.ask("scroll", down=down)
+    def scroll(self, down: bool, end: bool = False) -> None:
+        self.link.ask("scroll", down=down, end=end)
 
     def media(self) -> dict:
         return self.link.ask("media")

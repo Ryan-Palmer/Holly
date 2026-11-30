@@ -330,10 +330,14 @@ async def prepare(holly, user: str) -> Request:
     asked = len(messages)
     # Taken up: which tool, from what he offered (offers.offered_tool), named in his request,
     # as "required" alone can't: left to choose, a search taken up started a report.
+    # The browser waiting on their answer ("Carry on?", "Full screen?"): it's the browser's, without
+    # asking. Asked, "Yes please" to "Carry on?" was research, and a report on scrolling started (30 November).
     offered = None
+    browser = holly.toolbox.by_name.get("browser")
+    waiting = bool(getattr(browser, "waiting", ""))
     if took_up and (offered := await holly._decide(
-            "offered_tool", offers.offered_tool, holly.lm, holly.model, last_reply(holly.convo.history), user,
-            set(holly.toolbox.by_name), last_tools(holly.convo.history))):
+            "offered_tool", (lambda *_: "browser") if waiting else offers.offered_tool, holly.lm, holly.model,
+            last_reply(holly.convo.history), user, set(holly.toolbox.by_name), last_tools(holly.convo.history))):
         messages = with_note(messages, asked, notes.taken_up_tool.format(tool=offered))
     # A job for when a timer goes off, said with the timer: for then, not now (Notes.when_it_goes_off).
     if (not user.startswith("[") and "timer" in holly.toolbox and guards.TIMER_ASKED_FOR.search(user)

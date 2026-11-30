@@ -22,6 +22,67 @@ def test_before_play_he_asks_and_the_answer_comes_back():
     assert second.startswith("It's playing, full screen.") and ("command", "fullscreen", "") in b.log
 
 
+def test_the_crews_own_yes_counts_when_he_rewords_it():
+    # "Yes, full screen please." came to the tool as "make it full screen": a new request by its
+    # words, and the held-back play never happened (the "full screen, answered" scenario).
+    t, b = tool("CLICK 1", at=SHOW)
+    t.handle("play the quiz")
+    assert t.handle("make it full screen", "Yes, full screen please.").startswith("It's playing, full screen.")
+    assert ("command", "fullscreen", "") in b.log
+
+
+def test_not_full_screen_said_anywhere_is_the_answer():
+    # Asked about full screen: "Holly, I want you to play it, I just don't want you to put it full
+    # screen" was a new request by its first words, and he asked again (30 November).
+    t, b = tool("CLICK 1", at=SHOW)
+    t.handle("play the quiz")
+    said = "Holly, I want you to play it, I just don't want you to put it full screen"
+    assert t.handle("play it, not full screen", said).startswith("It's playing.")
+    assert ("show media",) in b.log and ("command", "fullscreen", "") not in b.log
+
+
+def test_not_yet_is_neither():
+    assert bt.yes_or_no("Not yet") is None and bt.yes_or_no("Hang on") is None
+    assert bt.yes_or_no("come out of full screen") is None  # a request of its own
+    assert bt.yes_or_no("Hey Holly, no thanks") is False and bt.yes_or_no("Yes please Holly") is True
+
+
+def test_a_scroll_alone_is_done_as_said():
+    # "Scroll down a little bit more" ran three scrolls and asked to carry on; "scroll back up to
+    # the top" stopped three screenfuls short (30 November). Now one scroll, or right to the end,
+    # and no model.
+    from app import browser_steps as bs
+
+    t, b = tool()
+    assert t.handle("scroll down a little bit more").startswith("Done")
+    assert t.handle("scroll YouTube back to the top please").startswith("Done")
+    assert [x for x in b.log if x[0] == "scroll"] == [("scroll", True), ("scroll", False, "end")]
+    assert bs.scroll_said("scroll down to the comments") is None  # somewhere to get to: the model's
+    assert bs.parse_step("SCROLL TOP", 0).text == "TOP" and bs.parse_step("SCROLL BOTTOM", 0).text == "BOTTOM"
+
+
+def test_each_step_goes_in_his_event_log():
+    import asyncio
+
+    from app.tools import Turn
+
+    class Log:
+        def __init__(self):
+            self.got = []
+
+        def live(self, kind, turn=None, **data):
+            self.got.append((kind, turn, data))
+
+    t, b = tool("CLICK 1", at=SHOW)
+    t.steps.say = t.step
+    t.events = Log()
+    asyncio.run(t.run({"request": "play the quiz"}, Turn(user="Play the quiz", number=7, times=None)))
+    kinds = [k for k, _, _ in t.events.got]
+    assert kinds[0] == "browser" and "browser_step" in kinds and kinds[-1] == "browser_done"
+    step = next(d for k, _, d in t.events.got if k == "browser_step")
+    assert "CLICK 1" in step["line"] and "after_s" in step and all(n == 7 for _, n, _ in t.events.got)
+
+
 def test_no_to_full_screen():
     t, b = tool("CLICK 1", at=SHOW)
     t.handle("play the quiz")

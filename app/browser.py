@@ -233,8 +233,11 @@ class PlaywrightBackend:
             box.press("Enter")
             self.b.page.wait_for_timeout(2500)
 
-    def scroll(self, down: bool) -> None:
-        self.b.page.mouse.wheel(0, 700 if down else -700)
+    def scroll(self, down: bool, end: bool = False) -> None:
+        if end:
+            self.b.page.keyboard.press("End" if down else "Home")
+        else:
+            self.b.page.mouse.wheel(0, 700 if down else -700)
         self.b.page.wait_for_timeout(1000)
 
     def _page_call(self, body: str):

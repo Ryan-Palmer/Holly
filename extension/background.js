@@ -52,18 +52,32 @@ function badge(text, colour) {
 
 // The link -----------------------------------------------------------------------------
 
+// One connection at a time. The alarm, start-up and the worker waking can all call this at once:
+// each found no socket yet (the token's read first), so two connected, Holly kept the newer, and
+// the older one's close cleared the newer and started another, round and round.
+let connecting = false;
+
 async function connect() {
-  if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
-  const {token} = await chrome.storage.local.get('token');
-  if (!token) { badge('key', '#888'); return; }
+  if (connecting || (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN))) return;
+  connecting = true;
   try {
-    ws = new WebSocket(LINK);
-  } catch (e) {
-    retry();
-    return;
+    const {token} = await chrome.storage.local.get('token');
+    if (!token) { badge('key', '#888'); return; }
+    try {
+      ws = new WebSocket(LINK);
+    } catch (e) {
+      retry();
+      return;
+    }
+    listen(ws, token);
+  } finally {
+    connecting = false;
   }
-  ws.onopen = () => ws.send(JSON.stringify({hello: token, version: 1}));
-  ws.onmessage = event => {
+}
+
+function listen(sock, token) {
+  sock.onopen = () => sock.send(JSON.stringify({hello: token, version: 1}));
+  sock.onmessage = event => {
     const m = JSON.parse(event.data);
     if (m.welcome) {
       retryMs = 1000;
@@ -74,13 +88,14 @@ async function connect() {
       handle(m);
     }
   };
-  ws.onclose = event => {
+  sock.onclose = event => {
+    if (ws !== sock) return;  // an old socket, already replaced: not his link now
     clearInterval(pingTimer);
     ws = null;
     badge(event.code === 4401 ? 'key' : 'off', '#888');  // 4401: the token was wrong
     if (event.code !== 4401) retry();
   };
-  ws.onerror = () => {};
+  sock.onerror = () => {};
 }
 
 function retry() {
@@ -372,9 +387,9 @@ const OPS = {
     }
   },
 
-  async scroll({down}) {
+  async scroll({down, end}) {
     const tab = await needTab();
-    await inPage(tab.id, 'scroll', [!!down]);
+    await inPage(tab.id, 'scroll', [!!down, !!end]);
     await new Promise(r => setTimeout(r, 600));
   },
 
