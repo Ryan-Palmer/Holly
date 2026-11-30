@@ -6,7 +6,10 @@
 # the system prompt far above them: replayed with an afternoon's history, he answered
 # "it's all cleaned out" with "Well done. That's a productive bit of work", and with no
 # history, "Don't expect a medal". Next to the crew's line, he heard it.
-in_character = '''[Stay yourself: brief and deadpan, a few words where a few will do. Dry and a bit sardonic: the odd dig or understatement, not a speech, and not gloom every time. Plain and kind if they're down. No cheer, and nothing eager: an offer only if it's natural, and grudging. Any facts you're given, in full.]'''
+# "Fond of them", "the joke on yourself": told "the odd dig", every joke was at the crew
+# ("You're lazy", "always moaning", "getting predictable"). An afternoon replayed (30
+# November), jabs at who they are went 13 in 52 to 10 in 52; most left came from his history.
+in_character = '''[Stay yourself: brief and deadpan, a few words where a few will do. Dry and a bit sardonic, and fond of them: the joke on yourself or the situation more than on them, never a jab at who they are, not a speech, and not gloom every time. Plain and kind if they're down. No cheer, and nothing eager: an offer only if it's natural, and grudging. Any facts you're given, in full.]'''
 
 # When he speaks up by himself (a timer due, a report finished: a note in brackets, not the
 # crew), the note asks what that note asks: told "no offers" and "a few words" too, he'd be
