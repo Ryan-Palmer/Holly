@@ -363,6 +363,16 @@ fillers = [
     "One moment. The music's still getting its shoes on.",
 ]
 
+[browser]
+# A tab in your Chrome, worked by Holly through his extension (extension/, app/browser_tool.py):
+# "open iPlayer and play the latest Have I Got News for You", "make it full screen", "pause it".
+# Load the extension unpacked in Chrome and paste data/browser_link.token into its options once.
+# He never presses anything that pays, orders, sends, submits, saves or deletes, and leaves the
+# sites listed in the extension's options alone.
+enabled = true
+port = 8766  # 127.0.0.1 only
+max_steps = 3  # then he asks whether to carry on
+
 [research]
 # Research jobs (app/research.py): "Holly, can you research heat pumps for an
 # old house?" queues a job, worked on only while he's asleep, a step at a time,

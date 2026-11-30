@@ -241,6 +241,14 @@ class CpuConfig:
 
 
 @dataclass(frozen=True)
+class BrowserConfig:
+    enabled: bool = True  # the browser tool (app/browser_tool.py), through his Chrome extension
+    listen: bool = True  # open the link the extension connects to; off in the evals (a canned browser)
+    port: int = 8766  # 127.0.0.1 only; the extension connects here
+    max_steps: int = 3  # then he asks whether to carry on
+
+
+@dataclass(frozen=True)
 class Config:
     llm: LlmConfig
     tts: TtsConfig
@@ -252,6 +260,7 @@ class Config:
     recall: RecallConfig = RecallConfig()
     timers: TimersConfig = TimersConfig()
     spotify: SpotifyConfig = SpotifyConfig()
+    browser: BrowserConfig = BrowserConfig()
     research: ResearchConfig = ResearchConfig()
     status: StatusConfig = StatusConfig()
     evals: EvalsConfig = EvalsConfig()
@@ -298,6 +307,7 @@ def load_config(path: Path = DEFAULT_CONFIG) -> Config:
         spotify=SpotifyConfig(**{k: (base / v if k == "token_file" else
                                      tuple(v) if k == "fillers" else v)
                                  for k, v in raw.get("spotify", {}).items()}),
+        browser=BrowserConfig(**raw.get("browser", {})),
         research=ResearchConfig(**{k: (base / v if k == "dir" else v)
                                    for k, v in raw.get("research", {}).items()}),
         status=StatusConfig(**{k: (base / v if k == "file" else tuple(v) if k.endswith("fillers") else v)

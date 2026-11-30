@@ -190,6 +190,19 @@ class Holly:
             tools.append(spotify.SpotifyTool(self.spotify))
         if self.research_tool:
             tools.append(self.research_tool)
+        # Your Chrome, through his extension: the link it connects to is opened now, so it's
+        # connected before he's first asked. In the evals, a canned browser (no Chrome).
+        self.browser_link = None
+        if cfg.browser.enabled:
+            from . import browser_tool
+
+            backend = browser_tool.CannedBrowser()
+            if cfg.browser.listen:
+                from .browser_link import ExtensionBackend, Link, token
+
+                self.browser_link = Link(token(), cfg.browser.port).start()
+                backend = ExtensionBackend(self.browser_link)
+            tools.append(browser_tool.BrowserTool(backend, self.lm, self.model, cfg.browser.max_steps))
         if cfg.status.enabled:  # with the ship's records, if built, to write from
             tools.append(status.StatusTool(self.lm, self.model, self.records, cfg.status.file))
         self.toolbox = Toolbox(tools, cfg.search.max_searches)

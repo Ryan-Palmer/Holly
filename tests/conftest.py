@@ -33,6 +33,9 @@ def cfg(tmp_path):
         status=dataclasses.replace(c.status, file=tmp_path / "status.json"),
         spotify=dataclasses.replace(c.spotify, enabled=False),
         search=dataclasses.replace(c.search, wikipedia=False),  # no network: tests that want it stand it in
+        # The browser tool with a canned browser: no test opens the real link's port (each Holly
+        # tried, and after the first, waited for a port already taken).
+        browser=dataclasses.replace(c.browser, listen=False),
     )
 
 
