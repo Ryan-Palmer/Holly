@@ -22,6 +22,7 @@ dependencies = [
     "uvicorn>=0.30",
     "markdown-it-py>=3.0",  # his reports, shown by the monitor
     "playwright>=1.50",  # browser control, a spike (app/browser.py): drives your installed Chrome
+    "websockets>=14",  # the link to Holly's Chrome extension (app/browser_link.py)
 ]
 
 [project.optional-dependencies]
