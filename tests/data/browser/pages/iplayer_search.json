@@ -1,0 +1,556 @@
+{
+ "title": "Search - have i got news for you - BBC iPlayer",
+ "url": "https://www.bbc.co.uk/iplayer/search?q=have+i+got+news+for+you",
+ "elements": [
+  {
+   "n": 0,
+   "kind": "link",
+   "name": "Sign in",
+   "href": "https://session.bbc.co.uk/session?ptrt=https%3A%2F%2Fwww.bbc.co.uk%2Fiplayer%2Fsearch%3Fq%3Dhave%2Bi%2Bgot%2Bnews%2Bfor%2Byou&userOrigin=iplayer&context=iplayer&sequenceId=151e7718-f73b-4f1a-95cc-88d3154d75dd",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 1,
+   "kind": "link",
+   "name": "All BBC destinations menu",
+   "href": "https://www.bbc.co.uk/iplayer/search?q=have+i+got+news+for+you",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 2,
+   "kind": "link",
+   "name": "Homepage",
+   "href": "https://www.bbc.co.uk/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 3,
+   "kind": "link",
+   "name": "Home",
+   "href": "https://www.bbc.co.uk/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 4,
+   "kind": "link",
+   "name": "News",
+   "href": "https://www.bbc.co.uk/news",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 5,
+   "kind": "link",
+   "name": "Sport",
+   "href": "https://www.bbc.co.uk/sport",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 6,
+   "kind": "link",
+   "name": "Weather",
+   "href": "https://www.bbc.co.uk/weather",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 7,
+   "kind": "link",
+   "name": "iPlayer",
+   "href": "https://www.bbc.co.uk/iplayer",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 8,
+   "kind": "link",
+   "name": "Sounds",
+   "href": "https://www.bbc.co.uk/sounds",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 9,
+   "kind": "link",
+   "name": "Bitesize",
+   "href": "https://www.bbc.co.uk/bitesize",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 10,
+   "kind": "link",
+   "name": "Search iPlayer",
+   "href": "https://search.bbc.co.uk/search?scope=iplayer:tv&destination=iplayer",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 11,
+   "kind": "link",
+   "name": "Christmas",
+   "href": "https://www.bbc.co.uk/iplayer/browse/christmas",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 12,
+   "kind": "button",
+   "name": "Channels",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 13,
+   "kind": "button",
+   "name": "Categories",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 14,
+   "kind": "link",
+   "name": "A to Z",
+   "href": "https://www.bbc.co.uk/iplayer/a-z/a",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 15,
+   "kind": "link",
+   "name": "TV Guide",
+   "href": "https://www.bbc.co.uk/iplayer/guide",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 16,
+   "kind": "link",
+   "name": "Watchlist",
+   "href": "https://www.bbc.co.uk/iplayer/watchlist",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 17,
+   "kind": "link",
+   "name": "iPlayer Navigation",
+   "href": "https://www.bbc.co.uk/iplayer",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 18,
+   "kind": "link",
+   "name": "iPlayer Accessibility Help",
+   "href": "https://www.bbc.co.uk/iplayer/features/accessibility",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 19,
+   "kind": "search box",
+   "name": "Search iPlayer",
+   "href": "",
+   "type": "text",
+   "autocomplete": "off",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 20,
+   "kind": "button",
+   "name": "Clear",
+   "href": "",
+   "type": "reset",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 21,
+   "kind": "link",
+   "name": "Have I Got News for You. Description: Comedy quiz show that grills celebrity contestants on the week's top stories and news.",
+   "href": "https://www.bbc.co.uk/iplayer/episodes/b006mkw3/have-i-got-news-for-you",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 22,
+   "kind": "link",
+   "name": "Have I Got a Bit More News for You. Description: An extended version of the satirical news quiz.",
+   "href": "https://www.bbc.co.uk/iplayer/episodes/b00877q4/have-i-got-a-bit-more-news-for-you",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 23,
+   "kind": "link",
+   "name": "Newsnight. Duration: 30 mins. Description: Bernie Sanders tells Newsnight that AI means all of humanity's existence is at stake.",
+   "href": "https://www.bbc.co.uk/iplayer/episode/m003197m/newsnight-bernie-sanders-on-ai-you-gotta-be-a-moron-not-to-say-slow-it-down",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 24,
+   "kind": "link",
+   "name": "The Next Step. Duration: 22 mins. Description: Amy and LaTroy grow closer, and Sloane discovers new feelings.",
+   "href": "https://www.bbc.co.uk/iplayer/episode/b082wddl/the-next-step-series-4-15-i-only-have-eyes-for-you",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 25,
+   "kind": "link",
+   "name": "Scam Interceptors. Duration: 29 mins. Description: A group of pop-up scammers discover that they have been caught out by the interceptors.",
+   "href": "https://www.bbc.co.uk/iplayer/episode/m00310qf/scam-interceptors-series-6-17-we-have-been-watching-you-for-weeks",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 26,
+   "kind": "link",
+   "name": "Rumours. Duration: 9 mins. Description: Another breaking point: Synnøve’s hidden struggle explodes.",
+   "href": "https://www.bbc.co.uk/iplayer/episode/m002yp4c/rumours-series-1-28-can-i-have-you",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 27,
+   "kind": "link",
+   "name": "Such Brave Girls. Duration: 26 mins. Description: Art school, a car and a new man: yes, the girls have got it all.",
+   "href": "https://www.bbc.co.uk/iplayer/episode/m002f5tt/such-brave-girls-series-2-1-such-kept-girls",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 28,
+   "kind": "link",
+   "name": "CBeebies Parenting Download. Duration: 40 mins. Description: Old mates and new parent pals: why friendships change when you have children.",
+   "href": "https://www.bbc.co.uk/iplayer/episode/m002nmqc/cbeebies-parenting-download-series-1-8-dani-dyer-on-baby-groups-friendships-and-the-glow-they-can-add-to-parent-life",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 29,
+   "kind": "button",
+   "name": "Accept additional cookies",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 30,
+   "kind": "button",
+   "name": "Reject additional cookies",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 31,
+   "kind": "link",
+   "name": "Let me choose",
+   "href": "https://www.bbc.co.uk/usingthebbc/cookies/how-can-i-change-my-bbc-cookie-settings/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 32,
+   "kind": "link",
+   "name": "We use cookies",
+   "href": "https://www.bbc.co.uk/usingthebbc/cookies/what-do-i-need-to-know-about-cookies/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 33,
+   "kind": "list",
+   "name": "Northern Ireland Scotland Wales Channel Islands East East Midlands East Yorks & Lincs London North East & Cumbria North West South South Eas",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 34,
+   "kind": "list",
+   "name": "English Cymraeg Gaeilge Gàidhlig",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 35,
+   "kind": "link",
+   "name": "Parental Controls",
+   "href": "https://www.bbc.co.uk/iplayer/guidance",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 36,
+   "kind": "link",
+   "name": "Help & FAQ",
+   "href": "https://www.bbc.co.uk/iplayer/help",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 37,
+   "kind": "link",
+   "name": "What would happen if both poles melted?. sounds",
+   "href": "https://www.bbc.co.uk/sounds/play/m0034lmg?at_mid=ktot9LDWYo&at_campaign=Curious_Cases_Meltdown&at_medium=display_ad&at_campaign_type=owned&at_nation=NET&at_audience_id=SS&at_product=sounds&at_brand=b07dx75g&at_ptr_name=bbc&at_ptr_type=media&at_format=image&at_objective=consumption&at_link_title=Curious_Cases_Meltdown&at_bbc_team=BBC",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 38,
+   "kind": "link",
+   "name": "The best food books of 2026. sounds",
+   "href": "https://www.bbc.co.uk/sounds/play/m0034c5k?at_mid=fuTDaDeGcs&at_campaign=The_Food_Programme_The_Food_Books_of_2026&at_medium=display_ad&at_campaign_type=owned&at_nation=NET&at_audience_id=SS&at_product=sounds&at_brand=b006qnx3&at_ptr_name=bbc&at_ptr_type=media&at_format=image&at_objective=consumption&at_link_title=The_Food_Programme_The_Food_Books_of_2026&at_bbc_team=BBC",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 39,
+   "kind": "link",
+   "name": "Unpacking a huge week for culture. sounds",
+   "href": "https://www.bbc.co.uk/sounds/play/m0035vcp?at_mid=ckGXSZHoQK&at_campaign=Tell_Me_Im_Wrong_25_Nov&at_medium=display_ad&at_campaign_type=owned&at_nation=NET&at_audience_id=SS&at_product=sounds&at_brand=m0033j07&at_ptr_name=bbc&at_ptr_type=media&at_format=image&at_objective=consumption&at_link_title=Tell_Me_Im_Wrong_25_Nov&at_bbc_team=BBC",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 40,
+   "kind": "link",
+   "name": "The gaming industry's climate problem. sounds",
+   "href": "https://www.bbc.co.uk/sounds/play/w3ct8jyw?at_mid=YKL6Wzv3rv&at_campaign=Tech_Life_Does_the_Gaming_Industry_Have_a_Climate_Problem&at_medium=display_ad&at_campaign_type=owned&at_nation=NET&at_audience_id=SS&at_product=sounds&at_brand=p01plr2p&at_ptr_name=bbc&at_ptr_type=media&at_format=image&at_objective=consumption&at_link_title=Tech_Life_Does_the_Gaming_Industry_Have_a_Climate_Problem&at_bbc_team=BBC",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 41,
+   "kind": "link",
+   "name": "CBeebies",
+   "href": "https://www.bbc.co.uk/cbeebies",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 42,
+   "kind": "link",
+   "name": "CBBC",
+   "href": "https://www.bbc.co.uk/cbbc",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 43,
+   "kind": "link",
+   "name": "Food",
+   "href": "https://www.bbc.co.uk/food",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 44,
+   "kind": "link",
+   "name": "Terms of Use",
+   "href": "https://www.bbc.co.uk/usingthebbc/terms/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 45,
+   "kind": "link",
+   "name": "About the BBC",
+   "href": "https://www.bbc.co.uk/aboutthebbc",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 46,
+   "kind": "link",
+   "name": "Privacy Policy",
+   "href": "https://www.bbc.co.uk/usingthebbc/privacy/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 47,
+   "kind": "link",
+   "name": "Cookies",
+   "href": "https://www.bbc.co.uk/usingthebbc/cookies/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 48,
+   "kind": "link",
+   "name": "Accessibility Help",
+   "href": "https://www.bbc.co.uk/accessibility/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 49,
+   "kind": "link",
+   "name": "Parental Guidance",
+   "href": "https://www.bbc.co.uk/guidance",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 50,
+   "kind": "link",
+   "name": "Contact the BBC",
+   "href": "https://www.bbc.co.uk/contact",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 51,
+   "kind": "link",
+   "name": "Make a complaint",
+   "href": "https://www.bbc.co.uk/contact/complaints/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 52,
+   "kind": "link",
+   "name": "Careers",
+   "href": "https://www.bbc.co.uk/careers",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 53,
+   "kind": "link",
+   "name": "BBC emails for you",
+   "href": "https://www.bbc.co.uk/bbcnewsletter",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 54,
+   "kind": "link",
+   "name": "Read about our approach to external linking.",
+   "href": "https://www.bbc.co.uk/editorialguidelines/guidance/links-and-feeds",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  }
+ ]
+}

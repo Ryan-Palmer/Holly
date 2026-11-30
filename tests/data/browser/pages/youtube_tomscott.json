@@ -1,0 +1,906 @@
+{
+ "title": "Tom Scott - YouTube",
+ "url": "https://www.youtube.com/@TomScottGo/videos",
+ "elements": [
+  {
+   "n": 0,
+   "kind": "link",
+   "name": "YouTube Home",
+   "href": "https://www.youtube.com/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 1,
+   "kind": "button",
+   "name": "Guide",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 2,
+   "kind": "search box",
+   "name": "Search",
+   "href": "",
+   "type": "text",
+   "autocomplete": "off",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 3,
+   "kind": "button",
+   "name": "Search",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 4,
+   "kind": "button",
+   "name": "Settings",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 5,
+   "kind": "link",
+   "name": "Sign in",
+   "href": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den-GB%26next%3Dhttps%253A%252F%252Fwww.youtube.com%252F%2540TomScottGo%252Fvideos&hl=en-GB&ec=65620",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 6,
+   "kind": "link",
+   "name": "Home",
+   "href": "https://www.youtube.com/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 7,
+   "kind": "link",
+   "name": "Home",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 8,
+   "kind": "link",
+   "name": "Shorts",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 9,
+   "kind": "link",
+   "name": "Subscriptions",
+   "href": "https://www.youtube.com/feed/subscriptions",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 10,
+   "kind": "link",
+   "name": "Subscriptions",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 11,
+   "kind": "link",
+   "name": "You",
+   "href": "https://www.youtube.com/feed/you",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 12,
+   "kind": "link",
+   "name": "You",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 13,
+   "kind": "link",
+   "name": "History",
+   "href": "https://www.youtube.com/feed/history",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 14,
+   "kind": "link",
+   "name": "History",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 15,
+   "kind": "link",
+   "name": "Sign in",
+   "href": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den-GB%26next%3Dhttps%253A%252F%252Fwww.youtube.com%252F%2540TomScottGo%252Fvideos&hl=en-GB",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 16,
+   "kind": "button",
+   "name": "Description. Hi, I'm Tom Scott. These are some of the things I've made an…tap for more.",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 17,
+   "kind": "link",
+   "name": "tomscott.com",
+   "href": "https://www.youtube.com/redirect?event=channel_header&redir_token=QUlxb01IYXRfUEhZQU4yR2dadDdzNlNjdG80M3xBQnJ0NjlsRk1mbXlvSFVaTi0yNHlESlUzeHpmUmFrV3I3NEp4SWxmSVRsTGRwVFMxSFVSbnVLSmstYmk4TTFlRkFTRHBmQ2ozZmcydHFUSVk3TnExbC1odUlyeEozMmdkbUdi&q=https%3A%2F%2Fwww.tomscott.com%2F",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 18,
+   "kind": "button",
+   "name": "Subscribe",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 19,
+   "kind": "link",
+   "name": "Music",
+   "href": "https://www.youtube.com/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 20,
+   "kind": "link",
+   "name": "Music",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 21,
+   "kind": "link",
+   "name": "Movies & TV",
+   "href": "https://www.youtube.com/feed/storefront?bp=ogUCKAU%3D",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 22,
+   "kind": "link",
+   "name": "Movies & TV",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 23,
+   "kind": "tab",
+   "name": "Home",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 24,
+   "kind": "tab",
+   "name": "Videos",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 25,
+   "kind": "tab",
+   "name": "Shows",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 26,
+   "kind": "tab",
+   "name": "Playlists",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 27,
+   "kind": "tab",
+   "name": "Posts",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 28,
+   "kind": "link",
+   "name": "Live",
+   "href": "https://www.youtube.com/channel/UC4R8DWoMoI7CAwX8_LjQHig",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 29,
+   "kind": "link",
+   "name": "Live",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 30,
+   "kind": "tab",
+   "name": "Latest",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 31,
+   "kind": "tab",
+   "name": "Popular",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 32,
+   "kind": "tab",
+   "name": "Oldest",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 33,
+   "kind": "button",
+   "name": "Show more",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 34,
+   "kind": "link",
+   "name": "Show more",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 35,
+   "kind": "link",
+   "name": "17:20",
+   "href": "https://www.youtube.com/watch?v=tE0sz0p2DiY",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 36,
+   "kind": "link",
+   "name": "27:11",
+   "href": "https://www.youtube.com/watch?v=of60wacXiTQ",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 37,
+   "kind": "link",
+   "name": "22:09",
+   "href": "https://www.youtube.com/watch?v=sdORrH7d2ug&pp=0gcJCUYIAYcqIYzv",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 38,
+   "kind": "link",
+   "name": "YouTube Premium",
+   "href": "https://www.youtube.com/premium",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 39,
+   "kind": "link",
+   "name": "YouTube Premium",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 40,
+   "kind": "link",
+   "name": "YouTube Music",
+   "href": "https://music.youtube.com/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 41,
+   "kind": "link",
+   "name": "YouTube Music",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 42,
+   "kind": "link",
+   "name": "YouTube Kids",
+   "href": "https://www.youtubekids.com/?source=youtube_web",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 43,
+   "kind": "link",
+   "name": "YouTube Kids",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 44,
+   "kind": "link",
+   "name": "YouTube Labs",
+   "href": "https://www.youtube.com/labs",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 45,
+   "kind": "link",
+   "name": "YouTube Labs",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 46,
+   "kind": "link",
+   "name": "Report history",
+   "href": "https://www.youtube.com/reporthistory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 47,
+   "kind": "link",
+   "name": "Report history",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 48,
+   "kind": "link",
+   "name": "There's lithium in those English hills. 17 minutes",
+   "href": "https://www.youtube.com/watch?v=tE0sz0p2DiY",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 49,
+   "kind": "button",
+   "name": "More actions",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 50,
+   "kind": "link",
+   "name": "Old trams waste power on purpose. Here's why (*this is mostly an excuse for a tram driving contest) 27 minutes",
+   "href": "https://www.youtube.com/watch?v=of60wacXiTQ",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 51,
+   "kind": "link",
+   "name": "The chances of being surprised by a giant are low, but not zero. 22 minutes",
+   "href": "https://www.youtube.com/watch?v=sdORrH7d2ug&pp=0gcJCUYIAYcqIYzv",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 52,
+   "kind": "link",
+   "name": "About",
+   "href": "https://www.youtube.com/about/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 53,
+   "kind": "link",
+   "name": "Press",
+   "href": "https://www.youtube.com/about/press/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 54,
+   "kind": "link",
+   "name": "Copyright",
+   "href": "https://www.youtube.com/about/copyright/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 55,
+   "kind": "link",
+   "name": "Contact us",
+   "href": "https://www.youtube.com/t/contact_us/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 56,
+   "kind": "link",
+   "name": "Creator",
+   "href": "https://www.youtube.com/creators/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 57,
+   "kind": "link",
+   "name": "26:25",
+   "href": "https://www.youtube.com/watch?v=0V-4lQYNugA",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 58,
+   "kind": "link",
+   "name": "16:21",
+   "href": "https://www.youtube.com/watch?v=NBXu6Z9Fw_M",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 59,
+   "kind": "link",
+   "name": "23:17",
+   "href": "https://www.youtube.com/watch?v=-E47v4Oy7fE&pp=0gcJCUYIAYcqIYzv",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 60,
+   "kind": "link",
+   "name": "Advertise",
+   "href": "https://www.youtube.com/ads/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 61,
+   "kind": "link",
+   "name": "Developers",
+   "href": "https://developers.google.com/youtube",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 62,
+   "kind": "link",
+   "name": "Terms",
+   "href": "https://www.youtube.com/t/terms",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 63,
+   "kind": "link",
+   "name": "Privacy",
+   "href": "https://www.youtube.com/t/privacy",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 64,
+   "kind": "link",
+   "name": "Policy & Safety",
+   "href": "https://www.youtube.com/about/policies/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 65,
+   "kind": "link",
+   "name": "How YouTube works",
+   "href": "https://www.youtube.com/howyoutubeworks?utm_campaign=ytgen&utm_source=ythp&utm_medium=LeftNav&utm_content=txt&u=https%3A%2F%2Fwww.youtube.com%2Fhowyoutubeworks%3Futm_source%3Dythp%26utm_medium%3DLeftNav%26utm_campaign%3Dytgen",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 66,
+   "kind": "link",
+   "name": "Test new features",
+   "href": "https://www.youtube.com/new",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 67,
+   "kind": "link",
+   "name": "Why you can't touch Stonehenge any more 26 minutes",
+   "href": "https://www.youtube.com/watch?v=0V-4lQYNugA",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 68,
+   "kind": "link",
+   "name": "It's getting harder to balance the power grid. Here's why. 16 minutes",
+   "href": "https://www.youtube.com/watch?v=NBXu6Z9Fw_M",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 69,
+   "kind": "link",
+   "name": "This machine breaks things. 23 minutes",
+   "href": "https://www.youtube.com/watch?v=-E47v4Oy7fE&pp=0gcJCUYIAYcqIYzv",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 70,
+   "kind": "link",
+   "name": "21:05",
+   "href": "https://www.youtube.com/watch?v=BxXfeotgVVA",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 71,
+   "kind": "link",
+   "name": "31:10",
+   "href": "https://www.youtube.com/watch?v=TumxO2glmPQ",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 72,
+   "kind": "link",
+   "name": "11:01",
+   "href": "https://www.youtube.com/watch?v=drrUvxtT6lU",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 73,
+   "kind": "link",
+   "name": "Clocks are so much more interesting than I thought. 21 minutes",
+   "href": "https://www.youtube.com/watch?v=BxXfeotgVVA",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 74,
+   "kind": "link",
+   "name": "Why robots still can't pick strawberries 31 minutes",
+   "href": "https://www.youtube.com/watch?v=TumxO2glmPQ",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 75,
+   "kind": "link",
+   "name": "In this arcade, you drop metal balls on rich people. 11 minutes, 1 second",
+   "href": "https://www.youtube.com/watch?v=drrUvxtT6lU",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 76,
+   "kind": "link",
+   "name": "26:07",
+   "href": "https://www.youtube.com/watch?v=pZtU48TjxXg",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 77,
+   "kind": "link",
+   "name": "25:58",
+   "href": "https://www.youtube.com/watch?v=AQqVcdTH5bQ",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 78,
+   "kind": "link",
+   "name": "18:00",
+   "href": "https://www.youtube.com/watch?v=Dr4lseoF82c",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 79,
+   "kind": "link",
+   "name": "When I blow this whistle, a swimming pool appears. 26 minutes",
+   "href": "https://www.youtube.com/watch?v=pZtU48TjxXg",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 80,
+   "kind": "link",
+   "name": "Can I get into the Top 100 of tiddlywinks in one day? 25 minutes",
+   "href": "https://www.youtube.com/watch?v=AQqVcdTH5bQ",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 81,
+   "kind": "link",
+   "name": "Thomas, a tank engine, is not Thomas the Tank Engine. 18 minutes",
+   "href": "https://www.youtube.com/watch?v=Dr4lseoF82c",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 82,
+   "kind": "link",
+   "name": "17:40",
+   "href": "https://www.youtube.com/watch?v=YwxiF2Gqtww",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 83,
+   "kind": "link",
+   "name": "22:40",
+   "href": "https://www.youtube.com/watch?v=IJSO-BL3pEU",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 84,
+   "kind": "link",
+   "name": "26:25",
+   "href": "https://www.youtube.com/watch?v=tDLbO9KeddY",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 85,
+   "kind": "link",
+   "name": "Flying a plane badly, on purpose. 17 minutes",
+   "href": "https://www.youtube.com/watch?v=YwxiF2Gqtww",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 86,
+   "kind": "link",
+   "name": "This Mars rover's cool. But have you seen its wheels? 22 minutes",
+   "href": "https://www.youtube.com/watch?v=IJSO-BL3pEU",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 87,
+   "kind": "link",
+   "name": "How do you keep 8,995 codebreakers secret? 26 minutes",
+   "href": "https://www.youtube.com/watch?v=tDLbO9KeddY",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 88,
+   "kind": "link",
+   "name": "16:37",
+   "href": "https://www.youtube.com/watch?v=EU-rZuJxdbw",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 89,
+   "kind": "link",
+   "name": "24:45",
+   "href": "https://www.youtube.com/watch?v=7S8mK7WSNZQ",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  }
+ ]
+}

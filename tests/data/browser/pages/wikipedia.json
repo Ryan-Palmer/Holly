@@ -1,0 +1,906 @@
+{
+ "title": "Wikipedia, the free encyclopedia",
+ "url": "https://en.wikipedia.org/wiki/Main_Page",
+ "elements": [
+  {
+   "n": 0,
+   "kind": "search box",
+   "name": "Search Wikipedia",
+   "href": "",
+   "type": "search",
+   "autocomplete": "off",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 1,
+   "kind": "button",
+   "name": "Search",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 2,
+   "kind": "link",
+   "name": "Donate",
+   "href": "https://donate.wikimedia.org/?wmf_source=donate&wmf_medium=sidebar&wmf_campaign=en.wikipedia.org&uselang=en",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 3,
+   "kind": "link",
+   "name": "Create account",
+   "href": "https://en.wikipedia.org/w/index.php?title=Special:CreateAccount&returnto=Main+Page",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 4,
+   "kind": "link",
+   "name": "Log in",
+   "href": "https://en.wikipedia.org/w/index.php?title=Special:UserLogin&returnto=Main+Page",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 5,
+   "kind": "link",
+   "name": "Main Page",
+   "href": "https://en.wikipedia.org/wiki/Main_Page",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 6,
+   "kind": "link",
+   "name": "Talk",
+   "href": "https://en.wikipedia.org/wiki/Talk:Main_Page",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 7,
+   "kind": "link",
+   "name": "Read",
+   "href": "https://en.wikipedia.org/wiki/Main_Page",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 8,
+   "kind": "link",
+   "name": "View source",
+   "href": "https://en.wikipedia.org/w/index.php?title=Main_Page&action=edit",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 9,
+   "kind": "link",
+   "name": "View history",
+   "href": "https://en.wikipedia.org/w/index.php?title=Main_Page&action=history",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 10,
+   "kind": "link",
+   "name": "Save",
+   "href": "https://en.wikipedia.org/wiki/Main_Page",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 11,
+   "kind": "button",
+   "name": "Hide Appearance",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 12,
+   "kind": "link",
+   "name": "Wikipedia",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 13,
+   "kind": "link",
+   "name": "free",
+   "href": "https://en.wikipedia.org/wiki/Free_content",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 14,
+   "kind": "link",
+   "name": "anyone can edit",
+   "href": "https://en.wikipedia.org/wiki/Help:Introduction_to_Wikipedia",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 15,
+   "kind": "link",
+   "name": "253,592",
+   "href": "https://en.wikipedia.org/wiki/Special:Statistics",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 16,
+   "kind": "link",
+   "name": "7,271,552",
+   "href": "https://en.wikipedia.org/wiki/Special:Statistics",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 17,
+   "kind": "link",
+   "name": "English",
+   "href": "https://en.wikipedia.org/wiki/English_language",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 18,
+   "kind": "link",
+   "name": "Fremantle Prison",
+   "href": "https://en.wikipedia.org/wiki/Fremantle_Prison",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 19,
+   "kind": "link",
+   "name": "Fremantle",
+   "href": "https://en.wikipedia.org/wiki/Fremantle",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 20,
+   "kind": "link",
+   "name": "hammer",
+   "href": "https://en.wikipedia.org/wiki/Hammer",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 21,
+   "kind": "link",
+   "name": "hand tool",
+   "href": "https://en.wikipedia.org/wiki/Hand_tool",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 22,
+   "kind": "link",
+   "name": "Fremantle Prison",
+   "href": "https://en.wikipedia.org/wiki/File:Freo_prison_WMAU_gnangarra-131.jpg",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 23,
+   "kind": "link",
+   "name": "penal labour",
+   "href": "https://en.wikipedia.org/wiki/Penal_labour",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 24,
+   "kind": "link",
+   "name": "A claw hammer",
+   "href": "https://en.wikipedia.org/wiki/File:Hammer_Time_(49790892297).jpg",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 25,
+   "kind": "link",
+   "name": "Royal commissions",
+   "href": "https://en.wikipedia.org/wiki/Royal_commission",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 26,
+   "kind": "link",
+   "name": "nails",
+   "href": "https://en.wikipedia.org/wiki/Nail_(fastener)",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 27,
+   "kind": "link",
+   "name": "claw hammer",
+   "href": "https://en.wikipedia.org/wiki/Claw_hammer",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 28,
+   "kind": "link",
+   "name": "percussion instruments",
+   "href": "https://en.wikipedia.org/wiki/Percussion_instrument",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 29,
+   "kind": "link",
+   "name": "reliable sources",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:Reliable_sources",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 30,
+   "kind": "link",
+   "name": "leg irons",
+   "href": "https://en.wikipedia.org/wiki/Legcuffs",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 31,
+   "kind": "link",
+   "name": "flogging",
+   "href": "https://en.wikipedia.org/wiki/Flagellation",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 32,
+   "kind": "link",
+   "name": "be bold",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:Be_bold",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 33,
+   "kind": "link",
+   "name": "start editing the article",
+   "href": "https://en.wikipedia.org/wiki/Special:EditPage/hammer",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 34,
+   "kind": "link",
+   "name": "the article's talk page",
+   "href": "https://en.wikipedia.org/wiki/Talk:Hammer",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 35,
+   "kind": "link",
+   "name": "Teahouse",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:Teahouse",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 36,
+   "kind": "link",
+   "name": "the second one",
+   "href": "https://en.wikipedia.org/wiki/Fremantle_Prison_riot",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 37,
+   "kind": "link",
+   "name": "For new editors",
+   "href": "https://en.wikipedia.org/wiki/Help:Introduction",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 38,
+   "kind": "link",
+   "name": "Archive",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:Articles_for_improvement/Archives/Schedule",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 39,
+   "kind": "link",
+   "name": "About",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:Articles_for_improvement",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 40,
+   "kind": "link",
+   "name": "A$",
+   "href": "https://en.wikipedia.org/wiki/Australian_dollar",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 41,
+   "kind": "link",
+   "name": "Casuarina Prison",
+   "href": "https://en.wikipedia.org/wiki/Casuarina_Prison",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 42,
+   "kind": "link",
+   "name": "World Heritage Site",
+   "href": "https://en.wikipedia.org/wiki/World_Heritage_Site",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 43,
+   "kind": "link",
+   "name": "National Party",
+   "href": "https://en.wikipedia.org/wiki/New_Zealand_National_Party",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 44,
+   "kind": "link",
+   "name": "Christopher Luxon",
+   "href": "https://en.wikipedia.org/wiki/Christopher_Luxon",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 45,
+   "kind": "link",
+   "name": "Full article...",
+   "href": "https://en.wikipedia.org/wiki/Fremantle_Prison",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 46,
+   "kind": "link",
+   "name": "wins",
+   "href": "https://en.wikipedia.org/wiki/Results_of_the_2026_New_Zealand_general_election",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 47,
+   "kind": "link",
+   "name": "coalition government",
+   "href": "https://en.wikipedia.org/wiki/Sixth_National_Government_of_New_Zealand",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 48,
+   "kind": "link",
+   "name": "1927 World Snooker Championship",
+   "href": "https://en.wikipedia.org/wiki/1927_World_Snooker_Championship",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 49,
+   "kind": "link",
+   "name": "the New Zealand general election",
+   "href": "https://en.wikipedia.org/wiki/2026_New_Zealand_general_election",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 50,
+   "kind": "link",
+   "name": "Christopher Luxon in 2023",
+   "href": "https://en.wikipedia.org/wiki/File:LUXON,_Christopher_-_Botany_(cropped).png",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 51,
+   "kind": "link",
+   "name": "Indiana-class battleship",
+   "href": "https://en.wikipedia.org/wiki/Indiana-class_battleship",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 52,
+   "kind": "link",
+   "name": "1909 Chinese provincial elections",
+   "href": "https://en.wikipedia.org/wiki/1909_Chinese_provincial_elections",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 53,
+   "kind": "link",
+   "name": "Court of Arbitration for Sport",
+   "href": "https://en.wikipedia.org/wiki/Court_of_Arbitration_for_Sport",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 54,
+   "kind": "link",
+   "name": "Archive",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:Today's_featured_article/November_2026",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 55,
+   "kind": "link",
+   "name": "By email",
+   "href": "https://lists.wikimedia.org/postorius/lists/daily-article-l.lists.wikimedia.org/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 56,
+   "kind": "link",
+   "name": "More featured articles",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:Featured_articles_(linked_from_TFAfooter)",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 57,
+   "kind": "link",
+   "name": "About",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:About_Today's_featured_article",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 58,
+   "kind": "link",
+   "name": "Senegal",
+   "href": "https://en.wikipedia.org/wiki/Senegal_national_football_team",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 59,
+   "kind": "link",
+   "name": "2025 Africa Cup of Nations final",
+   "href": "https://en.wikipedia.org/wiki/2025_Africa_Cup_of_Nations_final",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 60,
+   "kind": "link",
+   "name": "Confederation of African Football",
+   "href": "https://en.wikipedia.org/wiki/Confederation_of_African_Football",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 61,
+   "kind": "link",
+   "name": "Play video",
+   "href": "https://en.wikipedia.org/wiki/File:Contra_dance_in_Richmond,_NH,_1965.webm",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 62,
+   "kind": "link",
+   "name": "Morocco",
+   "href": "https://en.wikipedia.org/wiki/Morocco_national_football_team",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 63,
+   "kind": "link",
+   "name": "Dudley Laufman",
+   "href": "https://en.wikipedia.org/wiki/Dudley_Laufman",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 64,
+   "kind": "link",
+   "name": "Nvidia",
+   "href": "https://en.wikipedia.org/wiki/Nvidia",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 65,
+   "kind": "link",
+   "name": "Jensen Huang",
+   "href": "https://en.wikipedia.org/wiki/Jensen_Huang",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 66,
+   "kind": "link",
+   "name": "a scandal",
+   "href": "https://en.wikipedia.org/wiki/Jensen_Huang_scandal",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 67,
+   "kind": "link",
+   "name": "timothy grass",
+   "href": "https://en.wikipedia.org/wiki/Timothy_(grass)",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 68,
+   "kind": "link",
+   "name": "pool frog",
+   "href": "https://en.wikipedia.org/wiki/Pool_frog",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 69,
+   "kind": "link",
+   "name": "ESA",
+   "href": "https://en.wikipedia.org/wiki/European_Space_Agency",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 70,
+   "kind": "link",
+   "name": "JAXA",
+   "href": "https://en.wikipedia.org/wiki/JAXA",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 71,
+   "kind": "link",
+   "name": "BepiColombo",
+   "href": "https://en.wikipedia.org/wiki/BepiColombo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 72,
+   "kind": "link",
+   "name": "contra dance",
+   "href": "https://en.wikipedia.org/wiki/Contra_dance",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 73,
+   "kind": "link",
+   "name": "Mercury",
+   "href": "https://en.wikipedia.org/wiki/Mercury_(planet)",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 74,
+   "kind": "link",
+   "name": "Yemen offensives",
+   "href": "https://en.wikipedia.org/wiki/2026_Yemen_offensives",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 75,
+   "kind": "link",
+   "name": "Iran war",
+   "href": "https://en.wikipedia.org/wiki/2026_Iran_war",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 76,
+   "kind": "link",
+   "name": "Russo-Ukrainian war",
+   "href": "https://en.wikipedia.org/wiki/Russo-Ukrainian_war_(2022%E2%80%93present)",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 77,
+   "kind": "link",
+   "name": "timeline",
+   "href": "https://en.wikipedia.org/wiki/Timeline_of_the_Russo-Ukrainian_war_(1_September_2026_%E2%80%93_present)",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 78,
+   "kind": "link",
+   "name": "Michèle Barzach",
+   "href": "https://en.wikipedia.org/wiki/Mich%C3%A8le_Barzach",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 79,
+   "kind": "link",
+   "name": "Recent deaths",
+   "href": "https://en.wikipedia.org/wiki/Deaths_in_2026",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 80,
+   "kind": "link",
+   "name": "Geoff Henke",
+   "href": "https://en.wikipedia.org/wiki/Geoff_Henke",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 81,
+   "kind": "link",
+   "name": "Andrea Stewart-Cousins",
+   "href": "https://en.wikipedia.org/wiki/Andrea_Stewart-Cousins",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 82,
+   "kind": "link",
+   "name": "Nigel Starmer-Smith",
+   "href": "https://en.wikipedia.org/wiki/Nigel_Starmer-Smith",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 83,
+   "kind": "link",
+   "name": "Marva Nabili",
+   "href": "https://en.wikipedia.org/wiki/Marva_Nabili",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 84,
+   "kind": "link",
+   "name": "Molly Meldrum",
+   "href": "https://en.wikipedia.org/wiki/Molly_Meldrum",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 85,
+   "kind": "link",
+   "name": "Mike Love",
+   "href": "https://en.wikipedia.org/wiki/Mike_Love",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 86,
+   "kind": "link",
+   "name": "an Israeli radio station",
+   "href": "https://en.wikipedia.org/wiki/Kol_Yisrael_in_Arabic",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 87,
+   "kind": "link",
+   "name": "More current events",
+   "href": "https://en.wikipedia.org/wiki/Portal:Current_events",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 88,
+   "kind": "link",
+   "name": "Nominate an article",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:In_the_news/Candidates",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 89,
+   "kind": "link",
+   "name": "MiG-21",
+   "href": "https://en.wikipedia.org/wiki/Mikoyan-Gurevich_MiG-21",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  }
+ ]
+}

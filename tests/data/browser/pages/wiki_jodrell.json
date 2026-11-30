@@ -1,0 +1,906 @@
+{
+ "title": "Jodrell Bank Observatory - Wikipedia",
+ "url": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+ "elements": [
+  {
+   "n": 0,
+   "kind": "search box",
+   "name": "Search Wikipedia",
+   "href": "",
+   "type": "search",
+   "autocomplete": "off",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 1,
+   "kind": "button",
+   "name": "Search",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 2,
+   "kind": "link",
+   "name": "Donate",
+   "href": "https://donate.wikimedia.org/?wmf_source=donate&wmf_medium=sidebar&wmf_campaign=en.wikipedia.org&uselang=en",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 3,
+   "kind": "link",
+   "name": "Create account",
+   "href": "https://en.wikipedia.org/w/index.php?title=Special:CreateAccount&returnto=Jodrell+Bank+Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 4,
+   "kind": "link",
+   "name": "Log in",
+   "href": "https://en.wikipedia.org/w/index.php?title=Special:UserLogin&returnto=Jodrell+Bank+Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 5,
+   "kind": "button",
+   "name": "Close",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 6,
+   "kind": "button",
+   "name": "£3.25",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 7,
+   "kind": "button",
+   "name": "£15",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 8,
+   "kind": "button",
+   "name": "£25",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 9,
+   "kind": "button",
+   "name": "£50",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 10,
+   "kind": "button",
+   "name": "£100",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 11,
+   "kind": "button",
+   "name": "£250",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 12,
+   "kind": "button",
+   "name": "£500",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 13,
+   "kind": "button",
+   "name": "Other",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 14,
+   "kind": "button",
+   "name": "Maybe later",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 15,
+   "kind": "link",
+   "name": "Problems donating?",
+   "href": "https://wikimediafoundation.org/give/donor-frequently-asked-questions/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 16,
+   "kind": "link",
+   "name": "Frequently asked questions",
+   "href": "https://wikimediafoundation.org/give/donor-frequently-asked-questions/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 17,
+   "kind": "link",
+   "name": "Where your donation goes",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 18,
+   "kind": "link",
+   "name": "Other ways to give",
+   "href": "https://wikimediafoundation.org/give/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 19,
+   "kind": "link",
+   "name": "I already donated",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 20,
+   "kind": "link",
+   "name": "donor privacy policy",
+   "href": "https://foundation.wikimedia.org/wiki/Special:MyLanguage/Policy:Donor_privacy_policy?uselang=en",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 21,
+   "kind": "link",
+   "name": "Wikimedia Foundation",
+   "href": "https://wikimediafoundation.org/give/donor-frequently-asked-questions/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 22,
+   "kind": "link",
+   "name": "easy cancellation instructions",
+   "href": "https://wikimediafoundation.org/give/manage-your-donation/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 23,
+   "kind": "button",
+   "name": "Hide Contents",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 24,
+   "kind": "link",
+   "name": "Article",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 25,
+   "kind": "link",
+   "name": "Talk",
+   "href": "https://en.wikipedia.org/wiki/Talk:Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 26,
+   "kind": "link",
+   "name": "Read",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 27,
+   "kind": "link",
+   "name": "Edit",
+   "href": "https://en.wikipedia.org/w/index.php?title=Jodrell_Bank_Observatory&action=edit",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 28,
+   "kind": "link",
+   "name": "View history",
+   "href": "https://en.wikipedia.org/w/index.php?title=Jodrell_Bank_Observatory&action=history",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 29,
+   "kind": "link",
+   "name": "Save",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 30,
+   "kind": "button",
+   "name": "Hide Appearance",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 31,
+   "kind": "link",
+   "name": "(Top)",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 32,
+   "kind": "link",
+   "name": "Coordinates",
+   "href": "https://en.wikipedia.org/wiki/Geographic_coordinate_system",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 33,
+   "kind": "link",
+   "name": "53°14′10″N 2°18′26″W",
+   "href": "https://geohack.toolforge.org/geohack.php?pagename=Jodrell_Bank_Observatory&params=53.23625_N_2.3071388888889_W_",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 34,
+   "kind": "link",
+   "name": "Early years",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 35,
+   "kind": "link",
+   "name": "Transit telescope",
+   "href": "https://en.wikipedia.org/wiki/Transit_telescope",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 36,
+   "kind": "link",
+   "name": "Searchlight telescope",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 37,
+   "kind": "link",
+   "name": "Transit Telescope",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 38,
+   "kind": "link",
+   "name": "/ˈdʒɒdrəl/",
+   "href": "https://en.wikipedia.org/wiki/Help:IPA/English",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 39,
+   "kind": "link",
+   "name": "JOD-rəl",
+   "href": "https://en.wikipedia.org/wiki/Help:Pronunciation_respelling_key",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 40,
+   "kind": "link",
+   "name": "Lovell Telescope",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 41,
+   "kind": "link",
+   "name": "radio telescopes",
+   "href": "https://en.wikipedia.org/wiki/Radio_telescope",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 42,
+   "kind": "link",
+   "name": "Jodrell Bank Centre for Astrophysics",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Centre_for_Astrophysics",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 43,
+   "kind": "link",
+   "name": "Mark II and III telescopes",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 44,
+   "kind": "link",
+   "name": "observatory",
+   "href": "https://en.wikipedia.org/wiki/Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 45,
+   "kind": "link",
+   "name": "Bernard Lovell",
+   "href": "https://en.wikipedia.org/wiki/Bernard_Lovell",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 46,
+   "kind": "link",
+   "name": "cosmic rays",
+   "href": "https://en.wikipedia.org/wiki/Cosmic_ray",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 47,
+   "kind": "link",
+   "name": "radar",
+   "href": "https://en.wikipedia.org/wiki/Radar",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 48,
+   "kind": "link",
+   "name": "Mark IV, V and VA telescope proposals",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 49,
+   "kind": "link",
+   "name": "Second World War",
+   "href": "https://en.wikipedia.org/wiki/Second_World_War",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 50,
+   "kind": "link",
+   "name": "meteoroids",
+   "href": "https://en.wikipedia.org/wiki/Meteoroid",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 51,
+   "kind": "link",
+   "name": "Other single dishes",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 52,
+   "kind": "link",
+   "name": "quasars",
+   "href": "https://en.wikipedia.org/wiki/Quasar",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 53,
+   "kind": "link",
+   "name": "pulsars",
+   "href": "https://en.wikipedia.org/wiki/Pulsar",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 54,
+   "kind": "link",
+   "name": "masers",
+   "href": "https://en.wikipedia.org/wiki/Astrophysical_maser",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 55,
+   "kind": "link",
+   "name": "gravitational lenses",
+   "href": "https://en.wikipedia.org/wiki/Gravitational_lens",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 56,
+   "kind": "link",
+   "name": "Space Race",
+   "href": "https://en.wikipedia.org/wiki/Space_Race",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 57,
+   "kind": "link",
+   "name": "MERLIN",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 58,
+   "kind": "link",
+   "name": "Very Long Baseline Interferometry",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 59,
+   "kind": "link",
+   "name": "Square Kilometre Array",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 60,
+   "kind": "link",
+   "name": "Edit this at Wikidata",
+   "href": "https://www.wikidata.org/wiki/Q1569783",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 61,
+   "kind": "link",
+   "name": "Research",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 62,
+   "kind": "link",
+   "name": "William Jauderell",
+   "href": "https://en.wikipedia.org/wiki/William_Jauderell",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 63,
+   "kind": "link",
+   "name": "Visitor facilities, and events",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 64,
+   "kind": "link",
+   "name": "University of Manchester",
+   "href": "https://en.wikipedia.org/wiki/University_of_Manchester",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 65,
+   "kind": "link",
+   "name": "Threats of closure",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 66,
+   "kind": "link",
+   "name": "Square Kilometre Array",
+   "href": "https://en.wikipedia.org/wiki/Square_Kilometre_Array",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 67,
+   "kind": "link",
+   "name": "Goostrey",
+   "href": "https://en.wikipedia.org/wiki/Goostrey",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 68,
+   "kind": "link",
+   "name": "Cheshire",
+   "href": "https://en.wikipedia.org/wiki/Cheshire",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 69,
+   "kind": "link",
+   "name": "Fictional references",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 70,
+   "kind": "link",
+   "name": "Multi-Element Radio Linked Interferometer Network",
+   "href": "https://en.wikipedia.org/wiki/MERLIN",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 71,
+   "kind": "link",
+   "name": "Appraisal",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 72,
+   "kind": "link",
+   "name": "Science and Technology Facilities Council",
+   "href": "https://en.wikipedia.org/wiki/Science_and_Technology_Facilities_Council",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 73,
+   "kind": "link",
+   "name": "See also",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 74,
+   "kind": "button",
+   "name": "Toggle References subsection",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 75,
+   "kind": "link",
+   "name": "References",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 76,
+   "kind": "link",
+   "name": "Books",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 77,
+   "kind": "link",
+   "name": "arboretum",
+   "href": "https://en.wikipedia.org/wiki/Arboretum",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 78,
+   "kind": "link",
+   "name": "Lower Withington",
+   "href": "https://en.wikipedia.org/wiki/Lower_Withington",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 79,
+   "kind": "link",
+   "name": "www.jodrellbank.manchester.ac.uk",
+   "href": "https://www.jodrellbank.manchester.ac.uk/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 80,
+   "kind": "link",
+   "name": "Journal articles",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 81,
+   "kind": "link",
+   "name": "Holmes Chapel",
+   "href": "https://en.wikipedia.org/wiki/Holmes_Chapel",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 82,
+   "kind": "link",
+   "name": "External links",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 83,
+   "kind": "link",
+   "name": "A535",
+   "href": "https://en.wikipedia.org/wiki/A535_road",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 84,
+   "kind": "link",
+   "name": "Crewe to Manchester Line",
+   "href": "https://en.wikipedia.org/wiki/Crewe_to_Manchester_Line",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 85,
+   "kind": "link",
+   "name": "Goostrey station",
+   "href": "https://en.wikipedia.org/wiki/Goostrey_railway_station",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 86,
+   "kind": "link",
+   "name": "UNESCO",
+   "href": "https://en.wikipedia.org/wiki/UNESCO",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 87,
+   "kind": "link",
+   "name": "World Heritage Site",
+   "href": "https://en.wikipedia.org/wiki/World_Heritage_Site",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 88,
+   "kind": "link",
+   "name": "[1]",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 89,
+   "kind": "link",
+   "name": "[2]",
+   "href": "https://en.wikipedia.org/wiki/Jodrell_Bank_Observatory",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  }
+ ]
+}

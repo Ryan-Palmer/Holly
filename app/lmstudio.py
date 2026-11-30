@@ -257,6 +257,31 @@ class LmStudio:
             self.odds = first_word_odds(reply.choices[0], text) if extra else None
         return text
 
+    def ask_sure(self, system: str, user: str, model: str | None = None, max_tokens: int = 60,
+                 reasoning: str = "none") -> tuple[str, float | None]:
+        """A reply at temperature 0, and how sure the model was of its first line: the chance
+        of every token in it, together (from LM Studio's logprobs; None without them). For an
+        answer like "CLICK 12", where the first word alone says little, and Gemma writes a
+        number a digit at a time. Blocking: call from a worker thread."""
+        args = self._side_args(system, user, model, max_tokens, 0.0, reasoning)
+        try:
+            reply = self.openai.chat.completions.create(**args, logprobs=True)
+        except Exception:
+            self._load_after_failure(model)
+            raise
+        choice = reply.choices[0]
+        text = (choice.message.content or "").strip()
+        tokens = (choice.logprobs.content or []) if getattr(choice, "logprobs", None) else []
+        if not tokens:
+            return text, None
+        total, seen = 0.0, ""
+        for t in tokens:
+            if "\n" in t.token and seen.strip():
+                break
+            seen += t.token
+            total += t.logprob
+        return text, round(math.exp(total), 4)
+
     def _load_after_failure(self, model: str | None) -> None:
         """A request failed: LM Studio's engine may have crashed. The model's loaded again
         now, as he loads it, before any other request (a retry, his reply after a side task

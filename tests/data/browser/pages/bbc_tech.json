@@ -1,0 +1,906 @@
+{
+ "title": "Technology | Latest News & Updates | BBC News",
+ "url": "https://www.bbc.co.uk/news/technology",
+ "elements": [
+  {
+   "n": 0,
+   "kind": "link",
+   "name": "BBC Homepage",
+   "href": "https://www.bbc.co.uk/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 1,
+   "kind": "link",
+   "name": "Sign in",
+   "href": "https://session.bbc.co.uk/session?lang=en-GB&ptrt=https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Ftechnology&sequenceId=2d0fe5c5-61bb-4624-8683-d9c506203e2b",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 2,
+   "kind": "link",
+   "name": "Home",
+   "href": "https://www.bbc.co.uk/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 3,
+   "kind": "link",
+   "name": "News",
+   "href": "https://www.bbc.co.uk/news",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 4,
+   "kind": "link",
+   "name": "Sport",
+   "href": "https://www.bbc.co.uk/sport",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 5,
+   "kind": "link",
+   "name": "Weather",
+   "href": "https://www.bbc.co.uk/weather",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 6,
+   "kind": "link",
+   "name": "iPlayer",
+   "href": "https://www.bbc.co.uk/iplayer",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 7,
+   "kind": "link",
+   "name": "Sounds",
+   "href": "https://www.bbc.co.uk/sounds",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 8,
+   "kind": "link",
+   "name": "Bitesize",
+   "href": "https://www.bbc.co.uk/bitesize",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 9,
+   "kind": "link",
+   "name": "More menu",
+   "href": "https://www.bbc.co.uk/news/technology",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 10,
+   "kind": "link",
+   "name": "Search BBC",
+   "href": "https://www.bbc.co.uk/search?d=NEWS_PS",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 11,
+   "kind": "link",
+   "name": "BBC News",
+   "href": "https://www.bbc.co.uk/news",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 12,
+   "kind": "link",
+   "name": "Home",
+   "href": "https://www.bbc.co.uk/news",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 13,
+   "kind": "link",
+   "name": "UK",
+   "href": "https://www.bbc.co.uk/news/uk",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 14,
+   "kind": "link",
+   "name": "World",
+   "href": "https://www.bbc.co.uk/news/world",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 15,
+   "kind": "link",
+   "name": "Business",
+   "href": "https://www.bbc.co.uk/news/business",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 16,
+   "kind": "link",
+   "name": "Culture",
+   "href": "https://www.bbc.co.uk/news/entertainment_and_arts",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 17,
+   "kind": "link",
+   "name": "Politics",
+   "href": "https://www.bbc.co.uk/news/politics",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 18,
+   "kind": "link",
+   "name": "Health",
+   "href": "https://www.bbc.co.uk/news/health",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 19,
+   "kind": "link",
+   "name": "Tech",
+   "href": "https://www.bbc.co.uk/news/technology",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 20,
+   "kind": "link",
+   "name": "InDepth",
+   "href": "https://www.bbc.co.uk/news/bbcindepth",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 21,
+   "kind": "link",
+   "name": "BBC Verify",
+   "href": "https://www.bbc.co.uk/news/bbcverify",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 22,
+   "kind": "link",
+   "name": "Climate",
+   "href": "https://www.bbc.co.uk/news/topics/cmj34zmwm1zt",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 23,
+   "kind": "link",
+   "name": "More",
+   "href": "https://www.bbc.co.uk/news/technology",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 24,
+   "kind": "link",
+   "name": "Technology",
+   "href": "https://www.bbc.co.uk/news/technology",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 25,
+   "kind": "button",
+   "name": "Follow Technology",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 26,
+   "kind": "link",
+   "name": "Three questions facing Nvidia's Jensen Huang as he appears before Congress",
+   "href": "https://www.bbc.co.uk/news/articles/c6174w90yr4eo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 27,
+   "kind": "link",
+   "name": "Pensions and benefits services still down after 'cyber incident'",
+   "href": "https://www.bbc.co.uk/news/articles/cm1wrgqyq4d8o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 28,
+   "kind": "link",
+   "name": "OpenAI counter-sues Apple over alleged theft of trade secrets",
+   "href": "https://www.bbc.co.uk/news/articles/cm15ekqvlezeo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 29,
+   "kind": "link",
+   "name": "DWP cyber attack likely carried out using AI, says Burnham",
+   "href": "https://www.bbc.co.uk/news/articles/cm0evxd9x850o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 30,
+   "kind": "link",
+   "name": "Asia made a big AI bet on Nvidia. What happens now?",
+   "href": "https://www.bbc.co.uk/news/articles/cqevr4lnd1nxo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 31,
+   "kind": "link",
+   "name": "How gamers are using AI and leaked files to clone Grand Theft Auto 6",
+   "href": "https://www.bbc.co.uk/news/articles/c64gn8pe5eeqo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 32,
+   "kind": "link",
+   "name": "Why is there a shortage of 'wizard' elevator mechanics?",
+   "href": "https://www.bbc.co.uk/news/articles/c52e8k19y94mo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 33,
+   "kind": "link",
+   "name": "Musk's plan to send a million SpaceX data satellites into space approved",
+   "href": "https://www.bbc.co.uk/news/articles/cwp836l8n1jgo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 34,
+   "kind": "link",
+   "name": "196",
+   "href": "https://www.bbc.co.uk/news/articles/cwp836l8n1jgo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 35,
+   "kind": "link",
+   "name": "Huawei found guilty of stealing US trade secrets but acquitted of racketeering",
+   "href": "https://www.bbc.co.uk/news/articles/cmy49ngydqzpo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 36,
+   "kind": "link",
+   "name": "EA adds AI-generated John Motson to FC 27 video game",
+   "href": "https://www.bbc.co.uk/news/articles/c65y10j841jpo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 37,
+   "kind": "link",
+   "name": "Zoe Kleinman: Nobody is irreplaceable - unless you're Jensen Huang",
+   "href": "https://www.bbc.co.uk/news/articles/c3rrgqj2zx5yo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 38,
+   "kind": "link",
+   "name": "US attorney general dodges questions about Nvidia investigation",
+   "href": "https://www.bbc.co.uk/news/articles/crpdw1qx7jgxo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 39,
+   "kind": "link",
+   "name": "Why tiny cars are taking off across Europe",
+   "href": "https://www.bbc.co.uk/news/articles/cmwy9jne0g7qo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 40,
+   "kind": "link",
+   "name": "584",
+   "href": "https://www.bbc.co.uk/news/articles/cmwy9jne0g7qo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 41,
+   "kind": "link",
+   "name": "Sign up",
+   "href": "https://www.bbc.co.uk/newsletters/zxh6cxs",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 42,
+   "kind": "link",
+   "name": "Tech Life",
+   "href": "https://www.bbc.co.uk/sounds/brand/p01plr2p",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 43,
+   "kind": "link",
+   "name": "View all 655 available episodes",
+   "href": "https://www.bbc.co.uk/sounds/brand/p01plr2p",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 44,
+   "kind": "link",
+   "name": "One hundred years of AI. Audio, 26 minutes One hundred years of AI",
+   "href": "https://www.bbc.co.uk/sounds/play/w3ct8jyx",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 45,
+   "kind": "link",
+   "name": "Does the gaming industry have a climate problem? Audio, 26 minutes Does the gaming industry have a climate problem?",
+   "href": "https://www.bbc.co.uk/sounds/play/w3ct8jyw",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 46,
+   "kind": "link",
+   "name": "The everyday tech at risk of hacks. Audio, 27 minutes The everyday tech at risk of hacks",
+   "href": "https://www.bbc.co.uk/sounds/play/w3ct8jyv",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 47,
+   "kind": "link",
+   "name": "Journalists silenced online. Audio, 27 minutes Journalists silenced online",
+   "href": "https://www.bbc.co.uk/sounds/play/w3ct8jyt",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 48,
+   "kind": "link",
+   "name": "Tech Now",
+   "href": "https://www.bbc.co.uk/iplayer/episodes/m0029b3v",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 49,
+   "kind": "link",
+   "name": "View all 30 available episodes",
+   "href": "https://www.bbc.co.uk/iplayer/episodes/m0029b3v",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 50,
+   "kind": "link",
+   "name": "Space Travel: Mission Autonomous. Video, 24 minutes Space Travel: Mission Autonomous",
+   "href": "https://www.bbc.co.uk/iplayer/episode/m00353dd",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 51,
+   "kind": "link",
+   "name": "America's Cup: How Sailing is Evolving. Video, 24 minutes America's Cup: How Sailing is Evolving",
+   "href": "https://www.bbc.co.uk/iplayer/episode/m0034tjc",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 52,
+   "kind": "link",
+   "name": "Landslides: Can Tech Save Lives? Video, 24 minutes Landslides: Can Tech Save Lives?",
+   "href": "https://www.bbc.co.uk/iplayer/episode/m0034hf1",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 53,
+   "kind": "link",
+   "name": "Wildfires: Fighting Hidden Hotspots. Video, 24 minutes Wildfires: Fighting Hidden Hotspots",
+   "href": "https://www.bbc.co.uk/iplayer/episode/m0032yng",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 54,
+   "kind": "link",
+   "name": "18:23 GMT Burnham warns AI reaching a 'tipping point' as he calls for new safeguards, published at 18:23 GMT Burnham warns AI reaching a 'ti",
+   "href": "https://www.bbc.co.uk/news/articles/cmx28pdqp3r3o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 55,
+   "kind": "link",
+   "name": "18:23 GMT DWP cyber attack likely carried out using AI, says Burnham, published at 18:23 GMT DWP cyber attack likely carried out using AI, s",
+   "href": "https://www.bbc.co.uk/news/articles/cm0evxd9x850o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 56,
+   "kind": "link",
+   "name": "18:15 GMT Burnham wants to lead on AI security - but international agreement won't be easy, published at 18:15 GMT Burnham wants to lead on ",
+   "href": "https://www.bbc.co.uk/news/articles/c8n501602qwzo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 57,
+   "kind": "link",
+   "name": "15:47 GMT Would you take a GCSE in AI? Video, 00:00:57, published at 15:47 GMT Would you take a GCSE in AI?",
+   "href": "https://www.bbc.co.uk/news/videos/cmwy9pp41l3qo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 58,
+   "kind": "link",
+   "name": "12:45 GMT Ghana limits bank withdrawals over cyber-attack targeting financial system , published at 12:45 GMT Ghana limits bank withdrawals ",
+   "href": "https://www.bbc.co.uk/news/articles/ckj05e7gzq6go",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 59,
+   "kind": "link",
+   "name": "Africa",
+   "href": "https://www.bbc.co.uk/news/world/africa",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 60,
+   "kind": "link",
+   "name": "10:17 GMT Three questions facing Nvidia's Jensen Huang as he appears before Congress, published at 10:17 GMT Three questions facing Nvidia's",
+   "href": "https://www.bbc.co.uk/news/articles/c6174w90yr4eo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 61,
+   "kind": "link",
+   "name": "06:27 GMT Health firm completes security boost after breach, published at 06:27 GMT Health firm completes security boost after breach",
+   "href": "https://www.bbc.co.uk/news/articles/cm7421g4j917o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 62,
+   "kind": "link",
+   "name": "Guernsey",
+   "href": "https://www.bbc.co.uk/news/world/europe/guernsey",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 63,
+   "kind": "link",
+   "name": "06:18 GMT Young Londoners' careers 'highly exposed' to AI, published at 06:18 GMT Young Londoners' careers 'highly exposed' to AI",
+   "href": "https://www.bbc.co.uk/news/articles/cqevr2m1gv89o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 64,
+   "kind": "link",
+   "name": "London",
+   "href": "https://www.bbc.co.uk/news/england/london",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 65,
+   "kind": "link",
+   "name": "06:14 GMT How VR is tackling violence against women and girls, published at 06:14 GMT How VR is tackling violence against women and girls",
+   "href": "https://www.bbc.co.uk/news/articles/cw772d2617vxo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 66,
+   "kind": "link",
+   "name": "Birmingham & Black Country",
+   "href": "https://www.bbc.co.uk/news/england/birmingham_and_black_country",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 67,
+   "kind": "link",
+   "name": "06:07 GMT 'My blood was boiling' - AI photos of broken items used in refund claims against small businesses, published at 06:07 GMT 'My bloo",
+   "href": "https://www.bbc.co.uk/news/articles/cm9d75xx5x33o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 68,
+   "kind": "link",
+   "name": "Wales",
+   "href": "https://www.bbc.co.uk/news/wales",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 69,
+   "kind": "link",
+   "name": "23:19 GMT 29 November BBQ restaurants are a sign of new wealth in North Korea - but where is the money from?, published at 23:19 GMT 29 Nove",
+   "href": "https://www.bbc.co.uk/news/articles/c64gn0lkvzq9o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 70,
+   "kind": "link",
+   "name": "Asia",
+   "href": "https://www.bbc.co.uk/news/world/asia",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 71,
+   "kind": "link",
+   "name": "14:37 GMT 29 November Why solo dining is a rising self-care trend, published at 14:37 GMT 29 November Why solo dining is a rising self-care ",
+   "href": "https://www.bbc.co.uk/news/articles/cw8dv11dp2yeo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 72,
+   "kind": "link",
+   "name": "10:57 GMT 29 November Pupils take AI education plea to Downing Street, published at 10:57 GMT 29 November Pupils take AI education plea to D",
+   "href": "https://www.bbc.co.uk/news/articles/ckz6q0gpdlywo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 73,
+   "kind": "link",
+   "name": "England",
+   "href": "https://www.bbc.co.uk/news/england",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 74,
+   "kind": "link",
+   "name": "07:35 GMT 29 November Future pilots hope RAF will still need them in the cockpit, published at 07:35 GMT 29 November Future pilots hope RAF ",
+   "href": "https://www.bbc.co.uk/news/articles/cw62pd3dperyo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 75,
+   "kind": "link",
+   "name": "07:13 GMT 29 November Would you go out for dinner on your own? Video, 00:01:01, published at 07:13 GMT 29 November Would you go out for dinn",
+   "href": "https://www.bbc.co.uk/news/videos/cwg5r0lm4dv4o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 76,
+   "kind": "link",
+   "name": "07:09 GMT 29 November Emergency handbook plans for floods and power cuts, published at 07:09 GMT 29 November Emergency handbook plans for fl",
+   "href": "https://www.bbc.co.uk/news/articles/cwdd1me5mz5qo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 77,
+   "kind": "link",
+   "name": "Sussex",
+   "href": "https://www.bbc.co.uk/news/england/sussex",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 78,
+   "kind": "link",
+   "name": "02:28 GMT 29 November Google halts 'illegal construction' of Belgian AI data centre, published at 02:28 GMT 29 November Google halts 'illega",
+   "href": "https://www.bbc.co.uk/news/articles/c9m2jz4vnmreo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 79,
+   "kind": "link",
+   "name": "Europe",
+   "href": "https://www.bbc.co.uk/news/world/europe",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 80,
+   "kind": "link",
+   "name": "16:23 GMT 28 November Human tutors beat AI at difficult maths teaching, published at 16:23 GMT 28 November Human tutors beat AI at difficult",
+   "href": "https://www.bbc.co.uk/news/articles/c6pw47q19kngo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 81,
+   "kind": "link",
+   "name": "Cambridgeshire",
+   "href": "https://www.bbc.co.uk/news/england/cambridgeshire",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 82,
+   "kind": "link",
+   "name": "16:18 GMT 28 November Burnham's No 10 influencer row shows reach matters - but so does scrutiny, published at 16:18 GMT 28 November Burnham'",
+   "href": "https://www.bbc.co.uk/news/articles/c6074pyreg2eo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 83,
+   "kind": "link",
+   "name": "BBC InDepth",
+   "href": "https://www.bbc.co.uk/news/bbcindepth",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 84,
+   "kind": "link",
+   "name": "16:01 GMT 28 November Pensions and benefits services still down after 'cyber incident', published at 16:01 GMT 28 November Pensions and bene",
+   "href": "https://www.bbc.co.uk/news/articles/cm1wrgqyq4d8o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 85,
+   "kind": "link",
+   "name": "13:48 GMT 28 November Is DWP outage linked to cyber hack? Video, 00:00:55, published at 13:48 GMT 28 November Is DWP outage linked to cyber ",
+   "href": "https://www.bbc.co.uk/news/videos/cm9q8n011j48o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 86,
+   "kind": "link",
+   "name": "11:35 GMT 28 November OpenAI counter-sues Apple over alleged theft of trade secrets, published at 11:35 GMT 28 November OpenAI counter-sues ",
+   "href": "https://www.bbc.co.uk/news/articles/cm15ekqvlezeo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 87,
+   "kind": "link",
+   "name": "07:55 GMT 28 November No 10 posers, petitioners and (occasional) policymakers, published at 07:55 GMT 28 November No 10 posers, petitioners ",
+   "href": "https://www.bbc.co.uk/news/articles/cmn805gex3g1o",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 88,
+   "kind": "link",
+   "name": "01:30 GMT 28 November How gamers are using AI and leaked files to clone Grand Theft Auto 6, published at 01:30 GMT 28 November How gamers ar",
+   "href": "https://www.bbc.co.uk/news/articles/c64gn8pe5eeqo",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 89,
+   "kind": "link",
+   "name": "1",
+   "href": "https://www.bbc.co.uk/news/technology?page=1",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  }
+ ]
+}
