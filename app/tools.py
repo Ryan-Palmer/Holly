@@ -76,6 +76,9 @@ class Toolbox:
         self.tools = tools
         self.by_name = {t.name: t for t in tools}
         self.max_lookups = max_lookups
+        # Awaited with each call's tool name and arguments before it runs (app/hush.py: what he
+        # paused while you talked is handed back before he works it for you).
+        self.before = None
 
     def __contains__(self, name: str) -> bool:
         return name in self.by_name
@@ -121,6 +124,8 @@ class Toolbox:
         tool = self.by_name.get(call["name"])
         if tool is None:
             return f"There is no tool called {call['name']}."
+        if self.before is not None:
+            await self.before(call["name"], args)
         if not tool.local and lookups > self.max_lookups:
             return "That's enough searching. Answer with what you have."
         return await tool.run(args, turn)

@@ -11,9 +11,11 @@ say ("Holly, what's...", "...tomorrow, Holly?"), or carry on within a few
 seconds of his last reply. Anything else is ignored. The name is found in
 Whisper's transcript, which is made anyway, so it costs nothing.
 
-This is half-duplex: the mic is ignored while Holly talks and for a moment
-after, so he doesn't hear himself. Interrupting him is milestone 5. Use a
-headset anyway, as the plan advises.
+This is half-duplex: the mic is ignored while Holly talks, so he doesn't
+answer what's said over him. Interrupting him is milestone 5. With echo
+cancellation (listen.echo_cancel, app/aec.py) what the PC plays, a video or
+his voice, is taken out of the mic, so you can talk over a video. Without it,
+or if it can't start, the mic is also ignored for ECHO_TAIL_S after he speaks.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ import subprocess
 import time
 
 from .announce import Announcement
+from .config import ListenConfig
 from .console import DIM, RESET, YELLOW, stamp
 from .mic import Mic
 from .speak import Holly, TurnTimes
@@ -36,7 +39,8 @@ from .turn import TurnModel, verdict
 from .vad import TurnDetector
 
 # After Holly finishes, mic audio is ignored this long, so the tail of his
-# voice in the room isn't taken for you speaking.
+# voice in the room isn't taken for you speaking. Not with echo cancellation:
+# it takes the tail out too.
 ECHO_TAIL_S = 0.3
 # Below this much free VRAM after loading, a browser tab or the next
 # allocation spike can spill GPU memory into system RAM.
@@ -67,27 +71,49 @@ def addressed(text: str, wake_words: set[str], edge: int) -> bool:
     return any(w in wake_words for w in words[:edge] + words[-edge:])
 
 
+def only_his_name(text: str, wake_words: set[str]) -> bool:
+    """Is `text` his name and nothing else ("Holly.", "Hey, Holly?")? With echo cancellation,
+    "Holly, what day is it?" can come in two turns; answered at once, the rest was lost."""
+    words = [w.removesuffix("'s") for w in re.findall(r"[a-z']+", text.lower())]
+    return bool(words) and any(w in wake_words for w in words) and all(w in wake_words or w == "hey" for w in words)
+
+
 def for_holly(text: str, started: float, awake_until: float, wake_words: set[str], edge: int) -> bool:
     """Does he answer `text`, begun at `started`? Always with no wake words; awake (begun
     by `awake_until`), with no name needed; asleep, only if he's `addressed`."""
     return not wake_words or started <= awake_until or addressed(text, wake_words, edge)
 
 
+# Before a tool works the video or music, a pause still under way is waited for this long at most
+# (app/hush.py): Spotify's web requests can take seconds, and the crew's request comes first.
+HAND_BACK_WAIT_S = 3.0
+
 # While you talk, the face is told so this often: woken once as you started, it nodded off
 # mid-sentence 10 s in (29 November).
 FACE_AWAKE_EVERY_S = 2.0
 
 
-def after_speaking(now: float, last_played: float | None, awake_s: float) -> tuple[float, float]:
+def after_speaking(now: float, last_played: float | None, awake_s: float,
+                   tail: float = ECHO_TAIL_S) -> tuple[float, float]:
     """(deaf_until, awake_until) once he's replied, counted from when his last sample left
     the speakers (`last_played`), or `now` if that's later: the mic is deaf for the echo
-    tail after it, and he's awake, no name needed, for `awake_s`."""
+    `tail` after it, and he's awake, no name needed, for `awake_s`."""
     spoke_until = max(now, last_played or 0.0)
-    return spoke_until + ECHO_TAIL_S, spoke_until + awake_s
+    return spoke_until + tail, spoke_until + awake_s
+
+
+def cancelling(listen: ListenConfig) -> ListenConfig:
+    """The listening settings for the echo-cancelled mic: its speech comes through choppier, and
+    Silero's usual thresholds split commands or missed them (5 and 6 of 10 heard, 30 November)."""
+    return dataclasses.replace(listen, start_threshold=listen.echo_start_threshold,
+                               end_threshold=listen.echo_end_threshold)
 
 
 class ListeningHolly(Holly):
     HINT = ""
+    hush = None  # app.hush.Hush: what's playing, paused while you talk to him (listen.pause_media)
+    _hushing = None  # its pause or resume, under way on a worker thread
+    loopback = None  # app.aec.Loopback, with echo cancellation
 
     def __init__(self, *args, wake: bool | None = None, mic: str | None = None, **kwargs):
         """`mic`: the microphone, by name or part of it, in place of holly.toml's input_device
@@ -100,9 +126,12 @@ class ListeningHolly(Holly):
         self.wake_words = set(self.cfg.listen.wake_words)
         self.awake_until = 0.0  # the follow-up window: no name needed until then
         self.quiet_since = 0.0  # when the room last went quiet; notes wait for COMPACT_QUIET_S of it
+        self.loopback = None  # app.aec.Loopback, with echo cancellation
+        self.echo_tail = ECHO_TAIL_S
 
     async def start(self) -> None:
         await super().start()
+        canceller = self._start_echo_cancel()
         listen = self.cfg.listen
         print(f"{DIM}Loading Whisper {listen.whisper_model} and Silero VAD...{RESET}", flush=True)
         self.stt = await asyncio.to_thread(Transcriber, listen)
@@ -117,7 +146,11 @@ class ListeningHolly(Holly):
                 print(f"{YELLOW}The turn-ending model ({listen.turn_model}) couldn't be loaded ({e!r}): a turn "
                       f"ends after {listen.end_silence_ms} ms of silence.{RESET}", flush=True)
         self.detector = TurnDetector(listen, turn_model, on_check=self._turn_checked)
-        self.mic = Mic(self.cfg.audio.host_api, listen.input_device, listen.input_channels)
+        if listen.pause_media:
+            self.hush = self._make_hush()
+        self.mic = Mic(self.cfg.audio.host_api, listen.input_device, listen.input_channels, canceller)
+        if self.loopback:
+            self.loopback.start()
         self.mic.start()
         free_gb = gpu_free_gb()
         if free_gb is not None and free_gb < LOW_VRAM_GB:
@@ -130,7 +163,83 @@ class ListeningHolly(Holly):
             print(f"{DIM}VRAM free: {free_gb:.1f} GB.{RESET}")
         how = (f"Say \"Holly\" to talk to him; for {listen.awake_s:.0f} s after he answers, he's awake "
                "and you don't need to." if self.wake_words else "Speak to Holly.")
-        print(f"{DIM}Listening on {self.mic.device_name}. {how} Ctrl-C to quit.{RESET}\n")
+        echo = (f" Echo cancellation on: what {self.loopback.device_name} plays is taken out."
+                if self.loopback else "")
+        print(f"{DIM}Listening on {self.mic.device_name}.{echo} {how} Ctrl-C to quit.{RESET}\n")
+
+    def _make_hush(self):
+        """What can be paused while you talk to him: the video in your Chrome, through his
+        extension, and Spotify, each if he has its tool."""
+        from .hush import BrowserSource, Hush, SpotifySource
+
+        sources = {}
+        if self.browser_link is not None and "browser" in self.toolbox:
+            sources["browser"] = BrowserSource(self.toolbox.by_name["browser"].backend, self.browser_link)
+        if self.spotify is not None and "spotify" in self.toolbox:
+            sources["spotify"] = SpotifySource(self.spotify)
+        if not sources:
+            return None
+        self.toolbox.before = self._hand_back
+        return Hush(sources)
+
+    def _hush_now(self) -> None:
+        """Someone's said his name: whatever's playing is paused, on a worker thread, while he
+        starts on his answer."""
+        if self.hush is not None and (self._hushing is None or self._hushing.done()):
+            self._hushing = asyncio.create_task(asyncio.to_thread(self.hush.pause))
+
+    def _maybe_resume(self) -> None:
+        """Nodded off: what he paused carries on."""
+        if (self.hush is not None and self.hush.holding() and time.perf_counter() >= self.awake_until
+                and (self._hushing is None or self._hushing.done())):
+            self._hushing = asyncio.create_task(asyncio.to_thread(self.hush.resume))
+
+    async def _hand_back(self, name: str, args: dict) -> None:
+        """Before a tool works what he paused, it's handed back (app/hush.py: give_back)."""
+        if self.hush is None or name not in self.hush.sources:
+            return
+        if self._hushing is not None:  # the pause may still be under way: waited for, but not long
+            try:
+                await asyncio.wait_for(asyncio.shield(self._hushing), HAND_BACK_WAIT_S)
+            except Exception:  # slow or failed: the tool goes ahead
+                pass
+        await asyncio.to_thread(self.hush.give_back, name, args)
+
+    def _start_echo_cancel(self):
+        """The echo canceller, if holly.toml asks for one and it starts; its loopback is kept in
+        self.loopback, and the listening settings become the cleaned mic's. If it can't start
+        (no loopback device, a package missing), he listens as he did without it."""
+        listen = self.cfg.listen
+        if not listen.echo_cancel:
+            return None
+        try:
+            from .aec import EchoCanceller, Loopback, ReferenceBuffer
+
+            reference = ReferenceBuffer()
+            canceller = EchoCanceller(reference, listen.echo_delay_ms)
+            self.loopback = Loopback(listen.echo_reference or self.cfg.audio.output_device, reference)
+        except Exception as e:
+            print(f"{YELLOW}Echo cancellation couldn't start ({e!r}): the mic is deaf while he speaks, "
+                  f"and to talk over a video, pause it.{RESET}", flush=True)
+            return None
+        self.cfg = dataclasses.replace(self.cfg, listen=cancelling(listen))
+        self.echo_tail = 0.0
+        self.raw_listen = listen  # the settings to go back to, if it fails later
+        return canceller
+
+    def _echo_failed(self, error: Exception) -> None:
+        """The canceller broke mid-session (the mic dropped it: app/mic.py): he listens as he does
+        without it, the raw mic's thresholds and the echo tail back, the loopback closed."""
+        print(f"\n{YELLOW}Echo cancellation failed ({error!r}): the mic is deaf while he speaks from now on, "
+              f"and to talk over a video, pause it.{RESET}", flush=True)
+        self.cfg = dataclasses.replace(self.cfg, listen=self.raw_listen)
+        self.detector.cfg = self.raw_listen
+        self.echo_tail = ECHO_TAIL_S
+        loopback, self.loopback = self.loopback, None
+        try:
+            loopback.close()
+        except Exception:
+            pass
 
     async def next_utterance(self):
         """Wait for you to say something; returns the detector's Utterance, or an
@@ -144,7 +253,10 @@ class ListeningHolly(Holly):
                     self.background.wake()  # as for speech: he's about to talk
                     self.detector.reset()
                     return announcement
+                self._maybe_resume()
                 self._maybe_doze()
+            if self.loopback is not None and getattr(self.mic, "canceller_failed", None) is not None:
+                self._echo_failed(self.mic.canceller_failed)
             if captured < self.deaf_until:
                 continue
             utterance = self.detector.feed(block, captured)
@@ -189,12 +301,21 @@ class ListeningHolly(Holly):
                     times = TurnTimes(start=utterance.speech_end, transcribed=time.perf_counter())
                     if not text:
                         continue
+                    if self.wake_words and only_his_name(text, self.wake_words):
+                        # Just his name: he's awake, and what you say next is for him, name or not.
+                        self._hush_now()
+                        self.awake_until = time.perf_counter() + self.cfg.listen.awake_s
+                        self.player.wake()
+                        print(f"{stamp()}{DIM}(his name: listening) {text}{RESET}")
+                        continue
                     started = utterance.speech_end - utterance.duration_ms / 1000
                     if not for_holly(text, started, self.awake_until, self.wake_words,
                                      self.cfg.listen.wake_edge_words):
                         print(f"{stamp()}{DIM}(not for Holly) {text}{RESET}")
                         continue
                     print(f"{stamp()}You: {text}")
+                    if addressed(text, self.wake_words, self.cfg.listen.wake_edge_words):
+                        self._hush_now()
                     try:
                         await self.respond(text, times)
                     except Exception as e:  # the voice or the speakers failed: report it and carry on
@@ -204,14 +325,18 @@ class ListeningHolly(Holly):
                 # stays awake for (the face server's --sleep-after): awake, no wake word
                 # needed; asleep, it is.
                 self.deaf_until, self.awake_until = after_speaking(
-                    time.perf_counter(), self.player.last_played, self.cfg.listen.awake_s)
+                    time.perf_counter(), self.player.last_played, self.cfg.listen.awake_s, self.echo_tail)
                 self.detector.reset()
         except KeyboardInterrupt:
             print()
         finally:
+            if self.hush is not None and self.hush.holding():  # going: what he paused carries on
+                self.hush.resume()
             self.background.stop()
             self.stop_monitor()
             self.mic.close()
+            if self.loopback:
+                self.loopback.close()
             self.player.close()
 
 

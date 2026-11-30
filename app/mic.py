@@ -13,8 +13,11 @@ from .vad import BLOCK, SAMPLE_RATE
 
 
 class Mic:
-    def __init__(self, host_api: str, device: str, channels: list[int]):
+    def __init__(self, host_api: str, device: str, channels: list[int], canceller=None):
+        """`canceller`: an app.aec.EchoCanceller, which each block goes through before it's queued."""
         self.queue: asyncio.Queue[tuple[np.ndarray, float]] = asyncio.Queue()
+        self.canceller = canceller
+        self.canceller_failed: Exception | None = None  # why it was dropped, if it failed
         self._loop: asyncio.AbstractEventLoop | None = None
         index, api_name = find_device("input", host_api, device)
         info = sd.query_devices(index)
@@ -47,5 +50,10 @@ class Mic:
         # When the block's last sample was captured, if the driver says.
         age = time_info.currentTime - time_info.inputBufferAdcTime
         captured = now - age + frames / SAMPLE_RATE if 0 < age < 1 else now
+        if self.canceller is not None:
+            try:
+                block = self.canceller.process(block, captured)
+            except Exception as e:  # raising here would lose every block: the raw mic from now on
+                self.canceller, self.canceller_failed = None, e
         assert self._loop is not None
         self._loop.call_soon_threadsafe(self.queue.put_nowait, (block, captured))

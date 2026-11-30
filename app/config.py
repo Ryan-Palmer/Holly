@@ -87,6 +87,15 @@ class ListenConfig:
     turn_check_ms: int = 200  # silence before it's asked
     turn_threshold: float = 0.5  # finished, at or above this: he answers then
     max_silence_ms: int = 1500  # below it, he waits for more, up to this
+    # Echo cancellation (app/aec.py): what the PC plays taken out of the mic. Off, or if it can't
+    # start, the mic is deaf while he speaks and for listen.ECHO_TAIL_S after.
+    echo_cancel: bool = False
+    echo_reference: str = ""  # the output device whose loopback is the far end; empty: audio.output_device
+    echo_delay_ms: int = 100  # how long after the loopback has a sound the mic hears it
+    echo_start_threshold: float = 0.3  # start_threshold and end_threshold for the cleaned mic
+    echo_end_threshold: float = 0.15
+    # Pause the video in Chrome and Spotify when someone says his name; carry on as he nods off (app/hush.py).
+    pause_media: bool = False
 
 
 @dataclass(frozen=True)

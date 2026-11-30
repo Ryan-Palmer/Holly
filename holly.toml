@@ -15,8 +15,9 @@ model = "google/gemma-4-26b-a4b-qat"
 # and tools (~1K tokens), up to ~23K of history (see [persona]), a turn's
 # searches and the reply; ~29.5 GB of the 5090 in use with the face up, 2.4 GB
 # free. Its vision projector (mmproj-*.gguf, beside the model in LM Studio's
-# models folder) is kept, though Holly shows it no images yet: 1.1 GB, plus
-# ~0.5 GB of buffers. Moved out of the folder, Gemma loads text-only (README).
+# models folder) is needed: the browser tool shows Gemma screenshots of the
+# page. 1.1 GB, plus ~0.5 GB of buffers. Moved out of the folder, Gemma loads
+# text-only (README), and the browser tool can't look.
 # 26B-A4B rereads a long prompt fast: 16K tokens of history cost ~0.1 s more
 # before the first word than a cached one.
 context_length = 30208
@@ -191,6 +192,30 @@ wake_edge_words = 3
 # He stays awake this long after he last spoke: no wake word needed, and
 # his face keeps moving. Then his face sleeps, and you need "Holly" again.
 awake_s = 10.0
+# Echo cancellation (app/aec.py): what the PC plays (a video in Chrome, his own
+# voice) is taken out of the mic, so you can talk to him over a video. The far
+# end is the WASAPI loopback of echo_reference, the output device the speakers
+# play from (empty: audio.output_device, else Windows' default), and WebRTC's
+# echo canceller runs on the CPU. Measured with YouTube at normal volume (30
+# November, three takes): 25-29 dB of the video taken out; no speech heard in
+# 60 s of video alone; of 30 commands said over it, his name heard in 27 and
+# the command right in 23 (app/aec.py). The cleaned speech is
+# choppier, so Silero listens with lower thresholds (echo_start_threshold and
+# echo_end_threshold, in place of start_threshold and end_threshold).
+# echo_delay_ms: how long after the loopback has a sound the mic hears it
+# (measured: 98-117 ms). Off, or if it can't start, the mic is deaf while he
+# speaks and for 0.3 s after.
+echo_cancel = true
+echo_reference = ""
+echo_delay_ms = 100
+echo_start_threshold = 0.3
+echo_end_threshold = 0.15
+# When someone says his name, whatever's playing (the video in Chrome, through
+# his extension; Spotify) is paused, and when he nods off again (awake_s after
+# he last spoke) it carries on. Asked to do something with it meanwhile ("make
+# it full screen", "turn it up"), he hands it back, playing, first; "pause it"
+# or "play something else" leave it as that asks (app/hush.py).
+pause_media = true
 
 [persona]
 system_prompt = "persona/system_prompt.md"

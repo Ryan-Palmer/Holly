@@ -44,7 +44,27 @@ class Transcriber:
             hotwords=self.hotwords,
         )
         text = " ".join(s.text.strip() for s in segments).strip()
-        bare = re.sub(r"[^\w\s]", "", text).strip().lower()
-        if not bare or bare in _HALLUCINATIONS:
-            return ""
-        return text
+        return "" if hallucinated(text, self.hotwords or "") else text
+
+
+def hallucinated(text: str, hotwords: str) -> bool:
+    """Is `text` what Whisper writes for noise, not speech? Its stock lines, and, on a scrap of
+    choppy audio (the echo-cancelled mic), the names it was told to expect, reeled off: "Holly,
+    Kryten, Lister", "Rimmer, Kochanski, Cat, Red Dwarf, Starbug, Starbug" (30 November): three or
+    more names, not all the same one. One name, however often ("Holly? Holly!"), is someone calling
+    him; two ("Kryten, Lister") can be an answer."""
+    bare = re.sub(r"[^\w\s]", "", text).strip().lower()
+    if not bare or bare in _HALLUCINATIONS:
+        return True
+    names = {n.strip().lower() for n in hotwords.split(",") if n.strip()}
+    words = bare.split()
+    said = []
+    i = 0
+    while i < len(words):  # match names of more than one word ("red dwarf") first
+        match = next((n for n in sorted(names, key=len, reverse=True)
+                      if words[i:i + len(n.split())] == n.split()), None)
+        if match is None:
+            return False
+        said.append(match)
+        i += len(match.split())
+    return len(said) >= 3 and len(set(said)) > 1
