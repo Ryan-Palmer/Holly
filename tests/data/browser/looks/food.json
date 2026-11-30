@@ -1,0 +1,836 @@
+{
+ "title": "Search recipes - BBC Food",
+ "url": "https://www.bbc.co.uk/food/search?q=curry",
+ "elements": [
+  {
+   "n": 0,
+   "kind": "link",
+   "name": "Sign in",
+   "href": "https://session.bbc.co.uk/session?ptrt=https%3A%2F%2Fwww.bbc.co.uk%2Ffood%2Fsearch%3Fq%3Dcurry&userOrigin=FOOD&context=food&sequenceId=f2c6dee3-25e8-4116-90f6-b8bf9d106957",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 1,
+   "kind": "link",
+   "name": "All BBC destinations menu",
+   "href": "https://www.bbc.co.uk/food/search?q=curry",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 2,
+   "kind": "link",
+   "name": "Homepage",
+   "href": "https://www.bbc.co.uk/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 3,
+   "kind": "link",
+   "name": "Home",
+   "href": "https://www.bbc.co.uk/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 4,
+   "kind": "link",
+   "name": "News",
+   "href": "https://www.bbc.co.uk/news",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 5,
+   "kind": "link",
+   "name": "Sport",
+   "href": "https://www.bbc.co.uk/sport",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 6,
+   "kind": "link",
+   "name": "Weather",
+   "href": "https://www.bbc.co.uk/weather",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 7,
+   "kind": "link",
+   "name": "iPlayer",
+   "href": "https://www.bbc.co.uk/iplayer",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 8,
+   "kind": "link",
+   "name": "Sounds",
+   "href": "https://www.bbc.co.uk/sounds",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 9,
+   "kind": "link",
+   "name": "Bitesize",
+   "href": "https://www.bbc.co.uk/bitesize",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 10,
+   "kind": "link",
+   "name": "Search BBC",
+   "href": "https://search.bbc.co.uk/search?scope=all&destination=FOOD",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 11,
+   "kind": "link",
+   "name": "Food",
+   "href": "https://www.bbc.co.uk/food",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 12,
+   "kind": "link",
+   "name": "Home",
+   "href": "https://www.bbc.co.uk/food",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 13,
+   "kind": "link",
+   "name": "Recipes",
+   "href": "https://www.bbc.co.uk/food/recipes",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 14,
+   "kind": "link",
+   "name": "Budget Recipes",
+   "href": "https://www.bbc.co.uk/food/budget",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 15,
+   "kind": "link",
+   "name": "Chefs",
+   "href": "https://www.bbc.co.uk/food/chefs",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 16,
+   "kind": "link",
+   "name": "Stories",
+   "href": "https://www.bbc.co.uk/food/articles",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 17,
+   "kind": "link",
+   "name": "Diets",
+   "href": "https://www.bbc.co.uk/food/diets",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 18,
+   "kind": "link",
+   "name": "Programmes",
+   "href": "https://www.bbc.co.uk/food/programmes",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 19,
+   "kind": "link",
+   "name": "How to Cook",
+   "href": "https://www.bbc.co.uk/food/how_to_cook",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 20,
+   "kind": "link",
+   "name": "Your Favourites",
+   "href": "https://www.bbc.co.uk/food/my/favourites",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 21,
+   "kind": "text box",
+   "name": "Discover more than 10,000 fantastic recipes on BBC Food",
+   "href": "",
+   "type": "text",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 22,
+   "kind": "button",
+   "name": "Search BBC Food's recipes",
+   "href": "",
+   "type": "submit",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 23,
+   "kind": "button",
+   "name": "All courses",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 24,
+   "kind": "button",
+   "name": "All cuisines",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 25,
+   "kind": "button",
+   "name": "All diets",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 26,
+   "kind": "button",
+   "name": "All dishes",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 27,
+   "kind": "button",
+   "name": "All occasions",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 28,
+   "kind": "button",
+   "name": "All chefs",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 29,
+   "kind": "button",
+   "name": "All programmes",
+   "href": "",
+   "type": "button",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 30,
+   "kind": "link",
+   "name": "Black chicken curry, fried leeks and yellow rice by Tasha Marikkar MAIN COURSE Serves 4 Prep: <30 mins Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/black_chicken_curry_00331",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 31,
+   "kind": "link",
+   "name": "Aubergine, new potato and summer bean white curry with katta sambol by Cynthia Shanmugalingam MAIN COURSE Serves 4 Prep: <30 mins Cook: 30-6",
+   "href": "https://www.bbc.co.uk/food/recipes/okra_new_potato_and_49999",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 32,
+   "kind": "link",
+   "name": "Chicken and coconut curry by George and Fran Alagiah MAIN COURSE Serves 4 Prep: <30 mins Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/chicken_and_coconut_85358",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 33,
+   "kind": "link",
+   "name": "Easy veggie massaman curry by Justine Pattison MAIN COURSE Serves 4 Prep: <30 mins Cook: 10-30 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/easy_veggie_massaman_37246",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 34,
+   "kind": "link",
+   "name": "Microwave sweet potato, chickpea and spinach curry by Justine Pattison MAIN COURSE Serves 4 Prep: <30 mins Cook: 10-30 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/microwave_sweet_potato_94531",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 35,
+   "kind": "link",
+   "name": "Prawn curry with white bread by Cynthia Shanmugalingam MAIN COURSE Serves 2 Prep: <30 mins Cook: 10-30 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/prawn_curry_with_white_52089",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 36,
+   "kind": "link",
+   "name": "Coconut prawn curry with pea pilau by Shobna Gulati MAIN COURSE Serves 6 Prep: <30 mins Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/coconut_prawn_curry_with_79671",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 37,
+   "kind": "link",
+   "name": "Easy Thai green curry by Jo Pratt MAIN COURSE Serves 4 Prep: <30 mins Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/thaigreencurry_67788",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 38,
+   "kind": "link",
+   "name": "Penang fish curry by The Hairy Bikers MAIN COURSE Serves 6 Prep: <30 mins Cook: 10-30 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/penang_fish_curry_70583",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 39,
+   "kind": "link",
+   "name": "Red chicken curry with roti by Karan Gokani MAIN COURSE Serves 4 Prep: overnight Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/red_chicken_curry_with_38403",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 40,
+   "kind": "link",
+   "name": "Sri Lankan turkey curry by Rick Stein MAIN COURSE Serves 4 Prep: 30-60 mins Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/srilankanturkeycurry_92946",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 41,
+   "kind": "link",
+   "name": "Budget turkey, pea and potato curry by Justine Pattison MAIN COURSE Serves 2 Prep: <30 mins Cook: 10-30 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/budget_turkey_pea_and_05014",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 42,
+   "kind": "link",
+   "name": "Mangalorean chicken sukka and curry leaf flatbreads by Atul Kochhar MAIN COURSE Serves 4 Prep: >2 hrs Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/mangalorean_chicken_14017",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 43,
+   "kind": "link",
+   "name": "Quick curry sauce by Justine Pattison MAIN COURSE Serves 4 Prep: <30 mins Cook: <10 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/quick_curry_sauce_51363",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 44,
+   "kind": "link",
+   "name": "Vegetable Thai red curry by The Hairy Bikers MAIN COURSE Serves 4 Prep: 1-2 hrs Cook: 10-30 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/thai_vegetable_curry_41763",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 45,
+   "kind": "link",
+   "name": "Black pork curry with hoppers by Karan Gokani MAIN COURSE Serves 4 Prep: overnight Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/black_pork_curry_with_08400",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 46,
+   "kind": "link",
+   "name": "Chicken curry with spiced shredded cabbage by Matt Tebbutt MAIN COURSE Serves 4 Prep: 30-60 mins Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/chicken_curry_with_08704",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 47,
+   "kind": "link",
+   "name": "Crab curry and dumplings by Shivi Ramoutar MAIN COURSE Serves 2 Prep: <30 mins Cook: 10-30 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/crab_curry_and_dumplings_29747",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 48,
+   "kind": "link",
+   "name": "Easy lamb curry by Marcus Bean MAIN COURSE Serves 8 Prep: 30-60 mins Cook: 1-2 hrs",
+   "href": "https://www.bbc.co.uk/food/recipes/how_to_make_lamb_curry_32719",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 49,
+   "kind": "link",
+   "name": "Halibut with curry sauce and stuffed chilli by Nikita Pathakji MAIN COURSE Serves 4 Prep: 1-2 hrs Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/halibut_with_curry_sauce_76526",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 50,
+   "kind": "link",
+   "name": "Sri Lankan-style green bean curry by Matt Tebbutt MAIN COURSE Serves 2 Prep: <30 mins Cook: 10-30 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/sri_lankan-style_green_28505",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 51,
+   "kind": "link",
+   "name": "Keralan-style boiled egg curry (Mutta aviyal) by Cyrus Todiwala MAIN COURSE Serves 4 Prep: <30 mins Cook: 30-60 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/keralan_egg_curry_02305",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 52,
+   "kind": "link",
+   "name": "Mango, coconut and tofu curry by Rhian Melvin MAIN COURSE Serves 2 Prep: <30 mins Cook: <10 mins",
+   "href": "https://www.bbc.co.uk/food/recipes/mango_coconut_and_tofu_13481",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 53,
+   "kind": "link",
+   "name": "Maylasian chicken curry by Julie Lin MAIN COURSE Serves 4 Prep: <30 mins Cook: 1-2 hrs",
+   "href": "https://www.bbc.co.uk/food/recipes/chicken_curry_for_roti_82440",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 54,
+   "kind": "link",
+   "name": "1",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=1",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 55,
+   "kind": "link",
+   "name": "2",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=2",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 56,
+   "kind": "link",
+   "name": "3",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=3",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 57,
+   "kind": "link",
+   "name": "4",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=4",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 58,
+   "kind": "link",
+   "name": "5",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=5",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 59,
+   "kind": "link",
+   "name": "6",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=6",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 60,
+   "kind": "link",
+   "name": "7",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=7",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 61,
+   "kind": "link",
+   "name": "8",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=8",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 62,
+   "kind": "link",
+   "name": "9",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=9",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 63,
+   "kind": "link",
+   "name": "10",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=10",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 64,
+   "kind": "link",
+   "name": "31",
+   "href": "https://www.bbc.co.uk/food/search?q=curry&page=31",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 65,
+   "kind": "link",
+   "name": "Christmas Recipes COLLECTION Get recipes",
+   "href": "https://www.bbc.co.uk/food/occasions/christmas",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 66,
+   "kind": "link",
+   "name": "FAQs",
+   "href": "https://www.bbc.co.uk/food/faqs",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 67,
+   "kind": "link",
+   "name": "Follow BBC Food on facebook",
+   "href": "https://www.facebook.com/bbcfood",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 68,
+   "kind": "link",
+   "name": "Follow BBC Food on instagram",
+   "href": "https://www.instagram.com/bbcfood",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 69,
+   "kind": "link",
+   "name": "Follow BBC Food on pinterest",
+   "href": "https://www.pinterest.co.uk/bbcfood",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 70,
+   "kind": "link",
+   "name": "CBeebies",
+   "href": "https://www.bbc.co.uk/cbeebies",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 71,
+   "kind": "link",
+   "name": "CBBC",
+   "href": "https://www.bbc.co.uk/cbbc",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 72,
+   "kind": "link",
+   "name": "Terms of Use",
+   "href": "https://www.bbc.co.uk/usingthebbc/terms/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 73,
+   "kind": "link",
+   "name": "About the BBC",
+   "href": "https://www.bbc.co.uk/aboutthebbc",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 74,
+   "kind": "link",
+   "name": "Privacy Policy",
+   "href": "https://www.bbc.co.uk/usingthebbc/privacy/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 75,
+   "kind": "link",
+   "name": "Cookies",
+   "href": "https://www.bbc.co.uk/usingthebbc/cookies/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 76,
+   "kind": "link",
+   "name": "Accessibility Help",
+   "href": "https://www.bbc.co.uk/accessibility/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 77,
+   "kind": "link",
+   "name": "Parental Guidance",
+   "href": "https://www.bbc.co.uk/guidance",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 78,
+   "kind": "link",
+   "name": "Contact the BBC",
+   "href": "https://www.bbc.co.uk/contact",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 79,
+   "kind": "link",
+   "name": "Make a complaint",
+   "href": "https://www.bbc.co.uk/contact/complaints/",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 80,
+   "kind": "link",
+   "name": "Careers",
+   "href": "https://www.bbc.co.uk/careers",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 81,
+   "kind": "link",
+   "name": "BBC emails for you",
+   "href": "https://www.bbc.co.uk/bbcnewsletter",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 82,
+   "kind": "link",
+   "name": "Read about our approach to external linking.",
+   "href": "https://www.bbc.co.uk/editorialguidelines/guidance/links-and-feeds",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  }
+ ]
+}

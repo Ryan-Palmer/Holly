@@ -98,8 +98,10 @@ class Browser:
         self.ctx = self._pw.chromium.launch_persistent_context(
             # no_viewport: the page fills the window, not a 1280x720 box inside it.
             # Chrome's sandbox kept on: Playwright turns it off by default, and this is a browser a
-            # model drives on the open web.
-            str(profile), channel="chrome", headless=False, no_viewport=True, args=["--start-maximized"],
+            # model drives on the open web. A window of an ordinary size, not maximised: on a 5120-wide
+            # monitor, a screenshot was a strip with the page in its middle third, too small to read.
+            str(profile), channel="chrome", headless=False, no_viewport=True,
+            args=["--window-size=1600,1000", "--window-position=0,0"],
             ignore_default_args=["--no-sandbox"])
         self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
 
@@ -194,3 +196,53 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+class PlaywrightBackend:
+    """browser_steps.Backend on this window: the test bench, where the extension will be the
+    real thing. Elements are found again by the number ELEMENTS_JS put on them."""
+
+    def __init__(self, browser: Browser):
+        self.b = browser
+
+    def read(self) -> list[dict]:
+        from .browser_steps import ELEMENTS_JS, MAX_ITEMS
+
+        return self.b.page.evaluate(ELEMENTS_JS, MAX_ITEMS)
+
+    def title(self) -> str:
+        return self.b.page.title()
+
+    def url(self) -> str:
+        return self.b.page.url
+
+    def go(self, url: str) -> None:
+        self.b.go(url)
+
+    def _el(self, el: dict):
+        return self.b.page.locator(f'[data-holly-n="{el["n"]}"]').first
+
+    def click(self, el: dict) -> None:
+        self._el(el).click(timeout=5000)
+        self.b.page.wait_for_timeout(2500)
+
+    def type(self, el: dict, words: str, enter: bool) -> None:
+        box = self._el(el)
+        box.fill(words, timeout=5000)
+        if enter:
+            box.press("Enter")
+            self.b.page.wait_for_timeout(2500)
+
+    def scroll(self, down: bool) -> None:
+        self.b.page.mouse.wheel(0, 700 if down else -700)
+        self.b.page.wait_for_timeout(1000)
+
+    def screenshot(self, pairs: list[list]) -> bytes:
+        """What's on screen as a JPEG, with the numbers drawn on, then taken off again."""
+        from .browser_steps import MARKS_JS, MARKS_OFF_JS
+
+        self.b.page.evaluate(MARKS_JS, pairs)
+        try:
+            return self.b.page.screenshot(type="jpeg", quality=70)
+        finally:
+            self.b.page.evaluate(MARKS_OFF_JS)

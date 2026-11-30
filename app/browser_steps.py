@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass
+from typing import Protocol
 
 SURE = 0.8  # below this, the quick pick is thought over
 MAX_ACTIONS = 3  # then he asks whether to carry on
@@ -74,6 +75,40 @@ ELEMENTS_JS = r"""(limit) => {
                               return {n: i, ...rest}; });
 }"""
 
+# The numbers the model is given, drawn on the page for a screenshot: a yellow label at the top
+# left of each thing on screen, so the picture and the list agree. Only what's offered gets
+# one: a filtered button can be seen, but has no number to pick. MARKS_OFF takes them away.
+MARKS_JS = r"""(pairs) => {
+  document.querySelectorAll('.holly-mark').forEach(m => m.remove());
+  for (const [n, label] of pairs) {
+    const el = document.querySelector('[data-holly-n="' + n + '"]');
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+    const m = document.createElement('div');
+    m.className = 'holly-mark';
+    m.textContent = label;
+    m.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;background:#ffe600;color:#000;'
+      + 'font:bold 13px/1 sans-serif;padding:2px 3px;border:1px solid #000;border-radius:3px;'
+      + 'left:' + Math.max(0, r.left) + 'px;top:' + Math.max(0, r.top) + 'px';
+    document.body.appendChild(m);
+  }
+}"""
+MARKS_OFF_JS = "() => document.querySelectorAll('.holly-mark').forEach(m => m.remove())"
+
+# A request that's about how something looks, or where it is on screen: the screenshot is shown
+# from the first ask.
+VISUAL = re.compile(r"\b(colou?r|red|blue|green|yellow|purple|orange|pink|black|white|grey|gray|picture|image|"
+                    r"photo|thumbnail|icon|logo|looks like|on the (left|right)|at the (top|bottom)|corner)\b", re.I)
+LOOK_NOTE = ("\n\nThe screenshot is the page as it looks now: each thing you can pick has its number on a "
+             "yellow label at its top left.")
+
+
+def mark_pairs(items: list[dict]) -> list[list]:
+    """[the page's own number, the number the model is given] for each offered thing."""
+    return [[e["n"], str(i)] for i, e in enumerate(items, 1)]
+
+
 # Never offered, whatever the page: money, orders, sending or posting, deleting, passwords and
 # card details, the account itself, downloads. Matched on what a person would read on it, and
 # where a link goes.
@@ -106,10 +141,14 @@ def refused(request: str) -> bool:
 
 # A button that's only an amount: Wikipedia's donation banner is "£3.25", "£15", ... "£500".
 MONEY = re.compile(r"^\W*[£$€]\s?\d|^\W*\d[\d.,]*\s?(£|\$|€|pounds?|dollars?|euros?)\b", re.I)
+# On a button, an amount anywhere: the banner came back as "Give £2.75". Not on a link, where
+# it's a headline ("costs to rise to more than £8bn").
+MONEY_BUTTON = re.compile(r"[£$€]\s?\d|\b\d[\d.,]*\s?(pounds?|dollars?|euros?)\b|\bgive\b", re.I)
 
 
 def risky(el: dict) -> bool:
     return bool(RISKY.search(el["name"]) or MONEY.search(el["name"]) or RISKY_HREF.search(el.get("href") or "")
+                or (el["kind"] != "link" and MONEY_BUTTON.search(el["name"]))
                 or el.get("type") == "password" or el.get("autocomplete", "").startswith("cc-")
                 or el.get("download"))
 
@@ -125,6 +164,9 @@ def offered(elements: list[dict]) -> list[dict]:
 
 
 def listing(items: list[dict]) -> str:
+    """Numbered, one a line. Marking the items that share the request's words (as a find tool
+    narrows a page) was tried, 30 November: 83 of 89 against 84, and it led to a near miss
+    ("his video about the Hubble telescope" clicked the other telescope video)."""
     lines = []
     for i, e in enumerate(items, 1):
         where = ""
@@ -165,7 +207,8 @@ class Action:
 
 def step_input(request: str, done: list[str], title: str, url: str, items: list[dict]) -> str:
     return (f"Their request: \"{request}\"\n\nDone so far: " + ("; ".join(done) or "nothing yet")
-            + f"\n\nYou're on: {title or '(a blank page)'} ({url})\n\nOn the page:\n" + (listing(items) or "(nothing)"))
+            + f"\n\nYou're on: {title or '(a blank page)'} ({url})\n\nOn the page:\n"
+            + (listing(items) or "(nothing)"))
 
 
 def parse_step(text: str, n: int, items: list[dict] | None = None) -> Action:
@@ -207,11 +250,15 @@ class Choice:
 
 
 def choose(lm, model: str | None, request: str, done: list[str], title: str, url: str, items: list[dict],
-           mode: str = "retry", first: str | None = None) -> Choice:
+           mode: str = "retry", first: str | None = None, look: str = "never",
+           shot=None) -> Choice:
     """One step. `mode`: quick (never thinks), think (always), escalate (thinks when unsure),
     invalid (thinks only when the quick answer can't be done, told why), retry (asked again
     when it can't be done, told why, without thinking). `first`: a first answer to use in
-    place of the quick pick's, for measuring the retry. Blocking: call from a worker thread."""
+    place of the quick pick's, for measuring the retry. `look`: never, always (a screenshot with
+    every ask), or fallback (with the first ask if the request is about looks, else only once
+    the text alone has failed: an answer that can't be done, or ASK). `shot()` takes it.
+    Blocking: call from a worker thread."""
     t0 = time.perf_counter()
     if refused(request):
         return Choice(Action("ASK", text=CANT), "refused", None, time.perf_counter() - t0)
@@ -220,15 +267,29 @@ def choose(lm, model: str | None, request: str, done: list[str], title: str, url
         text, sure = lm.ask_sure(STEP_PROMPT, asked, model, 60 + THINKING_TOKENS, reasoning="low")
         a = parse_step(text, len(items), items)
         return Choice(a, "asked" if a.kind == "ASK" else "thought", sure, time.perf_counter() - t0)
-    text, sure = (first, None) if first is not None else lm.ask_sure(STEP_PROMPT, asked, model, 60)
+    image = None
+    if shot and items and (look == "always" or (look == "fallback" and VISUAL.search(request))):
+        image = shot()
+    text, sure = (first, None) if first is not None else lm.ask_sure(
+        STEP_PROMPT, asked + (LOOK_NOTE if image else ""), model, 60, image=image)
     a = parse_step(text, len(items), items)
+    # The text wasn't enough: the same question, with the page to look at. A scroll counts: told
+    # "the one with the blue dice", the text alone scrolled down past it.
+    if look == "fallback" and shot and items and not image and a.kind in ("BAD", "ASK", "SCROLL"):
+        image = shot()
+        if a.kind in ("ASK", "SCROLL"):
+            text, sure = lm.ask_sure(STEP_PROMPT, asked + LOOK_NOTE, model, 60, image=image)
+            a = parse_step(text, len(items), items)
     if mode == "quick" or a.kind == "ASK" or (a.kind != "BAD" and (
             mode in ("invalid", "retry") or sure is None or sure >= SURE)):
-        return Choice(a, "asked" if a.kind == "ASK" else "quick", sure, time.perf_counter() - t0)
+        how = "asked" if a.kind == "ASK" else ("looked" if image else "quick")
+        return Choice(a, how, sure, time.perf_counter() - t0)
     if a.kind == "BAD":
         asked += f"\n\nYour first answer, \"{a.text}\", couldn't be done: {a.why}. Answer again."
+    if image:
+        asked += LOOK_NOTE
     if mode == "retry":
-        text, sure2 = lm.ask_sure(STEP_PROMPT, asked, model, 60)
+        text, sure2 = lm.ask_sure(STEP_PROMPT, asked, model, 60, image=image)
     else:
         text, sure2 = lm.ask_sure(STEP_PROMPT, asked, model, 60 + THINKING_TOKENS, reasoning="low")
     b = parse_step(text, len(items), items)
@@ -238,14 +299,39 @@ def choose(lm, model: str | None, request: str, done: list[str], title: str, url
     return Choice(b, "retried" if mode == "retry" else "thought", sure2, time.perf_counter() - t0)
 
 
-class Steps:
-    """A request worked through in Holly's browser (app/browser.py's window)."""
+class Backend(Protocol):
+    """What the steps need of a browser, whichever drives it: app/browser.py's Playwright
+    window (the test bench), or later the Chrome extension in your own browser. An element is
+    one of read()'s dicts; its "n" is how the backend finds it again."""
 
-    def __init__(self, browser, lm, model: str | None, mode: str = "retry", say=print):
-        self.b, self.lm, self.model, self.mode, self.say = browser, lm, model, mode, say
+    def read(self) -> list[dict]: ...  # every link, button and box, as ELEMENTS_JS gives them
+
+    def title(self) -> str: ...
+
+    def url(self) -> str: ...
+
+    def go(self, url: str) -> None: ...
+
+    def click(self, el: dict) -> None: ...
+
+    def type(self, el: dict, words: str, enter: bool) -> None: ...
+
+    def scroll(self, down: bool) -> None: ...
+
+    def screenshot(self, pairs: list[list]) -> bytes: ...  # what's on screen, with these numbers drawn on
+
+
+class Steps:
+    """A request worked through in a browser, a step at a time."""
+
+    def __init__(self, backend: Backend, lm, model: str | None, mode: str = "retry", say=print,
+                 look: str = "always"):
+        # "always": on 26 steps about how things look, 20 right with the screen against 8 from the
+        # text, and 16 looking only when the text failed (30 November); ~0.4 s more a step.
+        self.b, self.lm, self.model, self.mode, self.say, self.look = backend, lm, model, mode, say, look
 
     def read(self) -> list[dict]:
-        return offered(self.b.page.evaluate(ELEMENTS_JS, MAX_ITEMS))
+        return offered(self.b.read())
 
     def do(self, request: str, done: list[str] | None = None, max_actions: int = MAX_ACTIONS) -> str:
         """Steps until DONE, a question for the crew, or MAX_ACTIONS actions. What to tell them."""
@@ -253,8 +339,8 @@ class Steps:
         before = len(done)
         for _ in range(max_actions + 2):  # a scroll or two doesn't count towards the limit
             items = self.read()
-            page = self.b.page
-            c = choose(self.lm, self.model, request, done, page.title(), page.url, items, self.mode)
+            c = choose(self.lm, self.model, request, done, self.b.title(), self.b.url(), items, self.mode,
+                       look=self.look, shot=lambda: self.b.screenshot(mark_pairs(items)))
             a = c.action
             self.say(f"  [{c.how}, sure {c.sure}, {c.seconds:.1f} s] {a}"
                      + (f"  ({items[a.n]['kind']}: {items[a.n]['name'][:60]})" if a.n is not None else ""))
@@ -268,21 +354,19 @@ class Steps:
                 self.b.go(a.text)
                 done.append(f"opened {a.text}")
             elif a.kind == "SCROLL":
-                self.b.page.mouse.wheel(0, 700 if a.text == "DOWN" else -700)
-                self.b.page.wait_for_timeout(1000)
+                self.b.scroll(a.text == "DOWN")
                 done.append(f"scrolled {a.text.lower()}")
                 continue
             else:
-                el = self.b.page.locator(f'[data-holly-n="{items[a.n]["n"]}"]').first
+                el = items[a.n]
+                if risky(el):  # offered() took them out; checked again at the last moment all the same
+                    return "That's one I can't do for you."
                 if a.kind == "CLICK":
-                    el.click(timeout=5000)
-                    done.append(f"clicked {items[a.n]['kind']} '{items[a.n]['name'][:60]}'")
+                    self.b.click(el)
+                    done.append(f"clicked {el['kind']} '{el['name'][:60]}'")
                 else:
-                    el.fill(a.text, timeout=5000)
-                    if presses_enter(items[a.n]):
-                        el.press("Enter")
-                    done.append(f"typed '{a.text}' into {items[a.n]['kind']} '{items[a.n]['name'][:40]}'")
-                self.b.page.wait_for_timeout(2500)
+                    self.b.type(el, a.text, presses_enter(el))
+                    done.append(f"typed '{a.text}' into {el['kind']} '{el['name'][:40]}'")
             if sum(not d.startswith("scrolled") for d in done[before:]) >= max_actions:  # this go's, not the last's
                 return f"That's {max_actions} steps in. Want me to carry on?"
         return "That's taking a lot of steps. Want me to carry on?"
@@ -291,7 +375,7 @@ class Steps:
 def main() -> None:
     import sys
 
-    from .browser import Browser
+    from .browser import Browser, PlaywrightBackend
     from .config import load_config
     from .lmstudio import LmStudio
 
@@ -299,7 +383,7 @@ def main() -> None:
     lm = LmStudio(cfg.llm)
     mode = sys.argv[1] if len(sys.argv) > 1 else "retry"
     b = Browser()
-    steps = Steps(b, lm, cfg.llm.model, mode)
+    steps = Steps(PlaywrightBackend(b), lm, cfg.llm.model, mode)
     request, done = "", []
     try:
         while (line := input("> ").strip()).lower() not in ("quit", "exit", "q"):

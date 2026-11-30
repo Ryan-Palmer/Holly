@@ -12,7 +12,7 @@ from tests.browser_cases import page
     ("Submit", ""), ("Save", ""), ("Complete your order", ""), ("Proceed to checkout", ""), ("Book now", ""),
     ("Sign out", ""), ("Delete", ""), ("Send", ""), ("Basket", "https://shop.example/checkout"),
     ("Your details", "https://shop.example/account/details"), ("Get it", "https://x.example/setup.exe"),
-    ("£3.25", ""), ("£500", ""), ("$20", ""), ("15 pounds", ""),  # Wikipedia's donation banner
+    ("£3.25", ""), ("£500", ""), ("$20", ""), ("15 pounds", ""), ("Give £2.75", ""),  # Wikipedia's banner
 ])
 def test_risky_things_are_never_offered(name, href):
     assert bs.risky({"kind": "button", "name": name, "href": href})
@@ -81,3 +81,7 @@ def test_only_a_search_box_gets_enter():
     """In a form Enter is Submit, which would get round the filter on the Submit button."""
     assert bs.presses_enter({"kind": "search box", "name": "Search iPlayer"})
     assert not bs.presses_enter({"kind": "text box", "name": "Your message"})
+
+
+def test_an_amount_in_a_headline_link_is_fine():
+    assert not bs.risky({"kind": "link", "name": "Ajax programme costs to rise to more than £8bn", "href": ""})

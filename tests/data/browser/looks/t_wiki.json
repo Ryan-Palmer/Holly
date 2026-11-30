@@ -1,0 +1,906 @@
+{
+ "title": "Keswick, Cumbria - Wikipedia",
+ "url": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+ "elements": [
+  {
+   "n": 0,
+   "kind": "search box",
+   "name": "Search Wikipedia",
+   "href": "",
+   "type": "search",
+   "autocomplete": "off",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 1,
+   "kind": "button",
+   "name": "Search",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 2,
+   "kind": "link",
+   "name": "Donate",
+   "href": "https://donate.wikimedia.org/?wmf_source=donate&wmf_medium=sidebar&wmf_campaign=en.wikipedia.org&uselang=en",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 3,
+   "kind": "link",
+   "name": "Create account",
+   "href": "https://en.wikipedia.org/w/index.php?title=Special:CreateAccount&returnto=Keswick%2C+Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 4,
+   "kind": "link",
+   "name": "Log in",
+   "href": "https://en.wikipedia.org/w/index.php?title=Special:UserLogin&returnto=Keswick%2C+Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 5,
+   "kind": "button",
+   "name": "Hide Contents",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 6,
+   "kind": "link",
+   "name": "Article",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 7,
+   "kind": "link",
+   "name": "Talk",
+   "href": "https://en.wikipedia.org/wiki/Talk:Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 8,
+   "kind": "link",
+   "name": "Read",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 9,
+   "kind": "link",
+   "name": "Edit",
+   "href": "https://en.wikipedia.org/w/index.php?title=Keswick,_Cumbria&action=edit",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 10,
+   "kind": "link",
+   "name": "View history",
+   "href": "https://en.wikipedia.org/w/index.php?title=Keswick,_Cumbria&action=history",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 11,
+   "kind": "link",
+   "name": "Save",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 12,
+   "kind": "button",
+   "name": "Hide Appearance",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 13,
+   "kind": "link",
+   "name": "(Top)",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 14,
+   "kind": "link",
+   "name": "Coordinates",
+   "href": "https://en.wikipedia.org/wiki/Geographic_coordinate_system",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 15,
+   "kind": "link",
+   "name": "54°36′03″N 3°08′15″W",
+   "href": "https://geohack.toolforge.org/geohack.php?pagename=Keswick,_Cumbria&params=54.6008_N_3.1375_W_region:GB_type:city(4658)",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 16,
+   "kind": "link",
+   "name": "This is a featured article. Click here for more information.",
+   "href": "https://en.wikipedia.org/wiki/Wikipedia:Featured_articles*",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 17,
+   "kind": "link",
+   "name": "Toponymy",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 18,
+   "kind": "link",
+   "name": "/ˈkɛzɪk/",
+   "href": "https://en.wikipedia.org/wiki/Help:IPA/English",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 19,
+   "kind": "link",
+   "name": "KEZ-ik",
+   "href": "https://en.wikipedia.org/wiki/Help:Pronunciation_respelling_key",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 20,
+   "kind": "link",
+   "name": "market town",
+   "href": "https://en.wikipedia.org/wiki/Market_town",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 21,
+   "kind": "link",
+   "name": "civil parish",
+   "href": "https://en.wikipedia.org/wiki/Civil_parish",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 22,
+   "kind": "button",
+   "name": "Toggle History subsection",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 23,
+   "kind": "link",
+   "name": "History",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 24,
+   "kind": "link",
+   "name": "Lake District National Park",
+   "href": "https://en.wikipedia.org/wiki/Lake_District_National_Park",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 25,
+   "kind": "button",
+   "name": "Toggle Governance subsection",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 26,
+   "kind": "link",
+   "name": "Governance",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 27,
+   "kind": "link",
+   "name": "Derwentwater",
+   "href": "https://en.wikipedia.org/wiki/Derwentwater",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 28,
+   "kind": "link",
+   "name": "Bassenthwaite Lake",
+   "href": "https://en.wikipedia.org/wiki/Bassenthwaite_Lake",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 29,
+   "kind": "link",
+   "name": "Geography",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 30,
+   "kind": "link",
+   "name": "2021 census",
+   "href": "https://en.wikipedia.org/wiki/2021%E2%80%932022_United_Kingdom_censuses",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 31,
+   "kind": "link",
+   "name": "Demography",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 32,
+   "kind": "button",
+   "name": "Toggle Landmarks subsection",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 33,
+   "kind": "link",
+   "name": "Landmarks",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 34,
+   "kind": "link",
+   "name": "prehistoric occupation",
+   "href": "https://en.wikipedia.org/wiki/Prehistoric_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 35,
+   "kind": "link",
+   "name": "Education",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 36,
+   "kind": "link",
+   "name": "Edward I of England",
+   "href": "https://en.wikipedia.org/wiki/Edward_I_of_England",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 37,
+   "kind": "link",
+   "name": "charter",
+   "href": "https://en.wikipedia.org/wiki/Market_charter",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 38,
+   "kind": "link",
+   "name": "Health",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 39,
+   "kind": "button",
+   "name": "Toggle Transport subsection",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 40,
+   "kind": "link",
+   "name": "Transport",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 41,
+   "kind": "link",
+   "name": "mining area",
+   "href": "https://en.wikipedia.org/wiki/Coal_mining_in_the_United_Kingdom",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 42,
+   "kind": "button",
+   "name": "Toggle Culture subsection",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 43,
+   "kind": "link",
+   "name": "Culture",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 44,
+   "kind": "link",
+   "name": "Moot Hall",
+   "href": "https://en.wikipedia.org/wiki/Moot_Hall,_Keswick",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 45,
+   "kind": "link",
+   "name": "Theatre by the Lake",
+   "href": "https://en.wikipedia.org/wiki/Theatre_by_the_Lake",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 46,
+   "kind": "link",
+   "name": "Media",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 47,
+   "kind": "link",
+   "name": "Keswick Museum and Art Gallery",
+   "href": "https://en.wikipedia.org/wiki/Keswick_Museum_and_Art_Gallery",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 48,
+   "kind": "link",
+   "name": "Sport",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 49,
+   "kind": "link",
+   "name": "Keswick Convention",
+   "href": "https://en.wikipedia.org/wiki/Keswick_Convention",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 50,
+   "kind": "link",
+   "name": "Fitz Park",
+   "href": "https://en.wikipedia.org/wiki/Fitz_Park",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 51,
+   "kind": "link",
+   "name": "Notes",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 52,
+   "kind": "link",
+   "name": "Evangelical",
+   "href": "https://en.wikipedia.org/wiki/Evangelical",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 53,
+   "kind": "button",
+   "name": "Toggle References subsection",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 54,
+   "kind": "link",
+   "name": "References",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 55,
+   "kind": "button",
+   "name": "Show in full screen",
+   "href": "",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 56,
+   "kind": "link",
+   "name": "External links",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 57,
+   "kind": "link",
+   "name": "Samuel Taylor Coleridge",
+   "href": "https://en.wikipedia.org/wiki/Samuel_Taylor_Coleridge",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 58,
+   "kind": "link",
+   "name": "William Wordsworth",
+   "href": "https://en.wikipedia.org/wiki/William_Wordsworth",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 59,
+   "kind": "link",
+   "name": "Robert Southey",
+   "href": "https://en.wikipedia.org/wiki/Robert_Southey",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 60,
+   "kind": "link",
+   "name": "Lake Poet",
+   "href": "https://en.wikipedia.org/wiki/Lake_Poet",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 61,
+   "kind": "link",
+   "name": "Grasmere",
+   "href": "https://en.wikipedia.org/wiki/Grasmere_(village)",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 62,
+   "kind": "link",
+   "name": "Keswick is located in Cumbria",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 63,
+   "kind": "link",
+   "name": "Hardwicke Rawnsley",
+   "href": "https://en.wikipedia.org/wiki/Hardwicke_Rawnsley",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 64,
+   "kind": "link",
+   "name": "Crosthwaite parish",
+   "href": "https://en.wikipedia.org/wiki/St_Kentigern's_Church,_Crosthwaite",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 65,
+   "kind": "link",
+   "name": "National Trust",
+   "href": "https://en.wikipedia.org/wiki/National_Trust",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 66,
+   "kind": "link",
+   "name": "Map credit",
+   "href": "https://en.wikipedia.org/wiki/File:Cumbria_UK_location_map.svg",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 67,
+   "kind": "link",
+   "name": "edit",
+   "href": "https://en.wikipedia.org/w/index.php?title=Keswick,_Cumbria&action=edit&section=1",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 68,
+   "kind": "link",
+   "name": "Cumbria",
+   "href": "https://en.wikipedia.org/wiki/Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 69,
+   "kind": "link",
+   "name": "[3]",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 70,
+   "kind": "link",
+   "name": "[1]",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 71,
+   "kind": "link",
+   "name": "[a]",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 72,
+   "kind": "link",
+   "name": "Old English",
+   "href": "https://en.wikipedia.org/wiki/Old_English",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 73,
+   "kind": "link",
+   "name": "OS grid reference",
+   "href": "https://en.wikipedia.org/wiki/Ordnance_Survey_National_Grid",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 74,
+   "kind": "link",
+   "name": "NY270233",
+   "href": "http://streetmap.co.uk/grid/327000_523300_120",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": false
+  },
+  {
+   "n": 75,
+   "kind": "link",
+   "name": "Civil parish",
+   "href": "https://en.wikipedia.org/wiki/Civil_parish",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 76,
+   "kind": "link",
+   "name": "[2]",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 77,
+   "kind": "link",
+   "name": "Unitary authority",
+   "href": "https://en.wikipedia.org/wiki/Districts_of_England",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 78,
+   "kind": "link",
+   "name": "Cumberland",
+   "href": "https://en.wikipedia.org/wiki/Cumberland_(unitary_authority)",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 79,
+   "kind": "link",
+   "name": "George T. Flom",
+   "href": "https://en.wikipedia.org/wiki/George_T._Flom",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 80,
+   "kind": "link",
+   "name": "University of Illinois Urbana-Champaign",
+   "href": "https://en.wikipedia.org/wiki/University_of_Illinois_Urbana-Champaign",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 81,
+   "kind": "link",
+   "name": "Ceremonial county",
+   "href": "https://en.wikipedia.org/wiki/Ceremonial_counties_of_England",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 82,
+   "kind": "link",
+   "name": "Viking-settled areas",
+   "href": "https://en.wikipedia.org/wiki/Viking_expansion",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 83,
+   "kind": "link",
+   "name": "Region",
+   "href": "https://en.wikipedia.org/wiki/Regions_of_England",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 84,
+   "kind": "link",
+   "name": "North West",
+   "href": "https://en.wikipedia.org/wiki/North_West_England",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 85,
+   "kind": "link",
+   "name": "Saxon",
+   "href": "https://en.wikipedia.org/wiki/Anglo-Saxon_settlement_of_Britain",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 86,
+   "kind": "link",
+   "name": "Country",
+   "href": "https://en.wikipedia.org/wiki/Countries_of_the_United_Kingdom",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 87,
+   "kind": "link",
+   "name": "England",
+   "href": "https://en.wikipedia.org/wiki/England",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 88,
+   "kind": "link",
+   "name": "Norse",
+   "href": "https://en.wikipedia.org/wiki/Norse_activity_in_the_British_Isles",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  },
+  {
+   "n": 89,
+   "kind": "link",
+   "name": "[4]",
+   "href": "https://en.wikipedia.org/wiki/Keswick,_Cumbria",
+   "type": "",
+   "autocomplete": "",
+   "download": false,
+   "below": true
+  }
+ ]
+}

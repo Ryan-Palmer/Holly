@@ -258,12 +258,20 @@ class LmStudio:
         return text
 
     def ask_sure(self, system: str, user: str, model: str | None = None, max_tokens: int = 60,
-                 reasoning: str = "none") -> tuple[str, float | None]:
+                 reasoning: str = "none", image: bytes | None = None) -> tuple[str, float | None]:
         """A reply at temperature 0, and how sure the model was of its first line: the chance
         of every token in it, together (from LM Studio's logprobs; None without them). For an
         answer like "CLICK 12", where the first word alone says little, and Gemma writes a
-        number a digit at a time. Blocking: call from a worker thread."""
+        number a digit at a time. `image`: a JPEG or PNG shown with the question, for a model
+        that sees (Gemma 4 does). Blocking: call from a worker thread."""
         args = self._side_args(system, user, model, max_tokens, 0.0, reasoning)
+        if image:
+            import base64
+
+            kind = "jpeg" if image[:2] == b"\xff\xd8" else "png"
+            url = f"data:image/{kind};base64,{base64.b64encode(image).decode()}"
+            args["messages"][-1]["content"] = [{"type": "image_url", "image_url": {"url": url}},
+                                               {"type": "text", "text": user}]
         try:
             reply = self.openai.chat.completions.create(**args, logprobs=True)
         except Exception:
