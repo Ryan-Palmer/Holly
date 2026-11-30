@@ -36,6 +36,8 @@ def cfg(tmp_path):
         # The browser tool with a canned browser: no test opens the real link's port (each Holly
         # tried, and after the first, waited for a port already taken).
         browser=dataclasses.replace(c.browser, listen=False),
+        # The monitor page never opens in your browser: the test that starts one only reads it.
+        monitor=dataclasses.replace(c.monitor, open=False),
     )
 
 

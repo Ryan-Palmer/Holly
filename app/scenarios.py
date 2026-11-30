@@ -102,7 +102,8 @@ def quiet_config(tmp: Path, cfg: Config | None = None, spotify: bool = False) ->
         research=dataclasses.replace(cfg.research, dir=tmp / "research"),
         status=dataclasses.replace(cfg.status, file=tmp / "status.json"),
         spotify=dataclasses.replace(cfg.spotify, enabled=spotify and cfg.spotify.enabled),
-        browser=dataclasses.replace(cfg.browser, listen=False))  # the tool, with a canned browser
+        browser=dataclasses.replace(cfg.browser, listen=False),  # the tool, with a canned browser
+        monitor=dataclasses.replace(cfg.monitor, enabled=False))  # no monitor page for an eval's Holly
 
 
 # The web the evals' Holly gets: canned (app/canned_web.py), the same every run and no searches
