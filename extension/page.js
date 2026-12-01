@@ -109,7 +109,9 @@ globalThis.holly = (() => {
         seen.add(key);
         const item = {el, kind: k, name: n, href, type: (el.getAttribute('type') || '').toLowerCase(),
                       autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(),
-                      download: el.hasAttribute('download'), below: r.top > innerHeight, top: r.top, left: r.left};
+                      download: el.hasAttribute('download'), below: r.top > innerHeight, top: r.top, left: r.left,
+                      // opens another tab: Holly's own page doesn't move, so his check on a link skips it
+                      ...(el.target === '_blank' ? {target: '_blank'} : {})};
         (item.below ? below : shown).push(item);
       }
       const order = (a, b) => (Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left);
@@ -194,6 +196,7 @@ globalThis.holly = (() => {
       if (!el) throw new Error('that box has gone from the page');
       el.scrollIntoView({block: 'center'});
       note('typing "' + words.slice(0, 60) + '"');
+      el.setAttribute('data-holly-typed', '1');  // state(): words he typed, lost if the tab closes
       el.focus();
       if (el.isContentEditable) {
         el.textContent = words;
@@ -233,7 +236,27 @@ globalThis.holly = (() => {
       if (!best) return {found: false};
       holder.setAttribute('data-holly-video', '1');
       return {found: true, playing: !best.paused && !best.ended && best.readyState > 2, muted: best.muted,
-              fullscreen: !!document.fullscreenElement, seconds: Math.round(best.currentTime)};
+              fullscreen: !!document.fullscreenElement, seconds: Math.round(best.currentTime),
+              volume: Math.round(best.volume * 100)};
+    },
+
+    // Where the page is scrolled to, and whether anything typed into it would be lost if it closed:
+    // what Holly checks after a scroll, and before closing the tab. A search box doesn't count.
+    state() {
+      // Only boxes Holly typed into (type() marks them), or the one the crew have the cursor in: a box
+      // the page's own scripts filled in isn't anyone's typing.
+      const focused = document.activeElement;
+      const typed = queryAll('input, textarea, [contenteditable=true]').some(el => {
+        if (!el.hasAttribute('data-holly-typed') && el !== focused) return false;
+        if (kindOf(el) !== 'text box') return false;
+        if (el.isContentEditable) return (el.innerText || '').trim() !== '';
+        const type = (el.getAttribute('type') || 'text').toLowerCase();
+        if (el.tagName === 'INPUT' && !['text', 'email', 'url', 'tel', 'number', ''].includes(type)) return false;
+        return el.value !== el.defaultValue;
+      });
+      const doc = document.scrollingElement || document.documentElement;
+      return {y: Math.round(window.scrollY), height: Math.round(doc.scrollHeight),
+              viewport: Math.round(window.innerHeight), unsaved: typed};
     },
 
     // Brings the video into view, centred, as you'd scroll to it yourself.
@@ -286,7 +309,7 @@ globalThis.holly = (() => {
       if (which === 'mute') v.muted = true;
       else if (which === 'unmute') v.muted = false;
       else {
-        v.muted = false;
+        if (which === 'up') v.muted = false;  // turned down, a muted video stays muted: not made louder
         v.volume = Math.min(1, Math.max(0.05, v.volume + (which === 'up' ? 0.2 : -0.2)));
       }
       note(which === 'mute' ? 'muted' : 'volume ' + Math.round(v.volume * 100));

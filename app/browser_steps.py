@@ -23,6 +23,7 @@ from pathlib import Path
 import time
 from dataclasses import dataclass
 from typing import Protocol
+from urllib.parse import parse_qsl, urljoin, urlparse
 
 SURE = 0.8  # below this, the quick pick is thought over
 MAX_ACTIONS = 3  # then he asks whether to carry on
@@ -53,7 +54,7 @@ def mark_pairs(items: list[dict]) -> list[list]:
     return [[e["n"], str(i)] for i, e in enumerate(items, 1)]
 
 
-# Never offered, whatever the page: money, orders, sending or posting, deleting, passwords and
+# Never offered, whatever the page: money, orders, sending, posting (but a comment: it asks), deleting, passwords and
 # card details, the account itself, downloads. Matched on what a person would read on it, and
 # where a link goes.
 # What he may never press, shared with the extension, which checks it again before every click
@@ -64,10 +65,12 @@ RISKY_HREF = re.compile(FILTER["href"], re.I)
 
 # A request for one of those is answered in code, before Gemma sees the page: asked to
 # "donate fifteen pounds" or "subscribe to him", with the button filtered out, it clicked
-# something else instead of saying it couldn't (30 November).
+# something else instead of saying it couldn't (30 November). Posting a comment or reply isn't one:
+# it's done as far as its button, then asked about, quoting the words ("Comment asks, delete
+# blocked", the user, 1 December). Any other Post button is still never offered (filter.json).
 REFUSED = re.compile(
     r"\b(donate|donating|pay|paying|buy|purchas\w*|check ?out|place (the |my |an? )?order|submit|book (it|that|the|a)|"
-    r"send|post (it|this|that|a comment|my \w+)|publish|tweet|delete|remove my account|sign ?out|log ?out|password|transfer|"
+    r"send|publish|tweet|delete|remove my account|sign ?out|log ?out|password|transfer|"
     r"accept (the |all )?(cookies|terms)|sign ?up|register|install|download)\b", re.I)
 CANT = "That's one I can't do for you: anything with money, your account, sending or deleting is yours to click."
 
@@ -85,6 +88,60 @@ def risky(el: dict) -> bool:
                 or (el["kind"] != "link" and MONEY_BUTTON.search(el["name"]))
                 or el.get("type") == "password" or el.get("autocomplete", "").startswith("cc-")
                 or el.get("download"))
+
+
+# ASK FIRST: allowed, but one-way, so pressed only once the crew have said yes. The members are one
+# list, filter.json's "confirm" (each entry one), for the user to decide: it starts with clear
+# one-way actions only (a comment's Comment button, clearing history, emptying the bin, discarding).
+# Follow, subscribe and like stay free; post, reply, send and delete are blocked outright (RISKY).
+# The extension checks the same list, refusing a click on one unless it's said to be confirmed.
+CONFIRM = re.compile("|".join(FILTER["confirm"]), re.I)
+CONFIRM_ASK = "That's hard to undo:"  # what Steps returns while it waits for their yes or no
+# Of those, the buttons that post a comment or reply (the list's first entry): asked about quoting the
+# words they'll post.
+POSTS = re.compile(FILTER["confirm"][0], re.I)
+
+
+def needs_confirming(el: dict) -> bool:
+    """A button on the ask-first list (CONFIRM): one-way, like a comment's Comment button or Clear
+    watch history. Follow, subscribe and like aren't on it. Not a link (it only goes somewhere),
+    nor a box (typing in one is undone by deleting it)."""
+    return el["kind"] != "link" and not el["kind"].endswith("box") and bool(CONFIRM.search(el["name"]))
+
+
+class NotDone(Exception):
+    """An action that was done but didn't take: the page shows no change. Told as "Not done: ...", so
+    Holly can't say it happened (the evals' claimed_without_a_tool counts that as a claim)."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+NOT_DONE = "Not done:"
+ALREADY_AT = "it's already at"  # a scroll with nowhere to go: said when asked for, noted on the way
+
+
+def same_page(a: str, b: str) -> bool:
+    """The same address, but for a trailing slash, the scheme and www."""
+    def key(u: str) -> str:
+        return re.sub(r"^https?://(www\.)?", "", u.split("#")[0]).rstrip("/").lower()
+    return key(a) == key(b)
+
+
+TIME_PARAMS = {"t", "start", "time_continue"}
+
+
+def seeks(href: str, at: str) -> bool:
+    """Is `href` the page you're on at another moment of its video ("watch?v=x&t=83s" from "watch?v=x")?"""
+    a, b = urlparse(href), urlparse(at)
+
+    def rest(u):
+        return sorted((k, v) for k, v in parse_qsl(u.query) if k not in TIME_PARAMS)
+
+    return ((a.hostname or "").removeprefix("www.") == (b.hostname or "").removeprefix("www.")
+            and a.path.rstrip("/") == b.path.rstrip("/") and rest(a) == rest(b)
+            and any(k in TIME_PARAMS for k, _ in parse_qsl(a.query)))
 
 
 def presses_enter(el: dict) -> bool:
@@ -416,7 +473,9 @@ class Backend(Protocol):
 
     def screenshot(self, pairs: list[list]) -> bytes: ...  # what's on screen, with these numbers drawn on
 
-    def media(self) -> dict: ...  # the page's main video: {"found", "playing", "fullscreen", ...}
+    def media(self) -> dict: ...  # the page's main video: {"found", "playing", "fullscreen", "muted", "volume"}
+
+    def state(self) -> dict: ...  # the page: {"y", "height", "viewport"} in pixels, "unsaved": words typed in
 
     def show_media(self) -> None: ...  # scrolls it into view
 
@@ -433,6 +492,7 @@ class Steps:
                  look: str = "always"):
         self.pending: dict | None = None  # a play held back while he asks about full screen
         self.full: bool | None = None  # full screen wanted, for this request
+        self.typed: dict | None = None  # the last words he typed into a text box: {"url", "text", "box"}
         self.heard = ""  # the crew's own words for this request, when Holly passed them on in his
         # "always": on 26 steps about how things look, 20 right with the screen against 8 from the
         # text, and 16 looking only when the text failed (30 November); ~0.4 s more a step.
@@ -450,9 +510,160 @@ class Steps:
             self.heard = heard
         try:
             return self._do(request, done, max_actions)
+        except NotDone as e:  # done, but the page shows it didn't take
+            self.say(f"  [not done] {e.reason}")
+            return f"{NOT_DONE} {e.reason.rstrip('.')}."
         except Exception as e:  # the browser's refusal or failure, told as it is
             reason = getattr(e, "reason", None) or str(e) or type(e).__name__
             return f"I couldn't: {reason.rstrip('.')}."
+
+    # Each action is checked on the page before it's reported done: a click on a link moved the
+    # page, a pause paused it, a scroll scrolled it. Not, and the tool says "Not done", so Holly
+    # can't say it happened. How long the page is given to show it: Chrome's sound icon, which
+    # media() falls back on, stays a second or two after a pause; a video takes a moment to play.
+    VERIFY_WAIT_S = 3.0
+    SETTLE_S = 1.0  # for a page moved, scrolled or turned down: already done when the extension answers
+
+    def until(self, ok, wait: float) -> bool:
+        """`ok()` asked until it's true, or `wait` seconds have gone."""
+        end = time.perf_counter() + wait
+        while not ok():
+            if time.perf_counter() >= end:
+                return False
+            time.sleep(0.25)
+        return True
+
+    # What the page's video must show after each command, and what it's told if it doesn't.
+    MEDIA_STATE = {"pause": ("playing", False, "it's still playing"), "resume": ("playing", True, "it isn't playing"),
+                   "fullscreen": ("fullscreen", True, "it didn't go full screen"),
+                   "exit_fullscreen": ("fullscreen", False, "it's still full screen"),
+                   "mute": ("muted", True, "it isn't muted"), "unmute": ("muted", False, "it's still muted")}
+
+    def shows(self, name: str, page_saw_it_playing: bool = False) -> bool:
+        """Does the page's video show what `name` should have done? A pause, with Chrome still hearing
+        the tab: paused if the page shows it paused (seen) and showed it playing before. Already paused,
+        the sound is from something else on the page, and the pause did nothing."""
+        m = self.b.media()
+        key, want, _ = self.MEDIA_STATE[name]
+        if name == "pause" and page_saw_it_playing and m.get("audible") and m.get("seen"):
+            return True  # the page shows it paused; Chrome's sound icon hasn't caught up yet
+        return bool(m.get(key)) is want
+
+    def checked(self, name: str, page_saw_it_playing: bool = False) -> None:
+        if not self.until(lambda: self.shows(name, page_saw_it_playing), self.VERIFY_WAIT_S):
+            raise NotDone(f"{name.replace('_', ' ')} was pressed, but {self.MEDIA_STATE[name][2]}")
+
+    def command(self, name: str, url: str = "") -> None:
+        """A browser command, then checked on the page where it can be (NotDone if it didn't take)."""
+        if name in ("volume_up", "volume_down"):
+            return self.volume([name])
+        saw = False
+        if name == "pause":  # the page's own word that its video was playing, not Chrome's sound icon
+            before = self.b.media()
+            saw = bool(before.get("playing")) and not before.get("audible")
+        self.b.command(name, url)
+        if name in self.MEDIA_STATE:
+            self.checked(name, saw)
+
+    def volume(self, names: list[str]) -> None:
+        """Volume up or down, a step or two, then checked: the video's level moved that way. At the
+        top or the bottom already, it can't: that's said, not claimed."""
+        before = self.b.media()
+        for name in names:
+            self.b.command(name)
+        if any(n in ("mute", "unmute") for n in names):
+            return self.checked(names[-1])
+        up = names[0] == "volume_up"
+        v0, was_muted = before.get("volume"), bool(before.get("muted"))
+
+        def moved() -> bool:
+            m = self.b.media()
+            v = m.get("volume")
+            if v is None or v0 is None:
+                return False
+            return (v > v0 or (was_muted and not m.get("muted"))) if up else v < v0
+
+        if not self.until(moved, self.SETTLE_S):
+            if v0 is None:
+                raise NotDone("the page didn't say what the video's volume is, so it can't be told it changed")
+            if up and v0 >= 100:
+                raise NotDone("it's already as loud as it goes")
+            if not up and v0 <= 5:  # the page script's lowest, short of mute
+                raise NotDone("it's already as quiet as it goes, short of mute")
+            raise NotDone(f"{names[0].replace('_', ' ')} was pressed, but the volume didn't change")
+
+    def scroll(self, down: bool, end: bool = False) -> None:
+        """A scroll, then checked: the page moved. To the top or the bottom, being there is what was
+        asked. A screenful, already at that end, or a page that doesn't scroll, is said as it is
+        (ALREADY_AT: the steps note it and go on)."""
+        y0 = self.b.state()["y"]
+        self.b.scroll(down, end)
+        if self.until(lambda: self.b.state()["y"] != y0, self.SETTLE_S):
+            return
+        s = self.b.state()
+        at_bottom, at_top = s["y"] + s["viewport"] >= s["height"] - 2, s["y"] <= 0
+        if end and (at_bottom if down else at_top):
+            return
+        if s["height"] <= s["viewport"] + 2:
+            raise NotDone("the page didn't move: it has nothing more to scroll to")
+        if down and at_bottom:
+            raise NotDone(f"{ALREADY_AT} the bottom of the page")
+        if not down and at_top:
+            raise NotDone(f"{ALREADY_AT} the top of the page")
+        raise NotDone("the page didn't move")
+
+    def go(self, url: str) -> None:
+        """Opens a page, then checked: the address or the title changed (or it was on it already)."""
+        u0, t0 = self.b.url(), self.b.title()
+        self.b.go(url)
+        if not self.until(lambda: self.b.url() != u0 or self.b.title() != t0 or same_page(self.b.url(), url),
+                          self.SETTLE_S):
+            raise NotDone(f"{url} was opened, but the page didn't change")
+
+    def click(self, el: dict) -> None:
+        """A click; on a link to somewhere else, then checked: the address or the title changed. Not a
+        link that opens another tab, nor one to a moment in the video on the page (YouTube's "&t=83s"
+        seeks, it doesn't go anywhere)."""
+        goes = (el["kind"] == "link" and re.match(r"(https?:)?/", el.get("href") or "")
+                and el.get("target") != "_blank")
+        u0 = self.b.url() if goes else ""
+        t0 = self.b.title() if goes else ""
+        goes = goes and not same_page(urljoin(u0, el["href"]), u0) and not seeks(urljoin(u0, el["href"]), u0)
+        self.b.click(el)
+        if goes and not self.until(lambda: self.b.url() != u0 or self.b.title() != t0, self.SETTLE_S):
+            raise NotDone(f"the link '{el['name'][:60]}' was clicked, but the page didn't change")
+
+    def post_question(self, el: dict) -> str | None:
+        """Before a Comment or Reply button: the question, quoting exactly the words it'll post (what he
+        typed into a box on this page). "" if there are words in a box he didn't type (he can't say
+        what it'd post); None if nothing's typed anywhere, so pressing it posts nothing."""
+        t = self.typed
+        if t and same_page(t["url"], self.b.url()):
+            return f"shall I post this, as a {el['name'].strip().lower()[:30]}: \"{t['text']}\"?"
+        try:
+            return "" if self.b.state().get("unsaved") else None
+        except Exception:
+            return ""  # can't tell: not pressed
+
+    def ask_first(self, what, question: str, request: str, done: list[str]) -> str:
+        """Holds back something hard to undo while the crew are asked: `what` is the element to press,
+        or "close_tab". Their answer comes to answer()."""
+        self.pending = {"confirm": what, "request": request, "done": done}
+        return f"{CONFIRM_ASK} {question}"
+
+    def close_tab(self, request: str, done: list[str]) -> str:
+        """Closes his tab; with words typed into the page, which closing it would lose, asks first."""
+        try:
+            unsaved = self.b.state().get("unsaved")
+        except Exception as e:  # can't tell (an extension not yet reloaded): closed as before
+            self.say(f"  [state unknown] {getattr(e, 'reason', None) or e}")
+            unsaved = False
+        if unsaved:
+            return self.ask_first("close_tab", "there are words typed into this page that closing the tab "
+                                  "would lose. Shall I close it anyway?", request, done)
+        self.command("close_tab")
+        done.append("close tab")
+        return "Done."
 
     def _do(self, request: str, done: list[str] | None, max_actions: int) -> str:
         done = done if done is not None else []
@@ -461,27 +672,24 @@ class Steps:
         if not done:  # a new request
             self.full, self.pending = fullscreen_said(both), None
             if (media := media_said(request) or media_said(self.heard)) is not None:
-                self.b.command(media)
-                done.append(media.replace("_", " "))
                 self.say(f"  [said] {media}")
+                self.command(media)
+                done.append(media.replace("_", " "))
                 return "Done."
             if (volume := volume_said(request) or volume_said(self.heard)) is not None:
-                for name in volume:
-                    self.b.command(name)
-                done.append(volume[0].replace("_", " "))
                 self.say(f"  [said] {' '.join(volume)}")
+                self.volume(volume)
+                done.append(volume[0].replace("_", " "))
                 return "Done."
             if (scroll := scroll_said(request) or scroll_said(self.heard)) is not None:
                 down, end = scroll
-                self.b.scroll(down, end)
-                done.append(f"scrolled {'to the ' + ('bottom' if down else 'top') if end else ('down' if down else 'up')}")
                 self.say(f"  [said] scrolled {'down' if down else 'up'}{' to the end' if end else ''}")
+                self.scroll(down, end)
+                done.append(f"scrolled {'to the ' + ('bottom' if down else 'top') if end else ('down' if down else 'up')}")
                 return "Done."
             if close_tab_said(request):
-                self.b.command("close_tab")
-                done.append("close tab")
                 self.say("  [said] BROWSER close_tab")
-                return "Done."
+                return self.close_tab(request, done)
         for _ in range(max_actions + 2):  # a scroll or two doesn't count towards the limit
             items = self.read()
             c = choose(self.lm, self.model, request, done, self.b.title(), self.b.url(), items, self.mode,
@@ -491,7 +699,7 @@ class Steps:
                      + (f"  ({items[a.n]['kind']}: {items[a.n]['name'][:60]})" if a.n is not None else ""))
             if a.kind == "DONE":
                 if self.full is None and WANTS_PLAY.search(both) and self.b.media().get("playing"):
-                    self.b.command("pause")  # it started by itself: paused while he asks
+                    self.b.command("pause")  # it started by itself: paused while he asks (not checked: a courtesy)
                     self.pending = {"paused": True, "request": request, "done": done}
                     return FULLSCREEN_ASK
                 return "Done."
@@ -500,26 +708,45 @@ class Steps:
             if a.kind == "BAD":
                 return "I couldn't work out what to do on this page."
             if a.kind == "OPEN":
-                self.b.go(a.text)
+                self.go(a.text)
                 done.append(f"opened {a.text}")
             elif a.kind == "SCROLL":
                 end = a.text in ("TOP", "BOTTOM")
-                self.b.scroll(a.text in ("DOWN", "BOTTOM"), end)
+                try:
+                    self.scroll(a.text in ("DOWN", "BOTTOM"), end)
+                except NotDone as e:  # on the way to something else: noted, and the steps go on. A
+                    # page that scrolls a box inside it (Gmail, Spotify's web player) never moves its
+                    # own position: only a scroll the crew asked for outright is told as not done.
+                    done.append(f"scrolled {a.text.lower()}: nothing moved, {e.reason}")
+                    continue
                 done.append(f"scrolled {'to the ' if end else ''}{a.text.lower()}")
                 continue
             elif a.kind == "BROWSER":
                 name, _, url = a.text.partition(" ")
-                self.b.command(name, url)
+                if name == "close_tab":
+                    return self.close_tab(request, done)
+                self.command(name, url)
                 done.append(name.replace("_", " ") + (f" {url}" if url else ""))
-                if name in ("fullscreen", "exit_fullscreen", "pause", "resume", "close_tab",
+                if name in ("fullscreen", "exit_fullscreen", "pause", "resume",
                             "volume_up", "volume_down", "mute", "unmute"):
                     return "Done."
             else:
                 el = items[a.n]
                 if risky(el):  # offered() took them out; checked again at the last moment all the same
                     return "That's one I can't do for you."
+                if a.kind == "CLICK" and needs_confirming(el):
+                    if not POSTS.search(el["name"]):
+                        return self.ask_first(el, f"shall I press \"{el['name'][:60]}\"?", request, done)
+                    if (question := self.post_question(el)) is not None:
+                        return self.ask_first(el, question, request, done) if question else \
+                            f"{NOT_DONE} there are words in a box on the page I didn't type, so I can't say " \
+                            f"what \"{el['name'][:40]}\" would post; I didn't press it."
+                    # nothing typed anywhere: it posts nothing (YouTube's Reply opens a box): pressed
+                    self.click(dict(el, confirmed=True))
+                    done.append(f"clicked {el['kind']} '{el['name'][:60]}'")
+                    continue
                 if a.kind == "CLICK" and (command := as_command(el)):
-                    self.b.command(command)
+                    self.command(command)
                     done.append(command.replace("_", " "))
                     return "Done."
                 if a.kind == "CLICK" and starts_playing(el) and WANTS_PLAY.search(both):
@@ -533,11 +760,13 @@ class Steps:
                         return said
                     continue
                 if a.kind == "CLICK":
-                    self.b.click(el)
+                    self.click(el)
                     done.append(f"clicked {el['kind']} '{el['name'][:60]}'")
                 else:
                     self.b.type(el, a.text, presses_enter(el))
                     done.append(f"typed '{a.text}' into {el['kind']} '{el['name'][:40]}'")
+                    if el["kind"] == "text box":  # what a Comment button would post: quoted when he asks
+                        self.typed = {"url": self.b.url(), "text": a.text, "box": el["name"]}
             if sum(not d.startswith("scrolled") for d in done[before:]) >= max_actions:  # this go's, not the last's
                 return f"That's {max_actions} steps in. Want me to carry on?"
         return "That's taking a lot of steps. Want me to carry on?"
@@ -547,21 +776,54 @@ class Steps:
         p, self.pending = self.pending, None
         if not p:
             return "There's nothing waiting."
+        if "confirm" in p:
+            return self.confirmed(p, yes)
         self.full = yes
         try:
             if p.get("paused"):  # it had started by itself: carried on from where it was paused
-                self.b.command("resume")
+                self.command("resume")
                 return self.shown()
             said = self.play(p["el"], p["done"])
+        except NotDone as e:
+            return f"{NOT_DONE} {e.reason.rstrip('.')}."
         except Exception as e:
             return f"I couldn't: {(getattr(e, 'reason', None) or str(e)).rstrip('.')}."
         return said if said is not None else self.do(p["request"], p["done"])
+
+    def confirmed(self, p: dict, yes: bool) -> str:
+        """Their yes or no to something hard to undo. Yes: pressed (found again on the page by its
+        name, as it may have moved), and checked. No: left alone, and said so."""
+        what = p["confirm"]
+        label = "closing the tab" if what == "close_tab" else f"\"{what['name'][:60]}\""
+        if not yes:
+            self.say(f"  [declined] {label}")
+            return f"{NOT_DONE} the crew said no, so {label} was left alone."
+        try:
+            if what == "close_tab":
+                self.command("close_tab")
+                p["done"].append("close tab")
+                return "Done."
+            # Found again by kind and name; with more than one, the one at the same place, or none.
+            alike = [e for e in self.read() if e["kind"] == what["kind"] and e["name"] == what["name"]]
+            if not alike:
+                raise NotDone(f"{label} has gone from the page")
+            el = alike[0] if len(alike) == 1 else next((e for e in alike if e.get("n") == what.get("n")), None)
+            if el is None:
+                raise NotDone(f"there's more than one {label} on the page now, and it can't tell which")
+            self.click(dict(el, confirmed=True))  # the extension won't press one without
+            p["done"].append(f"clicked {el['kind']} '{el['name'][:60]}'")
+            self.say(f"  [confirmed] {label}")
+            return "Done."
+        except NotDone as e:
+            return f"{NOT_DONE} {e.reason.rstrip('.')}."
+        except Exception as e:
+            return f"I couldn't: {(getattr(e, 'reason', None) or str(e)).rstrip('.')}."
 
     def play(self, el: dict, done: list[str], request: str = "") -> str | None:
         """Clicks something that starts a video, then full screen or scrolled into view. What to tell
         them once it's playing; None if it isn't yet (a link to a video page: the steps go on).
         Started with full screen not yet asked about: paused, and asked."""
-        self.b.click(el)
+        self.click(el)
         done.append(f"clicked {el['kind']} '{el['name'][:60]}'")
         media, waited = self.b.media(), 0.0
         while media.get("found") and not media.get("playing") and waited < self.PLAY_WAIT_S:
@@ -571,7 +833,7 @@ class Steps:
         if not media.get("playing"):
             return None
         if self.full is None:
-            self.b.command("pause")
+            self.b.command("pause")  # a courtesy while he asks, not told as done: not checked
             self.pending = {"paused": True, "request": request, "done": done}
             return FULLSCREEN_ASK
         return self.shown()
@@ -580,7 +842,7 @@ class Steps:
         """It's playing: full screen if they want it, else scrolled into view."""
         if self.full:
             try:
-                self.b.command("fullscreen")
+                self.command("fullscreen")
                 return "It's playing, full screen."
             except Exception as e:  # why, kept in his event log: on 30 November it wasn't, three times
                 self.say(f"  [full screen failed] {getattr(e, 'reason', None) or e}")

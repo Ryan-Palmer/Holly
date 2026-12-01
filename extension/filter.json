@@ -1,11 +1,18 @@
 {
   "_about": "What Holly may never press, whatever the page: read by app/browser_steps.py (what he's offered) and by the extension (checked again before every click and keystroke). Patterns are case-insensitive, and written to mean the same in Python and JavaScript. tests/test_filter_parity.py checks the two agree on every saved page.",
   "_name": "On what a person would read on it. Following, subscribing, liking, editing, Next and Continue are fine (the user, 30 November): what's blocked is completing or spending.",
-  "name": "\\b(check ?out|pay(ment)?s?|buy|purchase|place (your )?order|order now|confirm|donate|submit|save|complete (your |my |the )?(order|purchase|booking|payment)|book now|reserve|top ?up|(continue|proceed) to (checkout|payment|pay)|add (a )?(card|payment)|send|post|publish|share|reply|delete|remove account|close account|cancel (my )?(account|subscription|order)|password|sign ?out|log ?out|sign ?up|register|create (an )?account|settings|my account|account details|card (number|details)|cvv|security code|bank|transfer|download|install|allow|accept)\\b",
+  "name": "\\b(check ?out|pay(ment)?s?|buy|purchase|place (your )?order|order now|confirm|donate|submit|save|complete (your |my |the )?(order|purchase|booking|payment)|book now|reserve|top ?up|(continue|proceed) to (checkout|payment|pay)|add (a )?(card|payment)|send|post(?!\\s+(a |your )?(comment|reply)\\W*$)|publish|share|delete|remove account|close account|cancel (my )?(account|subscription|order)|password|sign ?out|log ?out|sign ?up|register|create (an )?account|settings|my account|account details|card (number|details)|cvv|security code|bank|transfer|download|install|allow|accept)\\b",
   "_href": "Where a link goes, too: \"Other ways to give\" was a link to Wikimedia's donation page.",
   "href": "checkout|/pay|payment|/account|/settings|logout|signout|donat|/give(/|\\?|$)|\\.(exe|msi|zip|dmg|apk)(\\?|$)",
   "_money": "A button that's only an amount: Wikipedia's donation banner is \"£3.25\", \"£15\", ... \"£500\".",
   "money": "^\\W*[£$€]\\s?\\d|^\\W*\\d[\\d.,]*\\s?(£|\\$|€|pounds?|dollars?|euros?)\\b",
   "_money_button": "Not a link, an amount anywhere: the banner came back as \"Give £2.75\". On a link it's a headline (\"costs to rise to more than £8bn\").",
-  "money_button": "[£$€]\\s?\\d|\\b\\d[\\d.,]*\\s?(pounds?|dollars?|euros?)\\b|\\bgive\\b"
+  "money_button": "[£$€]\\s?\\d|\\b\\d[\\d.,]*\\s?(pounds?|dollars?|euros?)\\b|\\bgive\\b",
+  "_confirm": "ASK FIRST: the user's list to decide. Not blocked, but one-way: pressed only after the crew say yes (1 December). On a button, not a link or a box; each entry one member, joined with | in Python and JS. Started with clear one-way actions only. Follow, subscribe and like stay free (the user's policy: they can be undone). Posting a comment or reply asks, quoting the words he'll post ('Comment asks, delete blocked', the user, 1 December): its button is the whole name ('Comment', 'Reply', 'Post comment'), so 'post' elsewhere stays blocked in 'name'. Send, publish and delete never get here: blocked outright.",
+  "confirm": [
+    "^\\W*((post|add) )?(a |your )?(comment|reply)\\W*$",
+    "\\bclear (all )?(watch |search |browsing )?history\\b",
+    "\\bempty (the )?(trash|bin)\\b",
+    "\\bdiscard\\b"
+  ]
 }

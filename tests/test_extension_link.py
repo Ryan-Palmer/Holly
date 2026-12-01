@@ -34,7 +34,7 @@ const chrome = {
   action: {setBadgeText: noop, setBadgeBackgroundColor: noop},
 };
 const ctx = vm.createContext({chrome, WebSocket: FakeSocket, importScripts: noop, console,
-  fetch: () => new Promise(noop), hollyFilter: noop, setTimeout: noop, setInterval: noop, clearInterval: noop,
+  fetch: () => new Promise(noop), hollyFilter: noop, hollyConfirm: noop, setTimeout: noop, setInterval: noop, clearInterval: noop,
   URL, JSON, Promise, Error, String, Math, Date});
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), ctx);
 (async () => {

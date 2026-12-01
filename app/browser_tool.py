@@ -87,6 +87,21 @@ def yes_or_no(*texts: str) -> bool | None:
     return None
 
 
+# A yes or no to something one-way (Steps.ask_first): the whole reply, nothing else in it. Not "please"
+# or "ok" at the start of a request of its own ("Please turn it down" took for a yes would press
+# "Clear watch history"), nor full screen.
+_TAIL = r"(?:[\s,.!]+(?:please|thanks|thank you|holly|then|do it|go ahead|go on|leave it|don't|dont))*\W*$"
+BARE_YES = re.compile(r"^\W*(?:yes|yeah|yep|yup|sure|ok|okay|go on|go ahead|do it|press it|please do|yes please)"
+                      + _TAIL, re.I)
+BARE_NO = re.compile(r"^\W*(?:no|nope|nah|don't|dont|do not|leave it|not now|no thanks|cancel|don't do it)" + _TAIL,
+                     re.I)
+
+
+def bare_yes_or_no(text: str) -> bool | None:
+    text = HIS_NAME.sub("", text)
+    return True if BARE_YES.match(text) else False if BARE_NO.match(text) else None
+
+
 # A plain browser command: the whole sentence is the command, but for his name, "could you" and
 # "please". Said with the browser in use, his reply must call a tool (app/context.py): "Turn down
 # the video a bit" had him say "Done." and call nothing, 2 times in 8 (1 December). Anchored at
@@ -123,10 +138,16 @@ PAGE_THING = re.compile(r"\b(?:comment|video|channel|page|site|website|membershi
                         r"button|basket|this|that)\b", re.I)
 
 
+# A comment or reply to post: the browser asks first, quoting it. Asked to post a comment, he called
+# nothing and said "I've posted it", twice (1 December).
+COMMENT_ASKED = re.compile(r"\b(?:post|write|leave|add|put|type)\b[^.?!]{0,40}\b(?:comment|reply)\b", re.I)
+
+
 def needs_the_browser(said: str) -> bool:
     """Said with the browser in use, must his reply call a tool (app/context.py)? A plain command,
-    a question about what's on, or something the browser refuses about what's on the page."""
-    return (plain_command(said) or bool(ON_SCREEN_ASKED.search(said))
+    a question about what's on, a comment to post, or something the browser refuses about what's on
+    the page."""
+    return (plain_command(said) or bool(ON_SCREEN_ASKED.search(said)) or bool(COMMENT_ASKED.search(said))
             or (bs.refused(said) and bool(PAGE_THING.search(said))))
 
 
@@ -142,7 +163,7 @@ class BrowserTool(Tool):
         self.turn_number: int | None = None
         self.since = 0.0
         self.request, self.done = "", []
-        self.waiting = ""  # "fullscreen" or "carry on": what he last asked the crew
+        self.waiting = ""  # "fullscreen", "confirm" or "carry on": what he last asked the crew
         self.asked_turn: int | None = None  # the turn he asked it in
 
     async def run(self, args: dict, turn: Turn) -> str:
@@ -179,6 +200,9 @@ class BrowserTool(Tool):
         # Unless their words ask for something else too: "No, search for the news instead".
         if ON_SCREEN_ASKED.search(heard or said):
             return self.on_screen()
+        if self.waiting == "confirm" and self.steps.pending:
+            if (out := self.confirm_answer(said, heard)) is not None:
+                return out
         theirs = yes_or_no(heard) if heard else None
         if self.waiting and (self.asked_turn is not None and self.turn_number is not None
                              and self.turn_number - self.asked_turn > 1
@@ -197,6 +221,27 @@ class BrowserTool(Tool):
             out = self.steps.do(said, self.done, self.max_steps, heard=HIS_NAME.sub("", heard).strip())
         return self.result(out)
 
+    STILL_WAITING = ("Not done yet, still waiting on the crew: ask them yes or no, in a few words of your own, and "
+                     "stop there. Their answer goes back to this tool.")
+
+    def confirm_answer(self, said: str, heard: str) -> str | None:
+        """While something one-way waits on the crew's yes: what to tell him, or None when it's no longer
+        waiting (asked turns ago, or they've asked for something else), and this is a request of its own.
+        Only a bare yes or no counts, in the crew's own words (his, with none), said in a turn after the
+        question: "Please turn it down" isn't a yes; his own "yes", passed on the turn he asked, isn't
+        theirs. Anything else is asked again, not taken as a new request."""
+        words = heard or said
+        answer = bare_yes_or_no(words)
+        stale = (self.asked_turn is not None and self.turn_number is not None
+                 and self.turn_number - self.asked_turn > 1)
+        other = answer is None and (something_else(heard) or plain_command(heard) if heard else self.new_task(said))
+        if stale or other:
+            self.waiting, self.steps.pending = "", None
+            return None
+        if answer is None or (self.turn_number is not None and self.turn_number == self.asked_turn):
+            return self.STILL_WAITING
+        return self.result(self.steps.answer(answer))
+
     def new_task(self, said: str) -> bool:
         """Is `said`, the request the model passed on, something to do of its own (search, open,
         play...), not an answer to his question? The request he's asking about, sent again, is
@@ -213,12 +258,21 @@ class BrowserTool(Tool):
             self.waiting = "fullscreen"
             return ("The video's found, not playing: ask the crew whether they want it full screen, in a few "
                     "words of your own, and stop there. Their answer goes back to this tool.")
+        if out.startswith(bs.CONFIRM_ASK):
+            # Begins "Not done", as the evals' check for a claim reads it: he mustn't say it's done.
+            self.waiting = "confirm"
+            return (f"Not done yet, waiting on the crew: {out[len(bs.CONFIRM_ASK):].strip()} It's hard to undo, so "
+                    "ask them yes or no first, in a few words of your own, and stop there. Their answer goes back "
+                    "to this tool.")
+        if out.startswith(bs.NOT_DONE):
+            return (f"Not done: {out[len(bs.NOT_DONE):].strip()} Tell the crew, in a few words; don't say it "
+                    "happened.")
         if STEPS_IN.search(out):
             self.waiting = "carry on"
             return (f"Stopped after a few steps, on {self.where()}, not finished yet. Ask the crew whether to "
                     "carry on, in a few words; their answer goes back to this tool.")
         if out == bs.CANT:
-            return ("Not done: anything with money, their account, sending, posting or deleting is the crew's "
+            return ("Not done: anything with money, their account, sending or deleting is the crew's "
                     "to click, not yours. Tell them so, in a few words.")
         if out.startswith("I couldn't:"):
             return f"It didn't work: {out[len('I couldn' + chr(39) + 't:'):].strip()} Tell the crew, in a few words."

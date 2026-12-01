@@ -10,3 +10,11 @@ globalThis.hollyFilter = patterns => {
     || (el.kind !== 'link' && moneyButton.test(el.name || ''))
     || el.type === 'password' || (el.autocomplete || '').startsWith('cc-') || el.download);
 };
+
+// What he may press only once the crew have said yes: allowed, but one-way (filter.json's "confirm"
+// list: a comment's Comment button, clearing history). A button, not a link or a box. Python's
+// needs_confirming() is the same; the extension refuses a click on one unless Holly says it's confirmed.
+globalThis.hollyConfirm = patterns => {
+  const confirm = new RegExp(patterns.confirm.join('|'), 'i');
+  return el => Boolean(el.kind !== 'link' && !(el.kind || '').endsWith('box') && confirm.test(el.name || ''));
+};
