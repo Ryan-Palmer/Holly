@@ -523,7 +523,7 @@ class Archive:
             # keyword match and every close one went to the judge, however weak.
             fused = [i for i in rrf([[r[0] for r in rows], self._by_meaning(texts, n=cfg.fusion_pool)], cfg.rrf_k)
                      if i not in found]
-            if self.reranker:
+            if self.reranker and fused:
                 fused = self._reranked(f"{query} {question}".strip(), fused)
             kept = fused[:cfg.fused_entries]
             by_id = self.rows(kept)
@@ -605,12 +605,15 @@ class Archive:
         """What a search finds, and how the judge is shown it: (the hits, the entries
         as text, which days it's about, and the question with its days as dates)."""
         rows = self.search_rows(query, question=question)
+        days = sorted(days_in(f"{query} {question}", datetime.date.today()))
         if notes and self.cfg.quote_turns:  # the crew's own words behind the notes asked about
+            # A day asked about, only that day's: search keeps other days out on purpose.
+            on = {d.isoformat() for d in days}
             for i, r in self.cited_turns(notes, f"{query} {question}").items():
-                rows.setdefault(i, r)
+                if not on or (r[0] or "")[:10] in on:
+                    rows.setdefault(i, r)
         hits = list(rows.values())
         notes = citations.strip(notes)
-        days = sorted(days_in(f"{query} {question}", datetime.date.today()))
         if self.records and not days:  # a day asked about is about a conversation
             hits += self.records.search(query, question=question)
         if said:

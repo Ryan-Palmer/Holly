@@ -67,15 +67,20 @@ def test_hybrid_cuts_to_the_best_fused(cfg):
     assert len(a.search("boiler", on=dt.date(2026, 11, 20))) == 3
 
 
-def test_hybrid_puts_what_both_find_first(cfg):
-    a = Archive(recall_cfg(cfg, hybrid=True, embed_model="embedder", fused_entries=1, min_similarity=0.0),
-                Embedder(), "m")
-    a.add([entry(dt.datetime(2026, 11, 1, 9), "Boiler boiler boiler."),  # best by keyword alone
-           entry(dt.datetime(2026, 11, 2, 9), "The boiler engineer is coming to service the heating."),
-           entry(dt.datetime(2026, 11, 3, 9), "Jo's making lasagne.")])
-    hits = a.search("boiler engineer heating service", on=dt.date(2026, 11, 20))
-    assert [t for _, t in hits] == [entry(dt.datetime(2026, 11, 2, 9),
-                                          "The boiler engineer is coming to service the heating.")[1]]
+def test_hybrid_keeps_the_best_fused_not_the_best_by_keyword(cfg):
+    """By keyword, rows 1, 2, 3, best first; by meaning, 3 then 4. Fused, 3 (in both)
+    comes first and 1 second, so the two kept differ from the keyword search's top two."""
+    a = Archive(recall_cfg(cfg, hybrid=True, fused_entries=2), FakeLm(), "m")
+    rows = a.add([entry(dt.datetime(2026, 11, 1, 9), "Boiler boiler boiler boiler."),
+                  entry(dt.datetime(2026, 11, 2, 9), "Boiler boiler boiler, and a long line about other things."),
+                  entry(dt.datetime(2026, 11, 3, 9), "The boiler, and much else besides that went on that day."),
+                  entry(dt.datetime(2026, 11, 4, 9), "The heating engineer came.")])
+    a._by_meaning = lambda texts, among=None, n=None: [rows[2], rows[3]]
+    kept = a.search_rows("boiler", on=dt.date(2026, 11, 20))
+    assert list(kept) == [rows[2], rows[0]]
+    off = Archive(recall_cfg(cfg, max_entries=2, meaning_entries=0), FakeLm(), "m")
+    off._by_meaning = lambda texts, among=None, n=None: []
+    assert list(off.search_rows("boiler", on=dt.date(2026, 11, 20))) == [rows[0], rows[1]]  # by keyword alone
 
 
 def test_reranker_slot_reorders_the_fused(cfg):
@@ -205,6 +210,18 @@ def test_citations_survive_folds(cfg, tmp_path):
                                           "Saturday 28 November: Jo bringing fish pie [r4]"]
 
 
+def test_the_nightly_fold_cites(cfg, tmp_path):
+    """Background.compact, as he sleeps: the transcript labelled, the notes' labels made rows."""
+    from app.background import Background
+
+    c, a = fold_convo(cfg, tmp_path)
+    talk(c, dt.date(2026, 11, 24), [("The boiler's broken.", "Oh dear."), ("Jo rang.", "Nice.")])
+    lm = FakeLm(side=lambda s, u: "Lately:\nboiler broken [n1]")
+    assert asyncio.run(Background(cfg, c, lm, "m", None).compact(end=2))
+    assert "[n1] (said on" in lm.side_requests[0]["user"]
+    assert c.memory == f"Lately:\nboiler broken [r{a.count()}]"
+
+
 def test_unarchived_the_labels_go(cfg, tmp_path):
     c, a = fold_convo(cfg, tmp_path)
     talk(c, dt.date(2026, 11, 24), [("The boiler's broken.", "Oh dear.")])
@@ -234,6 +251,18 @@ def test_recall_fetches_the_turns_behind_a_note(cfg):
     assert "[Tue 24 Nov 14:02] Crew: The engineer comes Friday." in asked[0]
     assert "[r" not in asked[0]  # the notes, as the judge reads them, without their tags
     assert "Crew: Jo rang" not in asked[0]  # a note not asked about: its turn isn't fetched
+
+
+def test_a_day_asked_about_keeps_other_days_cited_turns_out(cfg):
+    asked = []
+    a = Archive(recall_cfg(cfg, quote_turns=True), FakeLm(side=lambda s, u: asked.append(u) or "ANSWER: Yes."), "m")
+    yesterday = dt.datetime.combine(dt.date.today() - dt.timedelta(days=1), dt.time(10))
+    long_ago = yesterday - dt.timedelta(days=9)
+    rows = a.add([(long_ago.isoformat(), "Crew: The engineer comes Friday.\nHolly: Noted."),
+                  (yesterday.isoformat(), "Crew: The boiler's fixed at last.\nHolly: Good.")])
+    notes = f"Lately:\nboiler service [r{rows[0]}]\nboiler fixed [r{rows[1]}]"
+    a.recall("boiler", "What did I say about the boiler yesterday?", notes=notes)
+    assert "fixed at last" in asked[0] and "engineer comes Friday" not in asked[0]
 
 
 def test_cited_turns_capped(cfg):
