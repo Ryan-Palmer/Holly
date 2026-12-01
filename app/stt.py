@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import re
 
 import numpy as np
@@ -47,24 +48,55 @@ class Transcriber:
         return "" if hallucinated(text, self.hotwords or "") else text
 
 
+def _like(word: str, name: str) -> bool:
+    """A word Whisper may have written for a hint name: "starbuck" for Starbug, "holley" for Holly,
+    "dwarfs" for dwarf, "t-rimmer" for Rimmer."""
+    word = word.strip("-")
+    return word == name or (len(name) > 3 and (difflib.SequenceMatcher(None, word, name).ratio() >= 0.8
+                                               or word.endswith(name) or word.rstrip("s") == name))
+
+
 def hallucinated(text: str, hotwords: str) -> bool:
     """Is `text` what Whisper writes for noise, not speech? Its stock lines, and, on a scrap of
-    choppy audio (the echo-cancelled mic), the names it was told to expect, reeled off: "Holly,
-    Kryten, Lister", "Rimmer, Kochanski, Cat, Red Dwarf, Starbug, Starbug" (30 November): three or
-    more names, not all the same one. One name, however often ("Holly? Holly!"), is someone calling
-    him; two ("Kryten, Lister") can be an answer."""
-    bare = re.sub(r"[^\w\s]", "", text).strip().lower()
-    if not bare or bare in _HALLUCINATIONS:
+    choppy audio or near silence, the names it was told to expect, reeled off. "Holly, Kryten,
+    Lister", "Rimmer, Kochanski, Cat, Red Dwarf, Starbug, Starbug" (30 November) were all names;
+    eight more got through in four days with a name misspelt or a scrap in front: "Rimmer,
+    Kochanski, Cat, Red Dwarf, Starbuck", "Lister, Rimmer, Holley", "T-Rimmer, Kochanski, Cat, Red
+    Dwarf, Starbug", "Trimor, Facebook, Internet, Rimmer, Kochanski, Netanyah, Vienskip" (28 November
+    to 1 December). So: three or more names in the hint list's own order, spelt near enough; or a
+    list of five or more short items with two of the names in it. One name, however often ("Holly?
+    Holly!"), is someone calling him; two ("Kryten, Lister") can be an answer."""
+    bare = re.sub(r"[^\w\s,-]", "", text).strip().lower()
+    if not bare.replace(",", "").strip() or bare.replace(",", "").strip() in _HALLUCINATIONS:
         return True
-    names = {n.strip().lower() for n in hotwords.split(",") if n.strip()}
-    words = bare.split()
-    said = []
+    names = [n.strip().lower() for n in hotwords.split(",") if n.strip()]
+    if not names:
+        return False
+    words = bare.replace(",", " ").split()
+    found = []  # (where in the hint list, name) for each name said, in the order said
     i = 0
-    while i < len(words):  # match names of more than one word ("red dwarf") first
-        match = next((n for n in sorted(names, key=len, reverse=True)
-                      if words[i:i + len(n.split())] == n.split()), None)
-        if match is None:
-            return False
-        said.append(match)
-        i += len(match.split())
-    return len(said) >= 3 and len(set(said)) > 1
+    while i < len(words):  # names of more than one word ("red dwarf") first
+        hit = next(((k, n) for k, n in sorted(enumerate(names), key=lambda kn: -len(kn[1].split()))
+                    if all(_like(w, x) for w, x in zip(words[i:i + len(n.split())], n.split()))
+                    and len(words[i:i + len(n.split())]) == len(n.split())), None)
+        if hit:
+            found.append(hit)
+            i += len(hit[1].split())
+        else:
+            i += 1
+    # The longest run of names in the hint list's order (a name again, or a later one).
+    best = [1] * len(found)
+    for a in range(len(found)):
+        for b in range(a):
+            if found[b][0] <= found[a][0]:
+                best[a] = max(best[a], best[b] + 1)
+    in_order = max(best, default=0)
+    distinct = len({n for _, n in found})
+    rest = [w for w in words if w not in ("and", "the")]
+    named = sum(len(n.split()) for _, n in found)  # of the words, how many are names
+    # In the hint list's order, and mostly names; or nothing but names, whatever their order
+    # ("Lister, Rimmer, Holley").
+    if distinct > 1 and ((in_order >= 3 and named >= 0.75 * len(rest)) or (len(found) >= 3 and named >= len(rest))):
+        return True
+    items = [x.strip() for x in bare.split(",") if x.strip()]
+    return len(items) >= 5 and all(len(x.split()) <= 2 for x in items) and distinct >= 2
