@@ -235,7 +235,7 @@ CARDS_TOML = """
 name = "pasta, weather, no pasta"
 steps = 3
 who = "Sam, at home in Keswick, about to cook tea."
-wants = "A timer for the pasta, ten minutes. Then tomorrow's weather in Keswick. Then you change your mind about the pasta (you're getting a takeaway) and want the pasta timer cancelled."
+wants = "Three things, in order: 1) a timer for the pasta, ten minutes; 2) tomorrow's weather in Keswick; 3) after hearing it, you decide on a takeaway instead, so you ask Holly to cancel the pasta timer. You're not done until the pasta timer is cancelled."
 knows = "You live in Keswick. The pasta takes ten minutes."
 turns = 7
 checks = ["order: timer action=set; weather; timer action=cancel", "timers 0", "forecast"]
@@ -301,7 +301,7 @@ name = "Talking Heads, quieter"
 steps = 2
 setup = "music_playing"
 who = "Sam, with music on while doing the ironing."
-wants = "The music turned down. Then, when the phone rings, the music paused."
+wants = "Two things, in order: 1) the music turned down; 2) then your phone starts ringing, right now, so you ask Holly to pause the music straight away."
 knows = "Talking Heads is playing on Spotify."
 turns = 6
 checks = ["called spotify action=volume", "called spotify action=pause", "not music playing"]

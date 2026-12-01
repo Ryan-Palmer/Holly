@@ -479,10 +479,12 @@ reply_judge = "qwen/qwen3.8-27b"
 # A crew member played by a second model, from goal cards (app/sim_user.py;
 # python -m app.evals --only sim). Small, as it's loaded beside his model
 # (not alone, as a judge is), and of another family than Gemma, so it
-# doesn't share his habits. None is installed yet: "" until one is. His own
-# model (as [llm] model) is a baseline with nothing to download: it plays
-# the crew on the instance he's on, nothing loaded beside it.
-sim_user_model = ""
+# doesn't share his habits. "" turns it off. His own model (as [llm] model)
+# is a baseline with nothing to download: it plays the crew on the instance
+# he's on, nothing loaded beside it. Qwen3.5 4B (Q8, 4.8 GB) chosen 1 December over Gemma itself, on the 9 cards x 3: 1 sim fault vs 3 (Gemma said "done"
+# before the pasta card's third step every time), "done" when it wasn't 1 vs 4; it repeats
+# itself rather than ending, so the turn limits end it. Thinking stays off (reasoning "none").
+sim_user_model = "qwen3.5-4b"
 
 # The judges: fixed models, whatever model is under test, so scores compare
 # between runs. Each scores every reply and status report line (the mean
