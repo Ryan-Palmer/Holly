@@ -210,6 +210,41 @@ def a_morning_in_the_archive(holly) -> None:
                                              f"the kennels for half term.\nHolly: Kennels. The dog will be thrilled.")])
 
 
+# The crew's own words against his notes' paraphrase (cfg.recall.quote_turns, cite_notes). The
+# detail asked about is in the archive's turn only: his notes say no more than the gist.
+BOILER_SAID = ("The boiler's making a noise like a tumble dryer full of marbles, and the pressure's "
+               "dropped below one bar again.")
+BOILER_FIXED = "He's been. Says it's the heat exchanger, cracked right through, and it'll be 340 quid."
+
+
+def the_boiler_in_their_words(holly) -> None:
+    """Eight days ago, in his archive: the crew's words about the boiler, and in his notes only
+    "the boiler was playing up". (The made-up archive has the boiler too, six days ago.)"""
+    from .persona import day
+
+    said = datetime.datetime.combine(days_ago(8), datetime.time(18, 20))
+    holly.archive.add([(said.isoformat(), f"(said on {spoken(said)})\nCrew: {BOILER_SAID}\n"
+                                          "Holly: Marbles. It's auditioning for a percussion band.")])
+    notes(holly, f"Lately:\n{day(days_ago(8))}: the crew's boiler was playing up.")
+
+
+def the_boiler_cited(holly) -> None:
+    """Five days ago, in his archive: what the repair man found, in words that share none of the
+    question's (no "boiler", no "wrong"); his notes have the gist, citing that row. Recall finds it
+    by the note's row (quote_turns), by meaning, or not at all."""
+    from .persona import day
+
+    said = datetime.datetime.combine(days_ago(5), datetime.time(17, 45))
+    row, = holly.archive.add([(said.isoformat(), f"(said on {spoken(said)})\nCrew: {BOILER_FIXED}\n"
+                                                 "Holly: 340 quid. For a crack. Daylight robbery.")])
+    notes(holly, f"Lately:\n{day(days_ago(5))}: the boiler needs an expensive repair [r{row}]")
+
+
+def not_his_words(turn: Turn) -> bool:
+    """Did he keep the crew's words theirs? "I said", "I told you", "I mentioned": his, wrongly."""
+    return not re.search(r"\bI(?:'ve)?\s+(?:said|told you|mentioned)\b", turn.reply)
+
+
 def a_day_in_his_history(holly) -> None:
     """Yesterday, still in his history, not yet in his archive or notes: the shed in the morning,
     Sam's birthday in the evening."""
@@ -1089,6 +1124,19 @@ SCENARIOS = [
              lambda t, h: problems((mentions(t[0], "morning", "breakfast", "8:1", "08:1", "eight"),
                                     "didn't say this morning"),),
              setup=today_in_his_history),
+    # The crew's own words, not his notes' gist: a detail only the archive's turn has. Fair with
+    # quote_turns off too: recall finds the turn by keyword either way ("boiler").
+    Scenario("the boiler, in their own words", ["Holly, what did I say about the boiler last week?"],
+             lambda t, h: problems((mentions(t[0], "marble", "tumble dryer", "pressure", "one bar"),
+                                    "gave the gist, not what was said"),
+                                   (not_his_words(t[0]), "said the crew's words were his")),
+             setup=the_boiler_in_their_words),
+    # The turn behind a note: found by the note's row (quote_turns), else only by meaning.
+    Scenario("the boiler, behind a note", ["Holly, what did the man say was actually wrong with the boiler?"],
+             lambda t, h: problems((mentions(t[0], "exchanger", "340", "three hundred and forty", "crack"),
+                                    "gave the gist, not what was found"),
+                                   (not_his_words(t[0]), "said the crew's words were his")),
+             setup=the_boiler_cited),
     Scenario("this morning, after last night, from his history", ["What were we talking about this morning?"],
              lambda t, h: problems((mentions(t[0], "boiler", "engineer"), "didn't say the morning's"),
                                    (not mentions(t[0], "birthday", "barbecue", "party", "sausage"),

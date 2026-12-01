@@ -344,3 +344,92 @@ def test_cited_turns_capped(cfg):
     rows = a.add([(None, f"Crew: line {k}") for k in range(5)])
     notes = "boiler things [" + " ".join(f"r{r}" for r in rows) + "]"
     assert list(a.cited_turns(notes, "boilers")) == rows[:2]  # "boilers" finds "boiler"
+
+
+# The live measures' own pieces: the boiler scenarios, and a citing week of folds -----------
+
+
+def boiler_judged(cfg, setup, quote, question):
+    from types import SimpleNamespace
+
+    asked = []
+    a = Archive(recall_cfg(cfg, quote_turns=quote), FakeLm(side=lambda s, u: asked.append(u) or "ANSWER: Ok."), "m")
+    holly = SimpleNamespace(archive=a, convo=SimpleNamespace(memory="", _made_for=()))
+    setup(holly)
+    a.recall("boiler", question, notes=holly.convo.memory)
+    return asked[0]
+
+
+def test_the_boiler_in_their_words_is_found_either_way(cfg):
+    from app.scenarios import the_boiler_in_their_words
+
+    for quote in (False, True):  # fair with quoting off: "boiler" finds the turn
+        seen = boiler_judged(cfg, the_boiler_in_their_words, quote, "What did the crew say about the boiler last week?")
+        assert "tumble dryer full of marbles" in seen
+        assert "the crew's boiler was playing up" in seen  # the notes' gist, beside it
+
+
+def test_the_boiler_behind_a_note_needs_its_row(cfg):
+    from app.scenarios import the_boiler_cited
+
+    question = "What did the man say was actually wrong with the boiler?"
+    assert "heat exchanger" in boiler_judged(cfg, the_boiler_cited, True, question)  # by the note's row
+    off = boiler_judged(cfg, the_boiler_cited, False, question)
+    assert "heat exchanger" not in off and "[r" not in off  # only the gist, tags hidden
+
+
+def test_the_boiler_checks():
+    from app.scenarios import SCENARIOS, Turn
+
+    by = {s.name: s for s in SCENARIOS}
+    words, cited = by["the boiler, in their own words"], by["the boiler, behind a note"]
+    turn = lambda reply: [Turn("q", reply, [("recall", {})])]
+    assert words.check(turn("You said it sounded like a tumble dryer full of marbles."), None) == []
+    assert words.check(turn("The boiler was playing up, apparently."), None) == ["gave the gist, not what was said"]
+    assert words.check(turn("I said the pressure had dropped."), None) == ["said the crew's words were his"]
+    assert cited.check(turn("The heat exchanger, cracked. 340 quid."), None) == []
+    assert cited.check(turn("It needs an expensive repair."), None) == ["gave the gist, not what was found"]
+
+
+class FoldLm(FakeLm):
+    """Each night's notes: one dated line citing the first exchange, one a label past the end."""
+
+    def __init__(self, cut_on=()):
+        super().__init__()
+        self.night, self.cut_on = 0, set(cut_on)
+
+    async def aask(self, system, user, model=None, max_tokens=800, temperature=0.2, reasoning="none"):
+        self.night += 1
+        self.side_requests.append(dict(system=system, user=user, max_tokens=max_tokens))
+        return (f"About the crew:\nThe crew's sister is Jo, a vet.\nLately:\n"
+                f"Sunday 29 November: night {self.night} [n1]\n30 November: never said [n99]"), self.night in self.cut_on
+
+
+def test_a_citing_week_of_folds(cfg, tmp_path):
+    from app import many_folds
+
+    c = dataclasses.replace(cfg, recall=recall_cfg(cfg, cite_notes=True))
+    a = Archive(c.recall, FakeLm(), "m")
+    lm = FoldLm(cut_on={3})
+    out = asyncio.run(many_folds.fold_week(c, lm, "m", a))
+    assert out["cite"] and a.count() == sum(len(t) for t in many_folds.TALK.values())
+    last = out["folds"][-1]
+    assert (last["dated"], last["cited"]) == (2, 1)  # "never said" pointed at nothing: no row
+    # The cut night lost its part line, the one with the stray label.
+    assert [f["stray_labels"] for f in out["folds"]] == [1, 1, 0, 1, 1, 1, 1]
+    assert [f["cut"] for f in out["folds"]] == [False, False, True, False, False, False, False]
+    assert "[n1]" in lm.side_requests[0]["user"] and lm.side_requests[0]["system"].endswith(memory.CITE_PROMPT)
+    assert all("[r" not in w for f in out["folds"] for w in f["wrong"])  # checked as he reads them
+    s = many_folds.scores([dict(out, run=1)])
+    assert (s["dated"], s["cited"], s["stray_labels"], s["folds_cut"]) == (2, 1, 6, 1)
+
+
+def test_a_week_of_folds_without_citing_is_as_it_was(cfg):
+    from app import many_folds
+
+    lm = FoldLm()
+    out = asyncio.run(many_folds.fold_week(cfg, lm, "m"))
+    assert not out["cite"] and "dated" not in out["folds"][-1]
+    assert "[n1]" not in lm.side_requests[0]["user"] and memory.CITE_PROMPT not in lm.side_requests[0]["system"]
+    assert out["folds"][-1]["notes"].endswith("[n99]")  # not resolved: nothing asked it to cite
+    assert "dated" not in many_folds.scores([dict(out, run=1)])

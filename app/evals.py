@@ -580,7 +580,9 @@ def summary(card: dict) -> list[str]:
         lines.append(f"A long talk folded into his notes, facts kept and in character: {lt['passed']} of {lt['runs']}")
     if fo := card.get("folds"):
         lines.append(f"A week folded night after night, nothing wrong after any fold: {fo['passed']} of {fo['runs']} "
-                     f"({fo['folds_wrong']} folds with something wrong)")
+                     f"({fo['folds_wrong']} folds with something wrong; {fo.get('folds_cut', 0)} ran into the cap"
+                     + (f"; citing: {fo['cited']} of {fo['dated']} dated lines in the last notes cite a row, "
+                        f"{fo['stray_labels']} labels pointed at nothing" if "dated" in fo else "") + ")")
     if t := card.get("turns"):
         lines.append(f"Turn-taking on {t['pauses']} saved pauses: cut in on {t['cut_in']} of {t['went_on']} you went on "
                      f"after (400 ms: {t['cut_in_before']}); of {t['finished']} where you'd finished, {t['sooner']} "
