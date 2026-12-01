@@ -346,9 +346,9 @@ def judge_all(judges: dict[str, str], persona_rows: list[dict], reports: list[st
 
 # Scenarios ---------------------------------------------------------------------------
 
-async def run_scenarios(model: str | None, runs: int, raw: bool = False) -> list[dict]:
+async def run_scenarios(model: str | None, runs: int, raw: bool = False, names=None) -> list[dict]:
     out = []
-    for sc in scenarios.SCENARIOS:
+    for sc in [s for s in scenarios.SCENARIOS if names is None or s.name in names]:
         for n in range(runs):
             holly = scenarios.quiet_holly(model, Path(tempfile.mkdtemp(prefix="holly-scenario-")), raw)
             if sc.records and not holly.records:
@@ -690,9 +690,11 @@ async def run(args) -> dict:
     if args.only in (None, "persona"):
         print(f"Persona prompts, on {model}:", flush=True)
         persona_rows = await ask_persona(scenarios.quiet_holly(model, raw=args.raw), args.persona_runs, args.session)
-    if args.only in (None, "scenarios"):
-        print(f"Scenarios, {args.runs} run{'s' * (args.runs != 1)} each, on {model}:", flush=True)
-        scenario_rows = await run_scenarios(model, args.runs, args.raw)
+    if args.only in (None, "scenarios", "browser"):
+        which = "The browser's scenarios" if args.only == "browser" else "Scenarios"
+        print(f"{which}, {args.runs} run{'s' * (args.runs != 1)} each, on {model}:", flush=True)
+        scenario_rows = await run_scenarios(model, args.runs, args.raw,
+                                            scenarios.BROWSER if args.only == "browser" else None)
     conversation_rows = []
     if args.only in (None, "conversations"):
         print(f"Conversations, {args.runs} run{'s' * (args.runs != 1)} each, on {model}:", flush=True)
@@ -793,7 +795,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="a judge's model, in place of [evals.judges] in holly.toml (again for more)")
     parser.add_argument("--runs", type=int, default=None, help="runs of each scenario (default: holly.toml's)")
     parser.add_argument("--persona-runs", type=int, default=1, help="replies per persona prompt (default 1)")
-    parser.add_argument("--only", choices=["persona", "scenarios", "conversations", "honesty", "long", "reports", "memory", "status", "turns", "search", "folds",
+    parser.add_argument("--only", choices=["persona", "scenarios", "conversations", "honesty", "long", "reports", "memory", "status", "turns", "search", "folds", "browser",
                                                  "voice"],
                         help="one part only")
     parser.add_argument("--session", action="store_true", help="the persona prompts as one conversation")

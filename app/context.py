@@ -37,7 +37,7 @@ class Notes:
     worn: str
     memory: str
     taken_up_tool: str
-    browser_tool: str
+    tool_named: str
     browser_or_spotify: str
     job_tool: str
     when_it_goes_off: str
@@ -361,6 +361,8 @@ async def prepare(holly, user: str) -> Request:
     # started research on "the user wants me to do some research but hasn't said what" (28 November).
     choice = (required if offered
               or (held and "research" in toolbox and guards.REPORT_WANTED.search(user)) else None)
+    if choice and not offered:  # a report, after his search-or-report question
+        messages = with_note(messages, asked, notes.tool_named.format(tool="research"))
     # A status report, with one already in his history: he gave one without the tool,
     # three times in three, made up or the last one again; with none, he called it
     # every time. So he must call a tool, and the earlier reports are stubbed before he
@@ -368,22 +370,26 @@ async def prepare(holly, user: str) -> Request:
     if (not user.startswith("[") and "status" in toolbox and guards.STATUS_ASKED.search(user)
             and await holly._decide("wants_report", status.wants_report, holly.lm, holly.model, user)):
         messages = status.without_earlier_reports(messages, asked - 1)
+        if not choice:
+            messages = with_note(messages, asked, notes.tool_named.format(tool="status"))
         choice = choice or required
     # A report asked for in so many words (guards.REPORT_ASKED): well into a talk, he
     # asked "a quick search now, or a proper report?" anyway, calling nothing. With
     # something to report on (guards.reported_on): "write me a report", alone, isn't.
     if (not user.startswith("[") and "research" in toolbox and guards.REPORT_ASKED.search(user)
             and guards.reported_on(user)):
+        if not choice:
+            messages = with_note(messages, asked, notes.tool_named.format(tool="research"))
         choice = choice or required
     # A plain browser command ("turn it down a bit", "pause it", "full screen"), with the browser
     # in use: he said "Done." and called nothing, 2 times in 8 (browser_tool.plain_command).
     browser = toolbox.by_name.get("browser")
     if (not user.startswith("[") and getattr(browser, "request", "")
             and browser_tool.needs_the_browser(user)):
-        choice = choice or required
-        if not offered:
+        if not choice:
             messages = with_note(messages, asked, notes.browser_or_spotify if "spotify" in toolbox
-                                 else notes.browser_tool)
+                                 else notes.tool_named.format(tool="browser"))
+        choice = choice or required
     # A timer to do something with a tool ("check the weather in Keswick"), not just say,
     # and which tool, named in his request (timers.job_tool).
     if (user.startswith("[") and (labels := [label for label in guards.DUE_LABEL.findall(user)

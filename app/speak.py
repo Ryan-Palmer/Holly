@@ -590,7 +590,11 @@ class Holly:
                     print(f"\n{DIM}  ({redo}: not said; asking again){RESET}", flush=True)
                     retried, chunker = True, SentenceChunker()
                     aside.clear()
-                    choice = required if guards.needs_tool(redo) else None
+                    tool = guards.tool_needed(redo)
+                    choice = required if tool else None
+                    if tool and tool in self.toolbox:  # named, as "required" alone can't say which
+                        messages = context.with_note(messages, asked,
+                                                     self.convo.notes.tool_named.format(tool=tool))
                     print(f"{stamp()}{CYAN}Holly:{RESET} ", end="", flush=True)
                     continue
                 choice = None

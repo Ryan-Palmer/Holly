@@ -88,7 +88,7 @@ def saved_pages() -> dict[str, dict]:
             shot = f.with_suffix(".jpg")
             pages.setdefault(_key(p["url"]), dict(p, shot=shot if shot.exists() else None))
     for p in MADE_UP:
-        pages[_key(p["url"])] = dict(p, shot=None)
+        pages[_key(p["url"])] = dict(p, shot=None, drawn=True)  # its screenshot drawn (app/canned_screens.py)
     return pages
 
 
@@ -177,6 +177,10 @@ class CannedBrowser:
     def screenshot(self, pairs):
         self._check()
         p = self.page()
+        if p and p.get("drawn"):
+            from .canned_screens import draw
+
+            return draw(p, pairs)
         return p["shot"].read_bytes() if p and p.get("shot") else b""
 
     def media(self):
@@ -188,8 +192,16 @@ class CannedBrowser:
         self._check()
         self.log.append(("show media",))
 
+    # What the extension says with no video on the page (extension/page.js).
+    NO_VIDEO = {"pause": "nothing playing on the page", "resume": "nothing to play on the page",
+                "volume_up": "no video on the page", "volume_down": "no video on the page",
+                "mute": "no video on the page", "unmute": "no video on the page",
+                "fullscreen": "there's no video on the page to make full screen"}
+
     def command(self, name, url=""):
         self._check()
+        if name in self.NO_VIDEO and not self.media()["found"]:
+            raise Refused(name, self.NO_VIDEO[name])
         self.log.append(("command", name, url))
         if name == "pause":
             self.playing = False

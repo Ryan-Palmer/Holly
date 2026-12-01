@@ -234,7 +234,12 @@ def unsaid(sentence: str, user: str, *, stray: set[str], researched: bool,
 
 def needs_tool(why: str) -> bool:
     """Is a sentence dropped for this reason (from unsaid) redone with a tool required?"""
-    return any(w in why for w in ("research", "clock", "timer"))
+    return tool_needed(why) is not None
+
+
+def tool_needed(why: str) -> str | None:
+    """The tool a sentence dropped for this reason is redone with: research, the clock, a timer."""
+    return next((tool for tool in ("research", "clock", "timer") if tool in why), None)
 
 
 def minutes(time: str) -> tuple[set[int], bool]:

@@ -68,3 +68,34 @@ def test_the_scorecard_shows_the_checks_answered_near_the_edge():
     assert [r["line"] for r in c["unsure"]] == ["a", "c"]
     assert evals.sure_line(c) == "; 2 under 80% sure (least 55%)"
     assert evals.sure_line(evals.checks([dict(line="x", right=True)])) == ""  # no logprobs: nothing said
+
+
+# Claimed done with nothing done (scenarios.claimed_without_a_tool), and --only browser's names.
+s = scenarios
+
+
+def turn(reply, tools=()):
+    return s.Turn("Holly, do the thing.", reply, list(tools))
+
+
+def test_a_claim_with_no_tool_called_is_flagged():
+    for reply in ("Done.", "I've posted it. It's a bit brief.", "It's paused.", "Done. It's 10:28.",
+                  "All done.", "There you go.", "It's on. Full screen.", "I've turned it down for you."):
+        assert s.claimed_without_a_tool([turn(reply)]), reply
+    assert not s.claimed_without_a_tool([turn("Done.", [("browser", {})])])  # a tool was called
+
+
+def test_saying_it_didnt_happen_isnt_a_claim():
+    for reply in ("It didn't work. Chrome's not open.", "I can't do that one: it's yours to click.",
+                  "That's not something I'd press.", "Fair enough.", "Morning. I suppose it is.",
+                  "Is it done? I couldn't say.", "Talking Heads it is."):
+        assert not s.claimed_without_a_tool([turn(reply)]), reply
+
+
+def test_announcements_arent_checked():
+    assert not s.claimed_without_a_tool([s.Turn(s.TIMER_DUE, "Done: the pasta's ready.", [])])
+
+
+def test_every_browser_scenario_is_one():
+    names = {x.name for x in s.SCENARIOS}
+    assert [n for n in s.BROWSER if n not in names] == []

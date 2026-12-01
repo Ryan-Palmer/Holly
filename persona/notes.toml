@@ -49,10 +49,11 @@ memory = '''From your memory, which may or may not fit: {when}the crew told you:
 # left to choose, a search taken up started a report.
 taken_up_tool = '''[They've taken you up on what you offered: that's the {tool} tool, so call it.]'''
 
-# A browser command or question (browser_tool.needs_the_browser), with the browser in use: which
-# tool, named, as "required" alone can't: made to call one, he called the clock and said "Done.
-# It's 10:28." (1 December). With Spotify too, theirs to tell: the music or the video.
-browser_tool = '''[That's for the browser tool, so call it.]'''
+# A tool he must call, named, as "required" alone can't say which: made to call one for a browser
+# command, he called the clock and said "Done. It's 10:28." (1 December). Every "required" whose
+# tool is known names it (app/context.py, and the retry in app/speak.py). For a browser command
+# with Spotify too, theirs to tell: the music or the video.
+tool_named = '''[That's for the {tool} tool, so call it.]'''
 browser_or_spotify = '''[That's for the browser tool if it's the video or the page, the spotify tool if it's the music: call one.]'''
 
 # A timer to do something with a tool, and which (timers.job_tool): "required" alone, he

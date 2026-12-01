@@ -106,8 +106,29 @@ def listing(items: list[dict]) -> str:
         where = ""
         if e.get("href") and e["kind"] == "link":
             where = " -> " + re.sub(r"^https?://(www\.)?", "", e["href"])[:70]
-        lines.append(f"{i}. {e['kind']}: {e['name'] or '(no name)'}{where}{' (further down)' if e.get('below') else ''}")
+        by = f" (channel: {c})" if (c := channel_of(items, i - 1)) else ""
+        lines.append(f"{i}. {e['kind']}: {e['name'] or '(no name)'}{by}{where}"
+                     f"{' (further down)' if e.get('below') else ''}")
     return "\n".join(lines)
+
+
+CHANNEL_HREF = re.compile(r"youtube\.com/(?:@|channel/|c/|user/)", re.I)
+
+
+def channel_of(items: list[dict], i: int) -> str:
+    """A video link's channel, from its card: the channel's link a few lines after it, before the
+    next video's. A page's video links don't name their channel, which is a link of its own: asked
+    for "the Tom Scott one" or "the TechLinked one", the model clicked the channel (1 December)."""
+    e = items[i]
+    if e["kind"] != "link" or not VIDEO_HREF.search(e.get("href") or ""):
+        return ""
+    for f in items[i + 1:i + 6]:
+        href = f.get("href") or ""
+        if VIDEO_HREF.search(href) and href != e["href"]:
+            return ""  # the next video's card
+        if f["kind"] == "link" and CHANNEL_HREF.search(href) and not f["name"].startswith("Go to channel"):
+            return f["name"].strip()
+    return ""
 
 
 STEP_PROMPT = """\
@@ -193,6 +214,28 @@ SCROLL_END = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:scroll|go|move|j
 VOLUME_SAID = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:(turn|put|bring)\b(?: (?:it|the video|the sound|"
                          r"the volume|this|that))? (down|up)|(quieter|louder|mute|unmute)\b|volume (down|up)\b)", re.I)
 VOLUME_LOTS = re.compile(r"\b(a lot|lots|loads|much|right|way)\b", re.I)
+
+
+# A plain media command, done as said with no model: "pause", with nothing playing, went to the
+# model, which opened a channel's page and asked "what do you want me to pause?" (1 December).
+# With nothing playing, the extension says so, and that's what's told.
+MEDIA_SAID = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:please\s+)?"
+                        r"((?:un)?pause|resume|(?:make (?:it|this|that) |go |put (?:it|this|that) )?full ?screen|"
+                        r"(?:come out of|exit|leave|get out of)(?: the)? full ?screen)"
+                        r"(?: it| the video| this| that)?(?:[\s,]+(?:please|holly|now|then|for me|again))*\W*$", re.I)
+
+
+def media_said(request: str) -> str | None:
+    """The browser command a plain media request is, None if it isn't one."""
+    m = MEDIA_SAID.match(request)
+    if not m:
+        return None
+    said = m.group(1).lower()
+    if said == "pause":
+        return "pause"
+    if said in ("unpause", "resume"):
+        return "resume"
+    return "exit_fullscreen" if re.match(r"(come out|exit|leave|get out)", said) else "fullscreen"
 
 
 def volume_said(request: str) -> list[str] | None:
@@ -417,6 +460,11 @@ class Steps:
         both = f"{request} {self.heard}"
         if not done:  # a new request
             self.full, self.pending = fullscreen_said(both), None
+            if (media := media_said(request) or media_said(self.heard)) is not None:
+                self.b.command(media)
+                done.append(media.replace("_", " "))
+                self.say(f"  [said] {media}")
+                return "Done."
             if (volume := volume_said(request) or volume_said(self.heard)) is not None:
                 for name in volume:
                     self.b.command(name)

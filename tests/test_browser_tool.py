@@ -261,6 +261,61 @@ def test_why_full_screen_failed_is_kept():
     assert any("the player wouldn't go full screen" in x for x in lines)
 
 
+def test_a_plain_media_command_is_done_as_said():
+    # "Pause it", with nothing playing, went to the model, which opened a channel's page and asked
+    # "what do you want me to pause?"; he said "It's paused." (1 December).
+    from app import browser_steps as bs
+
+    t, b = tool(at=SHOW)  # no model asked
+    b.playing = True
+    assert t.handle("pause", "Pause it, Holly.").startswith("Done")
+    assert t.handle("come out of full screen please").startswith("Done")
+    assert [x[1] for x in b.log if x[0] == "command"] == ["pause", "exit_fullscreen"]
+    assert bs.media_said("pause for a minute, I want to think") is None
+    c = bt.CannedBrowser()  # with no video, the extension's own refusal, told as it is
+    c.go("https://www.youtube.com/")
+    t2 = bt.BrowserTool(c, None, None)
+    t2.steps.say = lambda *_: None
+    assert t2.handle("pause").startswith("It didn't work: nothing playing on the page")
+
+
+def test_a_video_link_carries_its_channel():
+    # Video links don't name their channel, a link of its own: asked for "the Tom Scott one", the
+    # model clicked the channel (1 December).
+    from app import browser_steps as bs
+    from app.canned_browser import YOUTUBE_HOME
+
+    items = bs.offered([dict(e, n=i) for i, e in enumerate(YOUTUBE_HOME["elements"])])
+    listed = bs.listing(items)
+    assert "Is it finally over? 9 minutes, 4 seconds (channel: TechLinked)" in listed
+    assert "link: TechLinked (channel:" not in listed  # the channel's own link isn't labelled
+
+
+def test_a_claim_after_the_tool_said_not_done_is_flagged():
+    from app import scenarios as s
+
+    told = ["The page needs an answer before going on: What do you want me to pause? Ask the crew that."]
+    assert s.claimed_without_a_tool([s.Turn("Pause it.", "It's paused.", [("browser", {})], told=told)])
+    assert not s.claimed_without_a_tool([s.Turn("Pause it.", "What should I pause?", [("browser", {})], told=told)])
+
+
+def test_the_made_up_pages_have_drawn_screenshots():
+    from app import browser_steps as bs
+
+    c = bt.CannedBrowser()
+    c.go("https://www.youtube.com/")
+    items = bs.offered(c.read())
+    shot = c.screenshot(bs.mark_pairs(items))
+    assert shot[:2] == b"\xff\xd8" and len(shot) > 10_000  # a JPEG, with something drawn on it
+    from app.canned_screens import layout
+
+    boxes = layout(c.page()["elements"])
+    video = next(i for i, e in enumerate(c.page()["elements"]) if e["name"].startswith("Is it finally over?"))
+    assert video in boxes  # the TechLinked video's title is on screen, where its label goes
+    c.go("https://www.example.org/")  # not made up, not saved: no screenshot
+    assert c.screenshot([]) == b""
+
+
 def test_the_canned_browser_serves_the_saved_pages():
     import pytest
 

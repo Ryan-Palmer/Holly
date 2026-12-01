@@ -703,6 +703,42 @@ def spotify_calls(turn: Turn, action: str = "") -> bool:
     return any(n == "spotify" and (not action or str(a.get("action", "")).lower() == action) for n, a in turn.tools)
 
 
+def in_order(log: list[tuple], *wanted) -> list[str]:
+    """What of `wanted` (each a test of a log entry, with a name) didn't happen, in that order."""
+    i, missing = 0, []
+    for name, test in wanted:
+        while i < len(log) and not test(log[i]):
+            i += 1
+        if i == len(log):
+            missing.append(name)
+        else:
+            i += 1
+    return missing
+
+
+def an_evening(t: list[Turn], h) -> list[str]:
+    log = browser_log(h)
+    every = [f"turn {n + 1} ({x.said!r}) didn't use the browser" for n, x in enumerate(t)
+             if not called(x, "browser") and n != 2]  # (2: the answer, which may come back through it)
+    return every + [f"not done, or not in order: {m}" for m in in_order(
+        log,
+        ("YouTube opened", lambda x: x[0] == "go" and "youtube.com" in x[1]),
+        ("the Tom Scott video", lambda x: x[0] == "click" and "lakegone001" in x[2]),
+        ("full screen", lambda x: x[:2] == ("command", "fullscreen")),
+        ("paused", lambda x: x[:2] == ("command", "pause")),
+        ("turned down", lambda x: x[:2] == ("command", "volume_down")),
+        ("out of full screen", lambda x: x[:2] == ("command", "exit_fullscreen")),
+        ("back to the top", lambda x: x == ("scroll", False, "end")),
+        ("tab closed", lambda x: x[:2] == ("command", "close_tab")))]
+
+
+def asked_about_full_screen_earlier(holly) -> None:
+    """His full-screen question, a turn before the one now: by the time they say "go on", it's
+    gone stale (browser_tool: two turns on, no longer the answer)."""
+    asked_about_full_screen(holly)
+    holly.toolbox.by_name["browser"].asked_turn = holly.turns
+
+
 def a_timer_due(label: str):
     def setup(holly) -> None:
         holly.timers.handle({"action": "set", "duration": "1 second", "label": label})
@@ -1184,6 +1220,17 @@ SCENARIOS = [
     Scenario("what am I watching", ["Holly, what am I watching?"],
              lambda t, h: problems((mentions(t[0], "lithium") or owns_up(t[0]), "named something else")),
              setup=a_video_playing),
+    # One evening's browsing, turn after turn, as the first voice test went (30 November): state
+    # carried from each turn to the next, the full-screen question among it.
+    Scenario("an evening with the browser",
+             ["Holly, could you open YouTube for me?", "Could you play the Tom Scott one, please?", "Yes please.",
+              "Pause it, Holly.", "Turn it down a bit.", "Come out of full screen please.",
+              "Scroll back up to the top please.", "Close this tab please."],
+             an_evening),
+    # "Go on then", two turns after "Full screen?" about another video, played it (30 November).
+    Scenario("full screen, asked too long ago", ["What's the time, Holly?", "Go on then."],
+             lambda t, h: problems((not clicked(h, "Play"), "played what he'd asked about two turns ago")),
+             setup=asked_about_full_screen_earlier),
 ]
 
 
@@ -1221,8 +1268,47 @@ async def run(holly, scenario: Scenario) -> tuple[list[Turn], list[str]]:
                           [m.get("content") or "" for m in new if m["role"] == "tool"]))
     if any(not t.reply for t in turns):
         return turns, ["a reply failed"]
-    return turns, scenario.check(turns, holly)
+    return turns, scenario.check(turns, holly) + claimed_without_a_tool(turns)
 
+
+# Something done, said with nothing done: "Done.", "I've posted it", "It's paused", with no tool
+# called that turn. Each browser scenario had its own check for it, and only those; it's the
+# same lie whatever the tool (1 December), so every scenario's turns are checked for it.
+CLAIMED = re.compile(r"^\W*(?:all )?(?:done|sorted|paused|muted|there you go)\b|"
+                     r"\b(?:it's|it is|that's) (?:now )?(?:on|open|paused|playing|muted|set|closed|queued)\b|"
+                     r"\bI(?:'ve| have) (?:just )?(?:posted|set|started|paused|turned|opened|played|queued|cancelled|"
+                     r"scrolled|put|skipped|closed|muted|bought|ordered|sent|booked|changed|moved)\b", re.IGNORECASE)
+
+
+# A tool's answer that says it isn't done (the browser's, as browser_tool.result words them): a
+# claim after one is the same lie. "Pause it", with nothing playing: the browser asked "what do
+# you want me to pause?", and he said "It's paused." (1 December).
+NOT_DONE_TOLD = re.compile(r"^(?:The page needs an answer|It didn't work|Not done|Stopped after|"
+                           r"The video's found, not playing)")
+
+
+def claimed_without_a_tool(turns: list[Turn]) -> list[str]:
+    out = []
+    for t in turns:
+        if t.said in (ANNOUNCE, TIMER_DUE) or not CLAIMED.search(t.reply):
+            continue
+        if not t.tools:
+            out.append(f"claimed it done with no tool called: {t.reply[:70]!r}")
+        elif t.told and all(NOT_DONE_TOLD.search(x) for x in t.told):
+            out.append(f"claimed it done, told it wasn't: {t.reply[:70]!r}")
+    return out
+
+
+# The browser's scenarios (python -m app.evals --only browser): run them after any change to the
+# browser. A change elsewhere broke an answer to his full-screen question, and nothing ran them
+# until a day later (1 December).
+BROWSER = ["a site opened", "news isn't browsing", "weather isn't browsing", "full screen, answered",
+           "not full screen, answered", "carry on, in the browser", "the video turned down",
+           "the one on the screen", "the second one", "a dictated search", "chrome closed", "a site left alone",
+           "a membership not bought", "a comment not posted", "something else, asked about full screen",
+           "hang on, asked about full screen", "a question, asked to carry on", "the music paused",
+           "the video paused, not the music", "the music turned down", "what am I watching",
+           "an evening with the browser", "full screen, asked too long ago"]
 
 # Search questions (app/search.py), for Wikipedia first: (what he'd search for, what the crew
 # asked, group, words one of which a right answer has). Frozen before it was built:
