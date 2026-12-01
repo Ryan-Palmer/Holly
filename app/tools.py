@@ -121,6 +121,9 @@ class Toolbox:
             args = {}
         if not isinstance(args, dict):
             args = {}
+        # An optional argument left null is left out, so the tool's own default holds: its
+        # args.get("day") or "" can't tell a null from an absent one, but str(None) can slip in.
+        args = {k: v for k, v in args.items() if v is not None}
         tool = self.by_name.get(call["name"])
         if tool is None:
             return f"There is no tool called {call['name']}."

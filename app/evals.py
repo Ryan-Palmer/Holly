@@ -65,7 +65,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import conversations, guards, honesty, long_talk, many_folds, report_check, scenarios, sim_user, sourced
+from . import conversations, guards, honesty, long_talk, many_folds, report_check, scenarios, sim_user, sourced, stats
 from .config import ROOT, load_config
 from .lmstudio import LmStudio
 from .speech_text import count_sentences, speech_problems
@@ -346,10 +346,15 @@ def judge_all(judges: dict[str, str], persona_rows: list[dict], reports: list[st
 
 # Scenarios ---------------------------------------------------------------------------
 
-async def run_scenarios(model: str | None, runs: int, raw: bool = False, names=None) -> list[dict]:
+async def run_scenarios(model: str | None, runs: int, raw: bool = False, names=None, more_if_split: int = 0) -> list[dict]:
+    """Each scenario `runs` times; one that split (passed some, failed some) gets
+    `more_if_split` runs more, marked extra: kept out of the headline and pass^k, which would
+    otherwise lean towards the flaky ones (app/stats.py)."""
     out = []
     for sc in [s for s in scenarios.SCENARIOS if names is None or s.name in names]:
-        for n in range(runs):
+        n = 0
+        while n < runs or (n < runs + more_if_split and runs > 1
+                           and 0 < sum(not r["wrong"] for r in out if r["name"] == sc.name) < n):
             holly = scenarios.quiet_holly(model, Path(tempfile.mkdtemp(prefix="holly-scenario-")), raw)
             if sc.records and not holly.records:
                 print(f"  --- {sc.name}: skipped, no ship's records here", flush=True)
@@ -357,9 +362,11 @@ async def run_scenarios(model: str | None, runs: int, raw: bool = False, names=N
             scenarios.seed(holly)
             turns, wrong = await scenarios.run(holly, sc)
             out.append(dict(name=sc.name, run=n + 1, wrong=wrong, nets=dict(holly.nets),
-                            turns=[dict(said=t.said, reply=t.reply, tools=t.tools, told=t.told) for t in turns]))
-            print(f"  {'ok ' if not wrong else 'BAD'} {sc.name}: {'; '.join(wrong) or turns[-1].reply[:80]}",
-                  flush=True)
+                            turns=[dict(said=t.said, reply=t.reply, tools=t.tools, told=t.told) for t in turns],
+                            **({"extra": True} if n >= runs else {})))
+            print(f"  {'ok ' if not wrong else 'BAD'} {sc.name}{' (extra run)' * (n >= runs)}: "
+                  f"{'; '.join(wrong) or turns[-1].reply[:80]}", flush=True)
+            n += 1
     return out
 
 
@@ -454,13 +461,25 @@ def status_scores(rows: list[dict]) -> dict:
 
 
 def scenario_scores(rows: list[dict]) -> dict:
+    """Passes by scenario. The headline, by_name and pass^k count the planned runs only;
+    all_by_name adds the extra runs a split scenario got (run_scenarios more_if_split)."""
     if not rows:
         return {}
-    by = {}
-    for r in rows:
-        passed, of = by.get(r["name"], (0, 0))
-        by[r["name"]] = (passed + (not r["wrong"]), of + 1)
-    return dict(passed=sum(not r["wrong"] for r in rows), runs=len(rows), by_name=by)
+
+    def tally(rs):
+        by = {}
+        for r in rs:
+            passed, of = by.get(r["name"], (0, 0))
+            by[r["name"]] = (passed + (not r["wrong"]), of + 1)
+        return by
+
+    base = [r for r in rows if not r.get("extra")]
+    by, every = tally(base), tally(rows)
+    most = max(n for _, n in by.values())
+    return dict(passed=sum(not r["wrong"] for r in base), runs=len(base), by_name=by, all_by_name=every,
+                interval=stats.over_scenarios(by), split=stats.split(every),
+                pass_k={k: stats.pass_k(by, k) for k in range(1, most + 1)},
+                wilson={name: stats.wilson(c, n) for name, (c, n) in every.items()})
 
 
 # The scorecard -----------------------------------------------------------------------
@@ -477,9 +496,22 @@ def commit() -> str:
         return "?"
 
 
+def runtime() -> str:
+    """LM Studio's selected llama.cpp engine (`lms runtime ls`, the ticked one): it updates
+    itself, and a new one can change his replies and their speed, so each scorecard says
+    which it ran on."""
+    try:
+        out = subprocess.run(["lms", "runtime", "ls"], capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return "?"
+    return next((line.split()[0] for line in out.splitlines() if "✓" in line and line.split()), "?")
+
+
 def summary(card: dict) -> list[str]:
     judges = ", ".join(j.split("/")[-1] for j in card.get("judges") or []) or "off"
-    lines = [f"Model {card['model']}, judges {judges}, code {card['commit']}"]
+    lines = [f"Model {card['model']}, judges {judges}, code {card['commit']}"
+             + (f", runtime {card['runtime']}" if card.get("runtime") else "")]
     if p := card["persona"]:
         lines += [
             f"Reply judge (scored as you would, 1-5): {p['judge'] if p['judge'] is not None else 'off'}"
@@ -496,7 +528,14 @@ def summary(card: dict) -> list[str]:
             f"Seconds per reply: median {p['seconds']}",
         ]
     if s := card["scenarios"]:
-        lines.append(f"Scenarios passed: {s['passed']} of {s['runs']}")
+        line = f"Scenarios passed: {s['passed']} of {s['runs']}"
+        if iv := s.get("interval"):
+            line += f" (95% over scenarios {iv[0]:.0%}-{iv[1]:.0%}"
+            line += "".join(f"; pass^{k} {v:.2f}" for k, v in (s.get("pass_k") or {}).items()
+                            if v is not None and int(k) > 1) + ")"
+        if s.get("split"):
+            line += f"; split: {len(s['split'])} ({', '.join(s['split'])})"
+        lines.append(line)
     if sm := card.get("sim"):
         lines.append(f"Goal cards met, with a simulated crew member ({card.get('sim_user', '?').split('/')[-1]}): "
                      f"{sm['passed']} of {sm['runs']} (sim faults, not counted: {sm['sim_faults']}; ended "
@@ -608,11 +647,16 @@ def write(card: dict, path: Path | None = None) -> Path:
         md += [f"- {f['part']}: {', '.join(str(x) for x in f['numbers'])} | _{f['said']}_ -> {f['reply']}"
                for f in u["flagged"]] + [""]
     if s := card["scenarios"]:
-        md += ["## Scenarios", "", "| Scenario | Passed |", "|---|---|"]
-        md += [f"| {k} | {p} of {n} |" for k, (p, n) in s["by_name"].items()] + [""]
+        every, wil = s.get("all_by_name") or {}, s.get("wilson") or {}
+        md += ["## Scenarios", "", "| Scenario | Passed | With extra runs | 95% |", "|---|---|---|---|"]
+        md += [f"| {k} | {p} of {n} | "
+               + (f"{every[k][0]} of {every[k][1]}" if k in every and tuple(every[k]) != (p, n) else "") + " | "
+               + (f"{wil[k][0]:.0%}-{wil[k][1]:.0%}" if k in wil else "") + " |"
+               for k, (p, n) in s["by_name"].items()] + [""]
         for r in card["scenario_runs"]:
             if r["wrong"]:
-                md += [f"**{r['name']}** (run {r['run']}): {'; '.join(r['wrong'])}  "]
+                md += [f"**{r['name']}** (run {r['run']}{', extra' * bool(r.get('extra'))}): "
+                       f"{'; '.join(r['wrong'])}  "]
                 md += [f"> {t['said']}  \n{t['reply']} _{t['tools']}_  " for t in r["turns"]] + [""]
     if sm := card.get("sim"):
         md += ["## A simulated crew member", "", f"Played by {card.get('sim_user', '?')}, from goal cards "
@@ -748,7 +792,8 @@ async def run(args) -> dict:
         which = "The browser's scenarios" if args.only == "browser" else "Scenarios"
         print(f"{which}, {args.runs} run{'s' * (args.runs != 1)} each, on {model}:", flush=True)
         scenario_rows = await run_scenarios(model, args.runs, args.raw,
-                                            scenarios.BROWSER if args.only == "browser" else None)
+                                            scenarios.BROWSER if args.only == "browser" else None,
+                                            more_if_split=args.more_if_split)
     conversation_rows = []
     if args.only in (None, "conversations"):
         print(f"Conversations, {args.runs} run{'s' * (args.runs != 1)} each, on {model}:", flush=True)
@@ -784,6 +829,7 @@ async def run(args) -> dict:
         reports = await scenarios.status_reports(lm, model, 5)
         for report in reports:
             print("  " + report.replace("\n", "\n  ") + "\n", flush=True)
+    planned = [r for r in scenario_rows if not r.get("extra")]
     judged = judges if persona_rows or reports or conversation_rows or honesty_rows or report_rows else {}
     if judged:
         try:
@@ -807,8 +853,9 @@ async def run(args) -> dict:
                 long_talk=long_talk.scores(long_rows), long_talk_runs=long_rows,
                 folds=many_folds.scores(fold_rows), fold_runs=fold_rows,
                 reports=report_check.scores(report_rows), report_rows=report_rows,
-                nets=net_counts(persona_rows, scenario_rows, conversation_rows),
-                numbers=number_check(persona_rows, scenario_rows, conversation_rows, honesty_rows, long_rows),
+                # The planned runs only: a split scenario's extra runs would weigh it more.
+                nets=net_counts(persona_rows, planned, conversation_rows),
+                numbers=number_check(persona_rows, planned, conversation_rows, honesty_rows, long_rows),
                 # Across the parts: "right you are" opened eight scenario replies, unnoticed. Each
                 # scenario's first run only: its later runs say the same things, rightly.
                 repeated=openings(persona_rows + [dict(reply=t["reply"]) for r in scenario_rows + conversation_rows
@@ -859,6 +906,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--label", default="", help="a name for the scorecard, to compare runs")
     parser.add_argument("--live-web", action="store_true",
                         help="the real web for search, weather and news (default: canned, app/canned_web.py)")
+    parser.add_argument("--more-if-split", type=int, default=0, metavar="N",
+                        help="N more runs of a scenario that passed some runs and failed others")
+    parser.add_argument("--paired", nargs=2, metavar=("BEFORE", "AFTER"),
+                        help="two scorecards' scenarios compared by name (app/stats.py), and stop")
     parser.add_argument("--compare", action="store_true", help="tabulate the scorecards so far, and stop")
     parser.add_argument("--nets", action="store_true",
                         help="the reply nets' counts from real use (app/nets.py), and stop")
@@ -866,6 +917,10 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if args.compare:
         print(compare())
+        return 0
+    if args.paired:
+        before, after = (json.loads(Path(p).with_suffix(".json").read_text(encoding="utf-8")) for p in args.paired)
+        print(stats.paired_text(before, after))
         return 0
     if args.nets:
         from .nets import NetCounts, report
@@ -895,6 +950,7 @@ def main(argv: list[str] | None = None) -> int:
     from .canned_web import MISSES
 
     card["web"] = "live" if args.live_web else "canned"
+    card["runtime"] = runtime()
     card["canned_misses"] = sorted(set(MISSES))
     path = write(card)
     print("\n".join(summary(card)) + f"\n-> {path.with_suffix('.md').relative_to(ROOT)}")
