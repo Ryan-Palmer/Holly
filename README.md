@@ -84,7 +84,7 @@ Run one Holly at a time: two won't fit on the GPU.
 The first start after installing spends a few minutes compiling the voice.
 Later starts take about a minute.
 
-Say "Holly" near the start or end of what you say. For 10 s after he last
+Say "Holly" near the start or end of what you say. For 15 s after he last
 spoke he's awake and listens without it.
 
 You can pause mid-sentence. At each pause, a small model (Smart Turn, on

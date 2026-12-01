@@ -42,7 +42,7 @@ def missing(cfg: FaceConfig) -> str:
     return ""
 
 
-def start_server(cfg: FaceConfig, host_api: str, device: str, awake_s: float = 10.0) -> subprocess.Popen:
+def start_server(cfg: FaceConfig, host_api: str, device: str, awake_s: float = 15.0) -> subprocess.Popen:
     """Start the face server; it warms up for about a minute before it listens."""
     (ROOT / "face" / "data").mkdir(parents=True, exist_ok=True)
     log = open(ROOT / "face" / "data" / "server.log", "w", encoding="utf-8")

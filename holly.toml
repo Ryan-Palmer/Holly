@@ -191,7 +191,7 @@ wake_words = ["holly", "hollie", "holley"]
 wake_edge_words = 3
 # He stays awake this long after he last spoke: no wake word needed, and
 # his face keeps moving. Then his face sleeps, and you need "Holly" again.
-awake_s = 10.0
+awake_s = 15.0
 # Echo cancellation (app/aec.py): what the PC plays (a video in Chrome, his own
 # voice) is taken out of the mic, so you can talk to him over a video. The far
 # end is the WASAPI loopback of echo_reference, the output device the speakers
