@@ -118,3 +118,17 @@ def test_the_tools_his_last_reply_came_from(make_holly):
         {"role": "assistant", "content": "A comet. Shall I read you the rest of that story?"}]
     assert context.last_tools(holly.convo.history) == ["news"]
     assert context.last_reply(holly.convo.history) == "A comet. Shall I read you the rest of that story?"
+
+
+def test_a_question_left_for_turns_isnt_waited_on(make_holly):
+    # "Morning or evening?", then "never mind, the weather?", and turns later "yes please" to an
+    # offer of the news: not the timer's (the code review, 1 December).
+    lm = FakeLm([[("news", {})], "Here's the news."],
+                side=lambda s, u: "YES" if s == offers.TAKEN_UP_PROMPT else "news")
+    holly = make_holly(lm)
+    timer = holly.toolbox.by_name["timer"]
+    timer.waiting, timer.asked_turn, timer.pending = "which half", holly.turns - 3, {"action": "set", "at": "19:30"}
+    holly.convo.history += [{"role": "user", "content": "What's going on?"},
+                            {"role": "assistant", "content": "Want the news?"}]
+    asyncio.run(holly.respond("Yes please."))
+    assert "timer tool" not in lm.requests[0]["messages"][-1]["content"]

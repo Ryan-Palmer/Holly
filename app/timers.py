@@ -490,7 +490,12 @@ class TimerTool(Tool):
             return None
         now = now or datetime.datetime.now()
         day = str(args.get("day") or "")
-        to_come = [t for t in times if parse_when(t, day, now)]
+        dues = {t: parse_when(t, day, now) for t in times}
+        to_come = [t for t in times if dues[t]]
+        if len(to_come) == 2 and not day:
+            # No day named: the next to come round, as said ("at five", at 16:00, is 17:00 today).
+            # Asking every time grated (the code review, 1 December).
+            to_come = [min(to_come, key=lambda t: dues[t])]
         if len(to_come) == 2:
             return (f"Not done: they said a time that could be {to_come[0]} or {to_come[1]}. Ask them which, "
                     "morning or evening, in a few words; then set it.")

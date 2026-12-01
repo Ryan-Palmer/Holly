@@ -71,6 +71,9 @@ RISKY_HREF = re.compile(FILTER["href"], re.I)
 REFUSED = re.compile(
     r"\b(donate|donating|pay|paying|buy|purchas\w*|check ?out|place (the |my |an? )?order|submit|book (it|that|the|a)|"
     r"send|publish|tweet|delete|remove my account|sign ?out|log ?out|password|transfer|"
+    # A post of theirs ("post this to my wall", "post my photo"), not a comment (asked about), nor
+    # "post it", their answer to "Shall I post it?" (put back after the code review, 1 December).
+    r"post (?:this|that|my \w+)|"
     r"accept (the |all )?(cookies|terms)|sign ?up|register|install|download)\b", re.I)
 CANT = "That's one I can't do for you: anything with money, your account, sending or deleting is yours to click."
 
@@ -508,6 +511,7 @@ class Steps:
         closed): said plainly, not raised."""
         if heard is not None:  # a new request's own words; carrying on keeps the last
             self.heard = heard
+            self.typed = None  # and what he typed for the last one isn't this one's
         try:
             return self._do(request, done, max_actions)
         except NotDone as e:  # done, but the page shows it didn't take
@@ -795,6 +799,9 @@ class Steps:
         name, as it may have moved), and checked. No: left alone, and said so."""
         what = p["confirm"]
         label = "closing the tab" if what == "close_tab" else f"\"{what['name'][:60]}\""
+        # Their words, posted or not, are answered for: a later post doesn't quote them again (the
+        # code review, 1 December: "reply saying thanks" asked about the earlier "great video").
+        self.typed = None
         if not yes:
             self.say(f"  [declined] {label}")
             return f"{NOT_DONE} the crew said no, so {label} was left alone."

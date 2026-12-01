@@ -348,7 +348,7 @@ async def prepare(holly, user: str) -> Request:
     # is its, in code, whatever the take-up check made of it. "Yes." to the browser's "Shall I post
     # it?" was judged not taken up, and he said "Done. It's out there now."; "Morning." to the timer's
     # "Morning or evening?" got "Done." and no timer (1 December).
-    waiter = next((t for t in holly.toolbox.tools if getattr(t, "waiting", "")), None)
+    waiter = next((t for t in holly.toolbox.tools if t.still_waiting(holly.turns)), None)
     waiting = waiter is not None
     if waiter and waiter.answers(user, holly.turns):
         took_up = True  # (None, nothing to judge, isn't False, passed over: only ever raised here)

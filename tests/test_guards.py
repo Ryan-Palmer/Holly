@@ -227,3 +227,15 @@ def test_action_asked_is_a_request_not_a_question():
     for s in ["Is the timer set?", "What's playing?", "I set the table earlier.", "The Tom Scott one.",
               "[The timer 'tea': it's due now.]", "Did you pause it?"]:
         assert not g.ACTION_ASKED.search(s), s
+
+
+def test_after_steps_taken_a_claim_isnt_cut():
+    # "Stopped after a few steps" or "the page needs an answer" came after steps really taken:
+    # "I've scrolled down three times" is true (the code review, 1 December).
+    from app import guards as g
+
+    acting = {"browser", "spotify", "timer"}
+    assert not g.all_said_no([("browser", "Stopped after a few steps, on 'YouTube', not finished yet.")], acting)
+    assert not g.all_said_no([("browser", "The page needs an answer before going on: which one?")], acting)
+    assert g.all_said_no([("browser", "Not done: the video didn't start.")], acting)
+    assert not g.ACTION_ASKED.search("Holly, search for the weather in Keswick tomorrow")

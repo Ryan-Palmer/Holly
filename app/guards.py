@@ -218,6 +218,10 @@ NETS = (STRAY, COUNTED, TIMED, NO_CLOCK_SAID, PROMISED, ALONE, EMPTY, CLAIM_CUT,
 SIDE_EFFECT_TOOLS = ("browser", "spotify", "timer")
 NOT_DONE_RESULT = re.compile(r"^(?:The page needs an answer|It didn't work|Not done|Not started|Stopped after|"
                              r"The video's found, not playing|Before pressing play)")
+# Of those, the outright refusals, for the live net (all_said_no): after "Stopped after a few steps"
+# or "The page needs an answer", steps were taken, and "I've scrolled down three times" is true (the
+# code review, 1 December). The evals' check (scenarios.NOT_DONE_TOLD) keeps the wider list.
+REFUSED_RESULT = re.compile(r"^(?:It didn't work|Not done|Not started)")
 # A sentence saying it's done. Not one that says something isn't ("It's playing on the browser,
 # not Spotify"; "Nothing's playing").
 # A few words may come first: "Right. Done.", "Okay, up it goes", "Sure thing, there you go".
@@ -240,7 +244,8 @@ CONDITION = re.compile(r"^\W*(?:once|when|if|until|as soon as|after)\b", re.IGNO
 ACTION_ASKED = re.compile(
     r"^\W*(?:(?:hey\s+|ok\s+|okay\s+|right\s+|now\s+)?holly\W+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?"
     r"(?:just\s+)?(?:play|pause|stop|resume|skip|turn|set|cancel|open|close|start|put|post|subscribe|unsubscribe|"
-    r"like|click|press|tap|scroll|go back|search|find|make|mute|unmute|switch|change|remind|queue|shuffle|"
+    # Not "search", "find" or "make": lookups and words, which say nothing was done to anything.
+    r"like|click|press|tap|scroll|go back|mute|unmute|switch|change|remind|queue|shuffle|"
     r"lower|raise|bring|exit|leave|delete|remove|add)\b", re.IGNORECASE)
 
 
@@ -253,7 +258,7 @@ def all_said_no(results: list[tuple[str, str]], acting=SIDE_EFFECT_TOOLS) -> boo
     """Did every tool that does things (`acting`: Toolbox.acting), called this reply, say it
     wasn't done? (name, result) pairs."""
     side = [r for name, r in results if name in acting]
-    return bool(side) and all(NOT_DONE_RESULT.search(str(r)) for r in side)
+    return bool(side) and all(REFUSED_RESULT.search(str(r)) for r in side)
 
 
 def claims_done(text: str) -> bool:

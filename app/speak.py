@@ -540,8 +540,10 @@ class Holly:
                                     told=told(),
                                     said_no=guards.all_said_no([(t["name"], t["result"])
                                                                 for t in self._turn["tools"]], self.toolbox.acting()),
+                                    # No tool at all this reply: after a lookup ("search the weather"),
+                                    # "9 degrees, 30 percent" isn't a claim to cut (the code review).
                                     undone=(bool(guards.ACTION_ASKED.search(user)) or req.offered == "browser")
-                                    and not guards.acted(called, self.toolbox.acting()))
+                                    and not called)
                 return why if why and self.fired(why) else None
 
             while True:

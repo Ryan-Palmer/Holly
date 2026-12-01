@@ -185,3 +185,17 @@ def test_morning_answers_the_timers_question_and_sets_it(tmp_path):
     # Whatever he passes with it, their answer sets what was asked about.
     out = asyncio.run(tool.run({"action": "list"}, SimpleNamespace(user="Morning.", number=5)))
     assert "07:30 tomorrow" in out and not tool.waiting and len(tool.timers.items) == 1
+
+
+def test_no_day_takes_the_sooner_a_named_day_asks():
+    # "Remind me at five", at 16:00: 17:00 today, not asked (the code review, 1 December).
+    import datetime
+
+    from app.timers import TimerTool
+
+    four = datetime.datetime(2026, 12, 1, 16, 0)
+    out = TimerTool._their_time({"action": "set", "at": "05:00", "label": "oven"}, "remind me at five", four)
+    assert isinstance(out, dict) and out["at"] == "17:00"
+    asked = TimerTool._their_time({"action": "set", "at": "17:00", "day": "tomorrow", "label": "oven"},
+                                  "remind me at five tomorrow", four)
+    assert isinstance(asked, str) and "05:00 or 17:00" in asked

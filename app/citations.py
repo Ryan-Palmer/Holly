@@ -18,14 +18,16 @@ from __future__ import annotations
 import re
 
 # A tag at a note's end, or anywhere: "[r12 r15]", "[n3, n7]", and as the model may slip,
-# "(n3)", "[N3 and n7]", "[n 3; n7]". Not "[Sunday 22 November 2026]": only labels inside.
+# "(n3)", "[n3 and n7]", "[n 3; n7]". Not "[Sunday 22 November 2026]": only labels inside. Lower
+# case only, as they're written: a note's own "(N1)", a postcode, or "[R2]" is the crew's text, and
+# notes are saved stripped (the code review, 1 December: case-blind, "(N1)" was lost at a fold).
 _LABEL = r"[rn]\s?\d+"
 _SEP = r"(?:\s*[,;&/]\s*|\s+and\s+|\s+)"
-TAG = re.compile(rf"[ \t]*[\[(]\s*((?:{_LABEL})(?:{_SEP}{_LABEL})*)\s*[\])]", re.IGNORECASE)
+TAG = re.compile(rf"[ \t]*[\[(]\s*((?:{_LABEL})(?:{_SEP}{_LABEL})*)\s*[\])]")
 # A label left bare at a line's end ("Jo rang n2", "Jo rang, n2 n5."): dropped. Only there, and
 # only lower case, so "R2-D2", "an N64" and "the n2 bus to town" are left alone.
 STRAY = re.compile(r"(?:[ \t,;]+|^)(?:[rn]\d+(?:[ \t,;&]+|$|(?=[.!?]\s*$)))+(?=[.!?]?\s*$)", re.MULTILINE)
-_ID = re.compile(r"([rn])\s?(\d+)", re.IGNORECASE)
+_ID = re.compile(r"([rn])\s?(\d+)")
 
 
 def label(i: int) -> str:

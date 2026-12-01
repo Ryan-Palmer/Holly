@@ -200,12 +200,13 @@ def test_resolve_labels_to_rows():
 
 
 def test_sloppy_tags_never_reach_him():
-    notes = "Lately:\nJo rang [n3 and n7]\nboiler (N2)\ncat fed [n 3; n7]\n[r4]\nfish pie, n2\n\nAbout the crew:"
+    notes = "Lately:\nJo rang [n3 and n7]\nboiler (n2)\ncat fed [n 3; n7]\n[r4]\nfish pie, n2\n\nAbout the crew:"
     assert citations.strip(notes) == "Lately:\nJo rang\nboiler\ncat fed\nfish pie\n\nAbout the crew:"
-    # Left alone: brackets that aren't labels, and names that look like one.
-    keep = "Jo [Sunday 22 November 2026]\nR2-D2 and an N64\nthe n2 bus to town"
+    # Left alone: brackets that aren't labels, names that look like one, and capitals: a postcode in
+    # brackets is the crew's (case-blind, "(N1)" was lost at a fold: the code review, 1 December).
+    keep = "Jo [Sunday 22 November 2026]\nR2-D2 and an N64\nthe n2 bus to town\nJo moved to Islington (N1)\n[R2]"
     assert citations.strip(keep) == keep
-    assert citations.resolve("Jo rang [N1 and n2]\n[n1]", [10, 11]) == "Jo rang [r10 r11]"  # a tag alone: no line
+    assert citations.resolve("Jo rang [n1 and n2]\n[n1]", [10, 11]) == "Jo rang [r10 r11]"  # a tag alone: no line
 
 
 def test_citing_raises_the_cap_by_the_tags_cost():

@@ -49,6 +49,12 @@ class Tool:
     # What it last asked the crew, while it waits on their answer ("" when it isn't): the browser's
     # "Full screen?", the timer's "Morning or evening?". Their answer is its (app/context.py).
     waiting = ""
+    asked_turn: int | None = None  # the turn it asked in
+
+    def still_waiting(self, turn_number: int) -> bool:
+        """Waiting, and asked last turn: a question left while the crew talked of other things is
+        dropped, not answered by the next "yes please" to something else (the code review, 1 December)."""
+        return bool(self.waiting) and (self.asked_turn is None or turn_number - self.asked_turn <= 1)
 
     def answers(self, said: str, turn_number: int) -> bool:
         """Does the crew's line answer what it's waiting on, this turn? (It asked last turn.)"""

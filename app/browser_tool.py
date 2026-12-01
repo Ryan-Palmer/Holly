@@ -90,11 +90,13 @@ def yes_or_no(*texts: str) -> bool | None:
 # A yes or no to something one-way (Steps.ask_first): the whole reply, nothing else in it. Not "please"
 # or "ok" at the start of a request of its own ("Please turn it down" took for a yes would press
 # "Clear watch history"), nor full screen.
-_TAIL = r"(?:[\s,.!]+(?:please|thanks|thank you|holly|then|do it|go ahead|go on|leave it|don't|dont))*\W*$"
+# Each its own tail: a refusal after a yes word ("Okay, don't", "Yeah, leave it") isn't a yes (the
+# code review, 1 December: it pressed what was asked about).
+_TAIL = r"(?:[\s,.!]+(?:please|thanks|thank you|holly|then{}))*\W*$"
 BARE_YES = re.compile(r"^\W*(?:yes|yeah|yep|yup|sure|ok|okay|go on|go ahead|do it|press it|please do|yes please)"
-                      + _TAIL, re.I)
-BARE_NO = re.compile(r"^\W*(?:no|nope|nah|don't|dont|do not|leave it|not now|no thanks|cancel|don't do it)" + _TAIL,
-                     re.I)
+                      + _TAIL.format("|do it|go ahead|go on"), re.I)
+BARE_NO = re.compile(r"^\W*(?:(?:ok|okay|yeah|no|nope|nah)\W+)?(?:no|nope|nah|don't|dont|do not|leave it|not now|"
+                     r"no thanks|cancel|don't do it)" + _TAIL.format("|leave it|don't|dont"), re.I)
 
 
 def bare_yes_or_no(text: str) -> bool | None:
@@ -242,7 +244,9 @@ class BrowserTool(Tool):
 
     def answers(self, said: str, turn_number: int) -> bool:
         """A bare yes or no while it waits: its answer, in code (tools.Tool.answers)."""
-        return bool(self.waiting) and bare_yes_or_no(said) is not None
+        # The turn after it asked, only: a "No." turns later, to something else, isn't its (the code review).
+        fresh = self.asked_turn is None or turn_number - self.asked_turn <= 1
+        return bool(self.waiting) and fresh and bare_yes_or_no(said) is not None
 
     def confirm_answer(self, said: str, heard: str) -> str | None:
         """While something one-way waits on the crew's yes: what to tell him, or None when it's no longer
@@ -259,6 +263,10 @@ class BrowserTool(Tool):
             self.waiting, self.steps.pending = "", None
             return None
         if answer is None or (self.turn_number is not None and self.turn_number == self.asked_turn):
+            # Still asking, so asked again this turn: their yes after a question of theirs ("what will it
+            # say?") is the turn after this, not stale (the code review, 1 December).
+            if self.turn_number is not None:
+                self.asked_turn = self.turn_number
             return self.STILL_WAITING
         return self.result(self.steps.answer(answer))
 

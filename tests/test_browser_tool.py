@@ -839,7 +839,21 @@ def test_no_clear_answer_asks_again():
     said = t.handle("yes", "Hmm, what was that?")
     assert said.startswith("Not done yet, still waiting on the crew") and t.steps.pending is not None
     assert ("click", "Clear watch history") not in b.log and t.steps.lm.answers == []  # model not asked
+    # Their yes, the turn after their question: still the answer, not stale (the code review).
+    t.turn_number += 1
     assert t.handle("yes", "Yes.").startswith("Done") and ("click", "Clear watch history") in b.log
+
+
+def test_a_refusal_after_a_yes_word_isnt_a_yes():
+    # "Okay, don't" took for a yes would press it (the code review, 1 December).
+    assert [bt.bare_yes_or_no(s) for s in ("Ok, don't", "Okay, don't.", "Yeah, leave it", "OK no")] == [False] * 4
+    assert bt.bare_yes_or_no("Okay, go ahead") is True
+
+
+def test_a_bare_no_turns_later_isnt_the_browsers():
+    t, b = asking()
+    assert t.answers("No.", 5) and not t.answers("No.", 8)
+    assert not t.still_waiting(8)
 
 
 def test_a_pause_with_sound_from_something_else_isnt_paused():
@@ -928,3 +942,20 @@ def test_deleting_is_still_refused_before_the_page_is_read():
     t.steps.say = lambda *_: None
     assert t.handle("delete this video from my playlist").startswith("Not done:")
     assert not any(x[0] == "click" for x in c.log)
+
+
+def test_a_post_of_theirs_is_refused_but_not_post_it():
+    from app import browser_steps as bs
+
+    assert bs.refused("Holly, post this to my wall") and bs.refused("post my photo")
+    assert not bs.refused("Post it") and not bs.refused("post a comment saying great video")
+
+
+def test_typed_words_are_forgotten_once_answered_for():
+    # "Reply saying thanks", after "great video" was posted, quoted "great video" again (the review).
+    from app import browser_steps as bs
+
+    s = bs.Steps(bt.CannedBrowser(), None, None, say=lambda *_: None)
+    s.typed = {"url": "x", "text": "great video", "box": "Add a comment"}
+    s.confirmed({"confirm": "close_tab", "done": []}, False)
+    assert s.typed is None

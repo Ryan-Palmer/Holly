@@ -692,3 +692,14 @@ def test_a_claim_after_a_tool_that_acts_other_than_the_three_is_said(make_holly)
     holly = make_holly(lm)
     respond(holly, "Holly, can you start the research for me now please?")
     assert holly.nets[guards.CLAIM_UNDONE] == 0 and len(lm.requests) == 2
+
+
+def test_after_any_tool_a_claim_isnt_cut_as_undone(make_holly):
+    """Asked for something, he looked something up first: "9 degrees, 30 percent" after a lookup
+    isn't a claim with no tool called (the code review, 1 December)."""
+    from app import guards
+
+    lm = FakeLm([[("clock", {})], "It's at 70 percent."])
+    holly = make_holly(lm)
+    respond(holly, "Turn it up a bit, Holly.")
+    assert holly.nets[guards.CLAIM_UNDONE] == 0 and len(lm.requests) == 2
