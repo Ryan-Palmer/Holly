@@ -239,6 +239,13 @@ memory_tokens = 1500
 # knows when in a day things were said, not only in what order. Against no stamps (29 November):
 # times of day in his history's talk 20 in 20 against 19 in 20; unasked times 1 in 234 against 0.
 timestamps = true
+# The line just said goes with its day only ("[Tue]"), its time put back for a question about the
+# past (archive.about_the_past: "what was I telling you an hour ago?"). Its time is now, which the
+# clock gives; in front of him, he called the clock unasked ("It's 12:29. YouTube's open."). On
+# 1 December, against the full stamp: stray clock calls 13 to 1 in 40 runs of the scenarios they
+# clustered in; "time left on a timer" 3 to 10 of 10; "a little while ago" 8 to 10 of 10.
+# "full" for the old way.
+newest_stamp = "day"
 # History and notes are saved here after every reply, so he remembers you
 # from one session to the next; at startup the last session goes into his
 # notes, all but its newest history_resume_tokens, while the voice loads.

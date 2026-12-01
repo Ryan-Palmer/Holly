@@ -296,7 +296,8 @@ def test_timestamps_on_his_lines_as_sent(cfg, monkeypatch):
 
     from app import persona
 
-    c = convo(dataclasses.replace(cfg, persona=dataclasses.replace(cfg.persona, timestamps=True)))
+    c = convo(dataclasses.replace(cfg, persona=dataclasses.replace(cfg.persona, timestamps=True,
+                                                                 newest_stamp="full")))
     c.history = [{"role": "user", "content": "Morning.", "at": "2026-11-28T23:58:00"},
                  {"role": "assistant", "content": "Night, more like."},
                  {"role": "user", "content": "Still up.", "at": "2026-11-29T00:03:00"},
@@ -325,7 +326,8 @@ def test_a_time_from_his_stamp_is_no_guess(make_holly, cfg, monkeypatch):
 
     monkeypatch.setattr(persona, "PINNED", dt.datetime(2026, 11, 29, 10, 52))
     holly = make_holly(FakeLm(["Evening. You again, I see.", "It's 10:52, and you're up."]),
-                       cfg=dataclasses.replace(cfg, persona=dataclasses.replace(cfg.persona, timestamps=True)))
+                       cfg=dataclasses.replace(cfg, persona=dataclasses.replace(cfg.persona, timestamps=True,
+                                                                 newest_stamp="full")))
     asyncio.run(holly.respond("Evening, Holly."))
     asyncio.run(holly.respond("Am I up early?"))
     assert holly.convo.history[-1]["content"] == "It's 10:52, and you're up."

@@ -228,6 +228,7 @@ class Conversation:
         # Each of the crew's lines, as he's sent it, starts with when it was said (context.stamped);
         # the newest's, for checking a time he gives against (guards.guessed_time).
         self.stamps = cfg.timestamps
+        self.newest_stamp = getattr(cfg, "newest_stamp", "full")
         self.last_stamp = ""
         self._made_for: tuple = ()
         self.preamble: list[dict] = []

@@ -146,6 +146,16 @@ def history_as_sent(history: list[dict], clean: bool, notes: Notes, asking: bool
     return sent
 
 
+def with_full_stamp(convo, messages: list[dict], asked: int) -> list[dict]:
+    """`messages` with the line just said stamped in full ("[Tue 12:35]"), if it went day only."""
+    full, sent = getattr(convo, "full_stamp", ""), getattr(convo, "last_stamp", "")
+    last = messages[asked - 1]
+    if not full or not sent or full == sent or not str(last.get("content") or "").startswith(sent):
+        return messages
+    convo.last_stamp = full
+    return [*messages[:asked - 1], {**last, "content": full + last["content"][len(sent):]}, *messages[asked:]]
+
+
 def stamp(at: datetime.datetime, day_before: datetime.date | None) -> str:
     """When a line was said, before it: "[Sun 10:52] ", the day only when it's another day than
     the line before's."""
@@ -218,8 +228,10 @@ def messages_for(convo, user_text: str | None = None, taken_up: bool | None = No
             note += f"\n{notes.passed_over}"
         said = ""
         if convo.stamps:  # (the day before: the last line's, or none, so the first has its day)
-            said = stamp(now(), day)
-            convo.last_stamp = said
+            said = convo.full_stamp = stamp(now(), day)
+            if getattr(convo, "newest_stamp", "full") == "day":  # its time is now: the clock's to give
+                said = f"[{now():%a}] "  # (put back in full for a question about the past: prepare)
+            convo.last_stamp = said  # as sent: a time he gives from it is his own, not a guess
         tail = [{"role": "user", "content": f"{said}{user_text}\n{note}"}]
     return [*preamble(convo), *history, *tail]
 
@@ -428,6 +440,10 @@ async def prepare(holly, user: str) -> Request:
         if await holly._decide("about_the_past", archive.about_the_past, holly.lm, holly.model, user,
                                last_exchange(holly.convo.history)):
             choice = required
+            # Asked about the past ("what was I telling you an hour ago?"), the time now places his
+            # history's stamps: the line goes in full. Day only, he couldn't, and recalled nothing,
+            # 5 in 10 (1 December). Elsewhere the time invites a clock call nobody asked for.
+            messages = with_full_stamp(holly.convo, messages, asked)
             if memory:  # recall will answer it properly: no memory offered beside it
                 last = messages[asked - 1]
                 messages = [*messages[:asked - 1], {**last, "content": last["content"].replace(f"\n[{memory}]", "")}]
