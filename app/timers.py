@@ -331,7 +331,8 @@ class Timers:
 
     def __init__(self, path: Path):
         self.path = path
-        self.items: list[dict] = []  # {"label", "due" (ISO, local), "kind": "timer" or "reminder"}
+        # {"label", "due" (ISO, local), "kind": "timer" or "reminder", "set": when it was set}
+        self.items: list[dict] = []
         if path.exists():
             try:
                 self.items = json.loads(path.read_text(encoding="utf-8"))
@@ -389,7 +390,7 @@ class Timers:
         else:
             return ("Not done: a timer needs a 'duration' (like '20 minutes'), or a reminder an 'at' time (like '19:30'). "
                     "Call the timer tool again with one.")
-        self.items.append({"label": label, "due": due.isoformat(), "kind": kind})
+        self.items.append({"label": label, "due": due.isoformat(), "kind": kind, "set": now.isoformat()})
         self._save()
         return (f"Set: {label}, due {say_when(due, now)}. Tell the crew when it's due, exactly as given here, "
                 "in your own words.")
@@ -436,6 +437,22 @@ class Timers:
     def clear(self) -> None:
         self.items = []
         self._save()
+
+
+# The monitor's warning, before one's due: the last tenth of its time, but no less than a minute
+# and no more than a quarter of an hour, and never more than its last half (a 30-second timer
+# warns for its last 15). Set before "set" was kept: its last minute.
+WARN_SHARE, WARN_MIN_S, WARN_MAX_S = 0.1, 60, 900
+
+
+def warn_from(item: dict) -> str:
+    """When the monitor shows this timer or reminder as nearly due (ISO, local, like "due")."""
+    due = datetime.datetime.fromisoformat(item["due"])
+    window = float(WARN_MIN_S)
+    if item.get("set"):
+        length = (due - datetime.datetime.fromisoformat(item["set"])).total_seconds()
+        window = min(max(length * WARN_SHARE, WARN_MIN_S), WARN_MAX_S, max(length / 2, 0))
+    return (due - datetime.timedelta(seconds=window)).isoformat()
 
 
 def announcement(items: list[dict], now: datetime.datetime | None = None) -> str:

@@ -333,3 +333,22 @@ def test_a_time_and_a_duration_both_is_not_guessed(tmp_path):
     out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": "tomorrow", "duration": "1 hour", "label": "x"},
                                SimpleNamespace(user="Remind me about it.", number=2, talk=lambda: "")))
     assert out.startswith("Not done, nothing set") and not tool.timers.items
+
+
+def test_the_monitor_warns_in_the_last_tenth_between_a_minute_and_a_quarter_hour(tmp_path):
+    t = Timers(tmp_path / "t.json")
+    for label, duration in (("eggs", "30 seconds"), ("tea", "5 minutes"), ("pasta", "20 minutes"),
+                            ("roast", "2 hours"), ("bread", "10 hours")):
+        t.handle({"action": "set", "label": label, "duration": duration}, NOW)
+    t.handle({"action": "set", "label": "ring Jo", "at": "19:30", "day": "tomorrow"}, NOW)
+    assert all(i["set"] == NOW.isoformat() for i in t.items)
+    warn = {i["label"]: dt.datetime.fromisoformat(i["due"]) - dt.datetime.fromisoformat(timers.warn_from(i))
+            for i in t.items}
+    assert warn == {"eggs": dt.timedelta(seconds=15),  # never more than its last half
+                    "tea": dt.timedelta(minutes=1),  # at least a minute
+                    "pasta": dt.timedelta(minutes=2),  # its last tenth
+                    "roast": dt.timedelta(minutes=12),
+                    "bread": dt.timedelta(minutes=15),  # no more than a quarter of an hour
+                    "ring Jo": dt.timedelta(minutes=15)}
+    # Set before "set" was kept: its last minute.
+    assert timers.warn_from({"label": "old", "due": "2026-11-22T12:20:00", "kind": "timer"}) == "2026-11-22T12:19:00"

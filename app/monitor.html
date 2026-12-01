@@ -137,7 +137,12 @@ aside li { padding: 4px 0; border-bottom: 1px dotted var(--line); }
 .reports a:hover { color: var(--you); text-decoration: underline; }
 .reports .when { color: var(--faint); font-size: 11px; }
 .timers .left { color: var(--bright); font-size: 15px; letter-spacing: .06em; text-shadow: 0 0 6px var(--glow); }
-.timers .left.now { color: var(--warn); text-shadow: 0 0 6px var(--warn); }
+/* Nearly due (from its "warn" time): amber. Due and not yet said: red, flashing, till he says it. */
+.timers li.warn, .timers li.warn .left, .timers li.warn .when { color: var(--warn); }
+.timers li.warn .left { text-shadow: 0 0 6px var(--warn); }
+.timers li.alert, .timers li.alert .left, .timers li.alert .when { color: var(--bad); }
+.timers li.alert .left { text-shadow: 0 0 8px var(--bad); animation: blink 1s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) { .timers li.alert .left { animation: none; } }
 .timers .when { color: var(--dim); }
 .reports .gist { color: var(--dim); font-size: 12px; line-height: 1.45; margin-top: 2px; }
 #follow { position: fixed; right: calc(var(--side) + 24px); bottom: 16px; z-index: 40; }
@@ -513,12 +518,12 @@ function refreshSide() {
     const timers = el("ul", "timers");
     s.timers.slice().sort((a, b) => String(a.due).localeCompare(String(b.due))).forEach(x => {
       const li = el("li");
+      li.dataset.due = x.due;
+      if (x.warn) li.dataset.warn = x.warn;
+      li.dataset.kind = x.kind;
       li.append(el("span", "", x.label + " "));
-      if (x.kind === "timer") {  // a countdown, ticked each second (tick)
-        const left = el("span", "left");
-        left.dataset.due = x.due;
-        li.append(left);
-      } else li.append(el("span", "when", "reminder · " + String(x.due).replace("T", " ").slice(0, 16)));
+      if (x.kind !== "timer") li.append(el("span", "when", "reminder · " + String(x.due).replace("T", " ").slice(0, 16) + " "));
+      li.append(el("span", "left"));  // ticked each second (tick): a timer's countdown; a reminder's once nearly due
       timers.append(li);
     });
     fill("timers", `Timers and reminders (${s.timers.length})`, s.timers.length ? timers : el("div", "empty", "none set"));
@@ -664,10 +669,16 @@ followBtn.onclick = () => { following = true; followBtn.hidden = true; const s =
 setInterval(refreshSide, 5000);
 // Each timer's time left, a second at a time. Its due time is his PC's local time, as is this
 // page's clock (both on the same PC).
+// Nearly due (its "warn" time, from app/timers.py warn_from) it shows amber; due and still on the
+// list, so not yet said (or his saying it failed, and it's to be tried again), red.
 function tick() {
-  for (const left of document.querySelectorAll(".timers .left")) {
-    const ms = new Date(left.dataset.due) - Date.now();
-    if (ms <= 0) { left.textContent = "due now"; left.classList.add("now"); continue; }
+  for (const li of document.querySelectorAll(".timers li[data-due]")) {
+    const left = li.querySelector(".left"), now = Date.now(), ms = new Date(li.dataset.due) - now;
+    const alert = ms <= 0, warn = !alert && li.dataset.warn && now >= new Date(li.dataset.warn);
+    li.classList.toggle("alert", alert);
+    li.classList.toggle("warn", Boolean(warn));
+    if (alert) { left.textContent = "due now"; continue; }
+    if (li.dataset.kind !== "timer" && !warn) { left.textContent = ""; continue; }
     const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
     left.textContent = (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(sec).padStart(2, "0")} left`;
   }
