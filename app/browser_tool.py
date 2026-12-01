@@ -147,10 +147,15 @@ COMMENT_ASKED = re.compile(r"\b(?:post|write|leave|add|put|type)\b[^.?!]{0,40}\b
 # could you like this video?", "click the second one". Asked to subscribe, he called nothing and
 # said "I've done that", both runs (the "a subscribe, not asked about" scenario, 1 December).
 # Subscribe, follow, join alone; the rest only with a thing on the page ("I'd like a cup of tea").
+# Each needs a thing on the page after it, but subscribing: "Can you follow along?", "Would you
+# like the news?", "Hit the lights" aren't (the code review, 1 December).
+_ON_PAGE = r"(?:video|comment|channel|page|link|button|one|tab|playlist|post|reply|result|thumbnail)s?"
 PAGE_ACTION = re.compile(
     r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?(?:just\s+)?"
-    r"(?:(?:un)?subscribe\b|join\b(?!\s+(?:me|us|in)\b)|follow\b(?!-|\s+(?:up|on|through)\b)"
-    r"|(?:(?:dis)?like|click(?:\s+on)?|press|tap|hit)\s+(?:this|that|the|it|its|their|his|her)\b)", re.I)
+    r"(?:(?:un)?subscribe\b(?!\s+me\b)"
+    r"|(?:click(?:\s+on)?|press|tap)\s+(?:it|that|this)\W*$"
+    r"|(?:(?:dis)?like|click(?:\s+on)?|press|tap|hit|follow|join)\s+(?:this|that|the|its|their|his|her)\s+"
+    r"(?:[\w']+\s+){0,3}?" + _ON_PAGE + r"\b)", re.I)
 
 
 def needs_the_browser(said: str) -> bool:

@@ -251,8 +251,8 @@ class Spotify:
             if not run:
                 return f"Not done: there's no Spotify action '{action}'."
             return run(args)
-        except NotReady as e:
-            return str(e)
+        except NotReady as e:  # not open, not signed in, not set up: a failure, said so
+            return f"Not done: {str(e)[0].lower()}{str(e)[1:]}" if str(e) else "Not done: Spotify isn't ready."
         except spotipy.SpotifyException as e:
             return self._trouble(e)
 

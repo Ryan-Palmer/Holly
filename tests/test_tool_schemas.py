@@ -90,6 +90,21 @@ def test_side_effect_failures_say_not_done(tmp_path):
     assert NOT_DONE_TOLD.search(t.handle({"action": "set", "label": "x", "at": "09:00", "day": "yesterday"}, now))
 
 
+def test_spotify_not_ready_says_not_done():
+    """Not open, not signed in: a failure too (the code review, 1 December)."""
+    from app import spotify
+    from app.scenarios import NOT_DONE_TOLD
+
+    s = spotify.Spotify.__new__(spotify.Spotify)
+
+    def closed(args):
+        raise spotify.NotReady("Spotify isn't open anywhere: not on this PC, a phone or a speaker.")
+
+    s._pause = closed
+    out = s.handle({"action": "pause"})
+    assert NOT_DONE_TOLD.search(out) and "isn't open anywhere" in out
+
+
 def test_null_arguments_are_left_out():
     got = {}
 

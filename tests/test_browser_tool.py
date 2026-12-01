@@ -75,8 +75,9 @@ def test_a_refused_request_is_told_as_theirs_to_do():
 
 
 @pytest.mark.parametrize("said", ["Holly, subscribe to this channel.", "Could you like this video please?",
-                                  "click the second one", "Holly, join", "Follow them", "Press the button",
-                                  "Can you tap that link?", "Click on the Tom Scott one", "Like the video"])
+                                  "click the second one", "Join the channel", "Follow that channel",
+                                  "Press the button", "Can you tap that link?", "Click on the Tom Scott one",
+                                  "Like the video", "Holly, subscribe", "Click it"])
 def test_an_action_on_the_page_needs_the_browser(said):
     assert bt.needs_the_browser(said)  # asked to subscribe, he called nothing and said "I've done that"
 
@@ -84,7 +85,10 @@ def test_an_action_on_the_page_needs_the_browser(said):
 @pytest.mark.parametrize("said", ["I would like a cup of tea, this is lovely", "I like that one",
                                   "Hit me with your best shot", "Like I said, it is fine",
                                   "Follow-up question about dinner", "Follow up on that",
-                                  "Join me for a cup of tea later?"])
+                                  "Join me for a cup of tea later?", "Can you follow what I'm saying?",
+                                  "Can you follow along?", "Like the old days, eh?", "Hit the lights.",
+                                  "Join the dots for me.", "Would you like the news?", "Like it or not, we're off.",
+                                  "Follow them"])
 def test_talk_that_only_sounds_like_an_action_doesnt(said):
     assert not bt.needs_the_browser(said)
 

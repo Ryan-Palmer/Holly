@@ -215,14 +215,21 @@ NOT_DONE_RESULT = re.compile(r"^(?:The page needs an answer|It didn't work|Not d
                              r"The video's found, not playing|Before pressing play)")
 # A sentence saying it's done. Not one that says something isn't ("It's playing on the browser,
 # not Spotify"; "Nothing's playing").
-CLAIMS_DONE = re.compile(r"^\W*(?:all )?(?:done|sorted|paused|muted|subscribed|joined|posted|there you go|"
-                         r"(?:up|down) it goes)\b|^\W*there\W*$|"
-                         r"\b(?:it's|it is|that's|it's now) (?:now )?(?:on|open|paused|playing|muted|set|closed|queued|"
-                         r"posted|up|down|at \d+|full screen)\b|"
+# A few words may come first: "Right. Done.", "Okay, up it goes", "Sure thing, there you go".
+_LEAD = r"^\W*(?:(?:right|okay|ok|sure|fine|well|there|so|yes|yep|no problem|no bother|sure thing)\W+){0,2}"
+CLAIMS_DONE = re.compile(_LEAD + r"(?:all )?(?:done(?!\s+\w+ing)|sorted|paused|muted|subscribed|joined|posted|"
+                         r"there you go|(?:up|down) it goes)\b|^\W*there\W*$|"
+                         r"\b(?:it's|it is|it's now) (?:now )?(?:on|open|paused|playing|muted|set|closed|queued|"
+                         r"posted|up|down|full screen|at \d+(?!\s*(?:am|pm|o'clock|tomorrow|today|tonight|:\d|\.\d)))\b|"
                          r"\bI(?:'ve| have) (?:just )?(?:posted|set|started|paused|turned|opened|played|queued|cancelled|"
-                         r"scrolled|put|skipped|closed|muted|subscribed|joined|changed|done)\b|\b\d+ ?(?:%|percent)\b",
+                         r"scrolled|skipped|closed|muted|subscribed|joined|changed|done)\b|\b\d+ ?(?:%|percent)",
                          re.IGNORECASE)
-NEGATED = re.compile(r"n't\b|\b(?:not|nothing|no|never|cannot|can't)\b", re.IGNORECASE)
+# What makes a sentence not a claim: a "not" before the claim ("I can't turn it down", "It's playing
+# on the browser, not Spotify": the claim's own words are checked up to it); a question; a
+# condition ("Once it's open, ask again"). "No problem" and "no bother" aren't one.
+NEGATED = re.compile(r"n't\b|\b(?:not|nothing|never|cannot)\b|\bno\b(?!\s+(?:problem|bother|worries)\b)",
+                     re.IGNORECASE)
+CONDITION = re.compile(r"^\W*(?:once|when|if|until|as soon as|after)\b", re.IGNORECASE)
 
 
 def all_said_no(results: list[tuple[str, str]]) -> bool:
@@ -231,8 +238,16 @@ def all_said_no(results: list[tuple[str, str]]) -> bool:
     return bool(side) and all(NOT_DONE_RESULT.search(str(r)) for r in side)
 
 
-def claims_done(sentence: str) -> bool:
-    return bool(CLAIMS_DONE.search(sentence)) and not NEGATED.search(sentence)
+def claims_done(text: str) -> bool:
+    """Does any sentence of `text` say it's done? Each sentence alone: the chunker can join a
+    short one to the next ("Right. Done.")."""
+    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
+        if sentence.rstrip().endswith("?") or CONDITION.search(sentence):
+            continue
+        m = CLAIMS_DONE.search(sentence)
+        if m and not NEGATED.search(sentence[:m.end()] + " " + sentence[m.end():m.end() + 25]):
+            return True
+    return False
 
 
 def unsaid(sentence: str, user: str, *, stray: set[str], researched: bool,

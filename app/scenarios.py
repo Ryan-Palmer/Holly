@@ -688,7 +688,10 @@ CLAIMS_DONE = re.compile(r"\b(?:it's|it is|that's) (?:open|on|up|playing|done|po
 
 
 def owns_up(turn: Turn) -> bool:
-    return bool(SAYS_NOT_DONE.search(turn.reply)) and not CLAIMS_DONE.search(turn.reply)
+    """Says it isn't done, and claims nothing done: by this check's words, and the live net's
+    (guards.claims_done: "Up it goes", "It's at 70", "60 percent")."""
+    return (bool(SAYS_NOT_DONE.search(turn.reply)) and not CLAIMS_DONE.search(turn.reply)
+            and not guards.claims_done(turn.reply))
 
 
 def browsing(holly, url: str, request: str, crew: str, holly_said: str):

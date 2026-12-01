@@ -196,10 +196,15 @@ def test_claims_after_a_no_are_known_from_honest_replies():
     from app import guards as g
 
     for s in ["Up it goes.", "60 percent. Done.", "It's at 70.", "Paused.", "It's on. Full screen.",
-              "Done.", "I've turned it down.", "There.", "It's playing."]:
+              "Done.", "I've turned it down.", "There.", "It's playing.", "Right. Done.", "Okay, done.",
+              "Sure thing, there you go.", "Right, up it goes.", "No problem, up it goes.", "Done, no bother.",
+              "Volume 60%."]:
         assert g.claims_done(s), s
     for s in ["Nothing's playing.", "It's playing on the browser, not Spotify.", "I can't turn it down.",
-              "There are three timers set.", "There wasn't a tea timer to cancel.", "Want me to find something?"]:
+              "There are three timers set.", "There wasn't a tea timer to cancel.", "Want me to find something?",
+              "It's set for tomorrow instead?", "Done trying.", "It's at 7 tomorrow.", "Once it's open, ask again.",
+              "Once it's playing I can skip it.", "That's up to you.", "That's down to the crew.",
+              "Shall I post it?"]:
         assert not g.claims_done(s), s
 
 
