@@ -248,6 +248,9 @@ class PlaywrightBackend:
     def media(self) -> dict:
         return self._page_call("return holly.media();")
 
+    def state(self) -> dict:
+        return self._page_call("return holly.state();")
+
     def show_media(self) -> None:
         self._page_call("holly.media(); holly.showMedia();")
 

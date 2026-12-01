@@ -10,7 +10,7 @@ only, and checks the Host header too, so a web page can't reach it through a DNS
 The protocol, JSON both ways:
   extension, first:  {"hello": TOKEN, "version": 1}       Holly: {"welcome": 1}, or closes
   Holly asks:        {"id": 7, "op": "read" | "title" | "url" | "go" | "click" | "type"
-                       | "scroll" | "screenshot", ...its arguments}
+                       | "scroll" | "screenshot" | "media" | "state" | ..., ...its arguments}
   extension answers: {"id": 7, "ok": true, "result": ...}  or  {"id": 7, "ok": false, "error": "..."}
   extension, every 20 s, to keep Chrome's background worker awake: {"ping": 1}
 
@@ -218,7 +218,8 @@ class ExtensionBackend:
         self.link.ask("go", url=url)
 
     def click(self, el: dict) -> None:
-        self.link.ask("click", n=el["n"])
+        """`confirmed`: the crew said yes to it; the extension won't press something hard to undo without."""
+        self.link.ask("click", n=el["n"], **({"confirmed": True} if el.get("confirmed") else {}))
 
     def type(self, el: dict, words: str, enter: bool) -> None:
         self.link.ask("type", n=el["n"], words=words, enter=enter)
@@ -228,6 +229,9 @@ class ExtensionBackend:
 
     def media(self) -> dict:
         return self.link.ask("media")
+
+    def state(self) -> dict:
+        return self.link.ask("state")
 
     def show_media(self) -> None:
         self.link.ask("showMedia")

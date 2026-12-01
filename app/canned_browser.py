@@ -63,8 +63,18 @@ class CannedBrowser:
     def __init__(self, pages: dict[str, dict] | None = None):
         self.pages = pages if pages is not None else saved_pages()
         self.at, self.log, self.playing, self.volume = "about:blank", [], False, 60
+        self.muted = self.fullscreen = False
+        self.y = 0  # how far down the page it's scrolled, in pixels
+        self.typed = False  # words typed into a text box on this page, lost if it's closed
         self.blocked: set[str] = set()  # sites on the extension's list: refused, as it refuses them
         self.fail: str = ""  # set: every call fails, as with Chrome closed
+
+    VIEWPORT = 900
+    SCROLL_BY = 700  # a screenful, as the page script scrolls
+
+    def height(self) -> int:
+        """The page's height: a screen, and a line for each thing on it beyond the first dozen."""
+        return self.VIEWPORT + 60 * max(0, len(self.read()) - 12)
 
     def _check(self) -> None:
         if self.fail:
@@ -105,11 +115,14 @@ class CannedBrowser:
         self.log.append(("go", url))
         self.at = url
         self.playing = self.video()  # a video's page starts by itself
+        self.fullscreen, self.y, self.typed = False, 0, False
 
     def click(self, el):
         self._check()
         if bs.risky(el):  # the extension's last-moment check
             raise Refused("click", f"that's not one I'll press: \"{el.get('name', '')[:60]}\"")
+        if bs.needs_confirming(el) and not el.get("confirmed"):  # and its check on what's hard to undo
+            raise Refused("click", f"\"{el.get('name', '')[:60]}\" is hard to undo: the crew must say yes to it first")
         self.log.append(("click", el.get("name"), el.get("href") or ""))
         if el.get("href"):
             self.go(urljoin(self.at, el["href"]))
@@ -121,12 +134,23 @@ class CannedBrowser:
     def type(self, el, words, enter):
         self._check()
         self.log.append(("type", el.get("name"), words, enter))
+        if el.get("kind") == "text box":
+            self.typed = bool(words)
         if enter and (to := search_address(self.at, words)):
             self.go(to)
 
     def scroll(self, down, end=False):
         self._check()
         self.log.append(("scroll", down) + (("end",) if end else ()))
+        bottom = self.height() - self.VIEWPORT
+        if end:
+            self.y = bottom if down else 0
+        else:
+            self.y = max(0, min(bottom, self.y + (self.SCROLL_BY if down else -self.SCROLL_BY)))
+
+    def state(self):
+        self._check()
+        return {"y": self.y, "height": self.height(), "viewport": self.VIEWPORT, "unsaved": self.typed}
 
     def screenshot(self, pairs):
         self._check()
@@ -139,8 +163,10 @@ class CannedBrowser:
 
     def media(self):
         self._check()
-        found = self.video() or self.playing
-        return {"found": found, "playing": self.playing, "fullscreen": False}
+        if not (self.video() or self.playing):
+            return {"found": False}  # as the page script says it, with no video
+        return {"found": True, "playing": self.playing, "fullscreen": self.fullscreen, "muted": self.muted,
+                "volume": self.volume}
 
     def show_media(self):
         self._check()
@@ -161,11 +187,17 @@ class CannedBrowser:
             self.playing = False
         elif name == "resume":
             self.playing = True
-        elif name == "volume_down":
-            self.volume = max(5, self.volume - 20)
+        elif name == "volume_down":  # as the page script turns it: a fifth, unmuted, never silent
+            self.volume, self.muted = max(5, self.volume - 20), False
         elif name == "volume_up":
-            self.volume = min(100, self.volume + 20)
+            self.volume, self.muted = min(100, self.volume + 20), False
+        elif name in ("mute", "unmute"):
+            self.muted = name == "mute"
+        elif name == "fullscreen":
+            self.fullscreen = True
+        elif name == "exit_fullscreen":
+            self.fullscreen = False
         elif name in ("new_tab", "back") and url:
             self.go(url)
         elif name == "close_tab":
-            self.at, self.playing = "about:blank", False
+            self.at, self.playing, self.fullscreen, self.y, self.typed = "about:blank", False, False, 0, False

@@ -21,7 +21,9 @@ let retryMs = 1000;
 // The last-moment checks, here as well as in Holly: what's never pressed (filter.json, shared
 // with app/browser_steps.py), and the sites you've listed in the options for him to leave alone.
 importScripts('filter.js');
-const riskyReady = fetch(chrome.runtime.getURL('filter.json')).then(r => r.json()).then(hollyFilter);
+const filterReady = fetch(chrome.runtime.getURL('filter.json')).then(r => r.json());
+const riskyReady = filterReady.then(hollyFilter);
+const confirmReady = filterReady.then(hollyConfirm);  // hard to undo: only with the crew's yes
 
 async function blockedSites() {
   const {blockedSites} = await chrome.storage.local.get('blockedSites');
@@ -281,9 +283,13 @@ const OPS = {
     return inPage(tab.id, 'read', [90]);
   },
 
-  async click({n}) {
+  // `confirmed`: the crew said yes to it. Something hard to undo (Subscribe, Join) isn't pressed without.
+  async click({n, confirmed}) {
     const tab = await needTab();
     const el = await guardElement(tab.id, n);
+    if (!confirmed && (await confirmReady)(el)) {
+      throw new Error(`"${el.name.slice(0, 60)}" is hard to undo: the crew must say yes to it first`);
+    }
     await inPage(tab.id, 'click', [n]);
     await movedOn(tab.id, tab.url, el.kind === 'link' ? LINK_MOVE_MS : 0);
   },
@@ -365,13 +371,14 @@ const OPS = {
   },
 
   // The video's state; if the page won't show its video, Chrome's own word for it: the tab is
-  // making sound.
+  // making sound. Only then: Chrome's sound icon stays a second or two after a pause, and a video
+  // the page shows paused would have been reported playing, and Holly's check on the pause failed.
   async media() {
     const tab = await hollyTab();
     if (!tab || !/^https?:/.test(tab.url || '')) return {found: false};
     await guardSite(tab.url);
     const m = await inPage(tab.id, 'media');
-    if (!m.playing && (await chrome.tabs.get(tab.id)).audible) return {...m, found: true, playing: true, audible: true};
+    if (!m.found && (await chrome.tabs.get(tab.id)).audible) return {...m, found: true, playing: true, audible: true};
     return m;
   },
 
@@ -438,6 +445,12 @@ const OPS = {
     const tab = await needTab();
     await inPage(tab.id, 'scroll', [!!down, !!end]);
     await new Promise(r => setTimeout(r, 600));
+  },
+
+  // Where the page is scrolled to, and whether it has words typed in that closing it would lose.
+  async state() {
+    const tab = await needTab();
+    return inPage(tab.id, 'state');
   },
 
   // His tab is brought to the front first: Chrome can only photograph the tab that's showing.

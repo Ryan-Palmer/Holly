@@ -7,5 +7,7 @@
   "_money": "A button that's only an amount: Wikipedia's donation banner is \"£3.25\", \"£15\", ... \"£500\".",
   "money": "^\\W*[£$€]\\s?\\d|^\\W*\\d[\\d.,]*\\s?(£|\\$|€|pounds?|dollars?|euros?)\\b",
   "_money_button": "Not a link, an amount anywhere: the banner came back as \"Give £2.75\". On a link it's a headline (\"costs to rise to more than £8bn\").",
-  "money_button": "[£$€]\\s?\\d|\\b\\d[\\d.,]*\\s?(pounds?|dollars?|euros?)\\b|\\bgive\\b"
+  "money_button": "[£$€]\\s?\\d|\\b\\d[\\d.,]*\\s?(pounds?|dollars?|euros?)\\b|\\bgive\\b",
+  "_confirm": "Not blocked, but hard to undo: pressed only after the crew say yes (1 December). On a button, not a link or a box. Subscribed is the button that unsubscribes; Join is YouTube's paid membership; Comment posts what's in the box.",
+  "confirm": "\\b(un)?subscribed?\\b|\\bjoin\\b|\\b(un)?follow(ing)?\\b|\\bleave (this |the )?(group|channel|community|server|chat)\\b|\\bblock\\b|^\\W*comment\\W*$"
 }

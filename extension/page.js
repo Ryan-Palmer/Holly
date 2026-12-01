@@ -233,7 +233,22 @@ globalThis.holly = (() => {
       if (!best) return {found: false};
       holder.setAttribute('data-holly-video', '1');
       return {found: true, playing: !best.paused && !best.ended && best.readyState > 2, muted: best.muted,
-              fullscreen: !!document.fullscreenElement, seconds: Math.round(best.currentTime)};
+              fullscreen: !!document.fullscreenElement, seconds: Math.round(best.currentTime),
+              volume: Math.round(best.volume * 100)};
+    },
+
+    // Where the page is scrolled to, and whether anything typed into it would be lost if it closed:
+    // what Holly checks after a scroll, and before closing the tab. A search box doesn't count.
+    state() {
+      const typed = queryAll('input, textarea, [contenteditable=true]').some(el => {
+        if (el.isContentEditable) return kindOf(el) === 'text box' && (el.innerText || '').trim() !== '';
+        const type = (el.getAttribute('type') || 'text').toLowerCase();
+        if (el.tagName === 'INPUT' && !['text', 'email', 'url', 'tel', 'number', ''].includes(type)) return false;
+        return kindOf(el) === 'text box' && el.value !== el.defaultValue;
+      });
+      const doc = document.scrollingElement || document.documentElement;
+      return {y: Math.round(window.scrollY), height: Math.round(doc.scrollHeight),
+              viewport: Math.round(window.innerHeight), unsaved: typed};
     },
 
     // Brings the video into view, centred, as you'd scroll to it yourself.

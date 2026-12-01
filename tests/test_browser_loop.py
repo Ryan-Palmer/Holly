@@ -8,8 +8,13 @@ from app import browser_steps as bs
 class FakeBrowser:
     """Pages by URL, each a list of elements; clicking a link goes where it points."""
 
+    HEIGHT, VIEWPORT = 3000, 900  # every page: room to scroll
+
     def __init__(self, pages: dict[str, list[dict]]):
         self.pages, self.at, self.log = pages, "about:blank", []
+        # What the page shows, as Steps checks it after each action. Reading it isn't logged.
+        self.fullscreen = self.muted = self.unsaved = False
+        self.volume, self.y = 60, 0
 
     def read(self):
         return [dict(e, n=i) for i, e in enumerate(self.pages.get(self.at, []))]
@@ -34,13 +39,26 @@ class FakeBrowser:
     playing = False
 
     def media(self):
-        return {"found": self.at in (SHOW, WATCH), "playing": self.playing}
+        return {"found": self.at in (SHOW, WATCH), "playing": self.playing, "fullscreen": self.fullscreen,
+                "muted": self.muted, "volume": self.volume}
+
+    def state(self):
+        return {"y": self.y, "height": self.HEIGHT, "viewport": self.VIEWPORT, "unsaved": self.unsaved}
 
     def show_media(self):
         self.log.append(("show media",))
 
     def command(self, name, url=""):
         self.log.append(("command", name, url))
+        if name in ("pause", "resume"):
+            self.playing = name == "resume"
+        elif name in ("fullscreen", "exit_fullscreen"):
+            self.fullscreen = name == "fullscreen"
+        elif name in ("mute", "unmute"):
+            self.muted = name == "mute"
+        elif name in ("volume_up", "volume_down"):
+            self.volume = max(5, min(100, self.volume + (20 if name == "volume_up" else -20)))
+            self.muted = False
 
     def type(self, el, words, enter):
         self.log.append(("type", el["name"], words, enter))
@@ -49,6 +67,8 @@ class FakeBrowser:
 
     def scroll(self, down, end=False):
         self.log.append(("scroll", down) + (("end",) if end else ()))
+        bottom = self.HEIGHT - self.VIEWPORT
+        self.y = (bottom if down else 0) if end else max(0, min(bottom, self.y + (700 if down else -700)))
 
     def screenshot(self, pairs):
         self.log.append(("screenshot", [label for _, label in pairs]))

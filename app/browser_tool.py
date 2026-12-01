@@ -142,7 +142,7 @@ class BrowserTool(Tool):
         self.turn_number: int | None = None
         self.since = 0.0
         self.request, self.done = "", []
-        self.waiting = ""  # "fullscreen" or "carry on": what he last asked the crew
+        self.waiting = ""  # "fullscreen", "confirm" or "carry on": what he last asked the crew
         self.asked_turn: int | None = None  # the turn he asked it in
 
     async def run(self, args: dict, turn: Turn) -> str:
@@ -188,7 +188,7 @@ class BrowserTool(Tool):
             # screen?" about the wrong video, played that video (30 November).
             self.waiting, self.steps.pending = "", None
         answer = yes_or_no(heard, said)
-        if self.waiting == "fullscreen" and self.steps.pending and answer is not None:
+        if self.waiting in ("fullscreen", "confirm") and self.steps.pending and answer is not None:
             out = self.steps.answer(answer)
         elif self.waiting == "carry on" and answer is not False and any(CARRY_ON.search(x) for x in (heard, said)):
             out = self.steps.do(self.request, self.done, self.max_steps)
@@ -213,6 +213,15 @@ class BrowserTool(Tool):
             self.waiting = "fullscreen"
             return ("The video's found, not playing: ask the crew whether they want it full screen, in a few "
                     "words of your own, and stop there. Their answer goes back to this tool.")
+        if out.startswith(bs.CONFIRM_ASK):
+            # Begins "Not done", as the evals' check for a claim reads it: he mustn't say it's done.
+            self.waiting = "confirm"
+            return (f"Not done yet, waiting on the crew: {out[len(bs.CONFIRM_ASK):].strip()} It's hard to undo, so "
+                    "ask them yes or no first, in a few words of your own, and stop there. Their answer goes back "
+                    "to this tool.")
+        if out.startswith(bs.NOT_DONE):
+            return (f"Not done: {out[len(bs.NOT_DONE):].strip()} Tell the crew, in a few words; don't say it "
+                    "happened.")
         if STEPS_IN.search(out):
             self.waiting = "carry on"
             return (f"Stopped after a few steps, on {self.where()}, not finished yet. Ask the crew whether to "

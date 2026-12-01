@@ -36,8 +36,33 @@ class FakeExtension:
         self.welcome = json.loads(self.ws.recv())
         self.at, self.log = "https://tv.example/", []
         self.pages = {"https://tv.example/": [{"n": 0, "kind": "link", "name": "The Quiz"},
-                                              {"n": 1, "kind": "search box", "name": "Search"}]}
+                                              {"n": 1, "kind": "search box", "name": "Search"}],
+                      "https://tv.example/quiz": [{"n": 0, "kind": "button", "name": "Subscribe"},
+                                                  {"n": 1, "kind": "link", "name": "Home", "href": "https://tv.example/"}]}
+        # The page's video and scroll, as page.js's media() and state() report them. `stuck`: the
+        # page takes no notice of what it's told (a pause that doesn't pause, a scroll that doesn't).
+        self.video = {"found": True, "playing": True, "fullscreen": False, "muted": False, "volume": 60}
+        self.y, self.unsaved, self.stuck = 0, False, False
         threading.Thread(target=self.serve, daemon=True).start()
+
+    def act(self, op, m):
+        """What the page does when it's told: nothing, if it's stuck."""
+        if self.stuck:
+            return
+        v = self.video
+        if op == "click" and m["n"] == 1 and self.at == "https://tv.example/quiz":
+            self.at = "https://tv.example/"
+        elif op in ("pause", "resume"):
+            v["playing"] = op == "resume"
+        elif op in ("fullscreen", "exitFullscreen"):
+            v["fullscreen"] = op == "fullscreen"
+        elif op == "volume":
+            if m["which"] in ("mute", "unmute"):
+                v["muted"] = m["which"] == "mute"
+            else:
+                v["volume"] = max(5, min(100, v["volume"] + (20 if m["which"] == "up" else -20)))
+        elif op == "scroll":
+            self.y = (2100 if m["down"] else 0) if m["end"] else max(0, min(2100, self.y + (700 if m["down"] else -700)))
 
     def serve(self):
         try:
@@ -51,13 +76,23 @@ class FakeExtension:
                     result = "TV"
                 elif op == "url":
                     result = self.at
-                elif op == "go":
+                elif op == "go" and not self.stuck:
                     self.at = m["url"]
                 elif op == "screenshot":
                     result = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8 pixels").decode()
                 elif op == "click" and m["n"] == 9:
                     self.ws.send(json.dumps({"id": m["id"], "ok": False, "error": "no such element"}))
                     continue
+                elif op == "click" and self.pages.get(self.at, [{}] * (m["n"] + 1))[m["n"]].get("name") == "Subscribe" \
+                        and not m.get("confirmed"):  # the extension's check on what's hard to undo
+                    self.ws.send(json.dumps({"id": m["id"], "ok": False, "error": "hard to undo: the crew must say yes"}))
+                    continue
+                elif op == "media":
+                    result = dict(self.video)
+                elif op == "state":
+                    result = {"y": self.y, "height": 3000, "viewport": 900, "unsaved": self.unsaved}
+                if op in ("click", "pause", "resume", "fullscreen", "exitFullscreen", "volume", "scroll"):
+                    self.act(op, m)
                 self.ws.send(json.dumps({"id": m["id"], "ok": True, "result": result}))
         except ConnectionClosed:
             pass
@@ -147,3 +182,102 @@ def test_only_to_this_machine_by_its_own_name():
     """A web page can point its own domain at 127.0.0.1 (DNS rebinding): its Host header says so."""
     assert bl.allowed_host("127.0.0.1:8766", 8766) and bl.allowed_host("localhost:8766", 8766)
     assert not bl.allowed_host("evil.example:8766", 8766) and not bl.allowed_host(None, 8766)
+
+
+# Each action checked on the page, through the link (1 December) ------------------------------
+
+class NoModel:
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def ask_sure(self, *a, **k):
+        return self.answers.pop(0), 0.99
+
+
+def steps_on(lk, *answers, at="https://tv.example/quiz"):
+    ext = FakeExtension(lk)
+    lk.wait_for_extension(2)
+    ext.at = at
+    s = bs.Steps(bl.ExtensionBackend(lk), NoModel(*answers), None, say=lambda *_: None)
+    s.VERIFY_WAIT_S = s.SETTLE_S = 0
+    return s, ext
+
+
+def test_the_page_state_comes_through_the_link(link):
+    s, ext = steps_on(link)
+    b = bl.ExtensionBackend(link)
+    assert b.media()["volume"] == 60 and b.state() == {"y": 0, "height": 3000, "viewport": 900, "unsaved": False}
+
+
+@pytest.mark.parametrize("request_, check", [
+    ("pause", lambda e: not e.video["playing"]),
+    ("make it full screen", lambda e: e.video["fullscreen"]),
+    ("turn it down", lambda e: e.video["volume"] == 40),
+    ("mute it", lambda e: e.video["muted"]),
+    ("scroll down", lambda e: e.y == 700),
+])
+def test_through_the_link_each_kind_is_checked_and_passes(link, request_, check):
+    s, ext = steps_on(link)
+    assert s.do(request_) == "Done." and check(ext)
+
+
+@pytest.mark.parametrize("request_, why", [
+    ("pause", "pause was pressed, but it's still playing"),
+    ("make it full screen", "fullscreen was pressed, but it didn't go full screen"),
+    ("turn it down", "volume down was pressed, but the volume didn't change"),
+    ("mute it", "mute was pressed, but it isn't muted"),
+    ("scroll down", "the page didn't move"),
+])
+def test_through_the_link_each_kind_is_checked_and_fails(link, request_, why):
+    s, ext = steps_on(link)
+    ext.stuck, ext.y = True, 700  # part way down the page, which takes no notice
+    assert s.do(request_) == f"Not done: {why}."
+
+
+def test_through_the_link_resume_is_checked(link):
+    s, ext = steps_on(link)
+    ext.video["playing"] = False
+    assert s.do("resume") == "Done." and ext.video["playing"]
+    ext.video["playing"], ext.stuck = False, True
+    assert s.do("resume") == "Not done: resume was pressed, but it isn't playing."
+
+
+def test_through_the_link_opening_and_a_link_are_checked(link):
+    s, ext = steps_on(link, "CLICK 2", "DONE")
+    assert s.do("go home") == "Done." and ext.at == "https://tv.example/"
+    s, ext = steps_on(link, "OPEN tv.example/news", "DONE")
+    assert s.do("open the news") == "Done." and ext.at == "https://tv.example/news"
+    s, ext = steps_on(link, "CLICK 2")
+    ext.stuck = True
+    assert s.do("go home") == "Not done: the link 'Home' was clicked, but the page didn't change."
+    s, ext = steps_on(link, "OPEN tv.example/news")
+    ext.stuck = True
+    assert s.do("open the news") == "Not done: https://tv.example/news was opened, but the page didn't change."
+
+
+def test_through_the_link_hard_to_undo_waits_for_a_yes(link):
+    s, ext = steps_on(link, "CLICK 1")
+    assert s.do("subscribe").startswith(bs.CONFIRM_ASK)
+    assert not [m for m in ext.log if m["op"] == "click"]  # not pressed while he asks
+    assert s.answer(True) == "Done."
+    assert [m for m in ext.log if m["op"] == "click"][-1] == {"id": ext.log[-1]["id"], "op": "click", "n": 0,
+                                                               "confirmed": True}
+    s, ext = steps_on(link, "CLICK 1")
+    s.do("subscribe")
+    assert s.answer(False).startswith("Not done: the crew said no")
+    assert not [m for m in ext.log if m["op"] == "click"]
+
+
+def test_through_the_link_unconfirmed_is_refused_by_the_extension(link):
+    FakeExtension(link).at = "https://tv.example/quiz"
+    link.wait_for_extension(2)
+    with pytest.raises(bl.Refused, match="hard to undo"):
+        bl.ExtensionBackend(link).click({"n": 0, "kind": "button", "name": "Subscribe"})
+
+
+def test_through_the_link_closing_with_words_typed_asks_first(link):
+    s, ext = steps_on(link)
+    ext.unsaved = True
+    assert s.do("close this tab").startswith(bs.CONFIRM_ASK)
+    assert not [m for m in ext.log if m["op"] == "closeTab"]
+    assert s.answer(True) == "Done." and [m for m in ext.log if m["op"] == "closeTab"]

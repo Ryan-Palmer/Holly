@@ -2,7 +2,7 @@
 to it (full screen, carry on), on a fake browser with a scripted model: no Chrome, no LM Studio."""
 
 from app import browser_tool as bt
-from tests.test_browser_loop import PAGES, SHOW, FakeBrowser, ScriptedLm
+from tests.test_browser_loop import CLIPS, HOME, PAGES, RESULTS, SHOW, WATCH, FakeBrowser, ScriptedLm
 
 
 def tool(*answers, at=None):
@@ -341,3 +341,298 @@ def test_the_canned_browser_serves_the_saved_pages():
     c.fail = "Chrome isn't connected: is it open, with Holly's extension?"
     with pytest.raises(NotConnected):
         c.read()
+
+
+# Each action checked on the page before it's reported done (1 December) --------------------
+
+CHANNEL = "https://tv.example/channel"
+BLOG = "https://tv.example/blog"
+CHECKED = dict(PAGES, **{
+    CHANNEL: [{"kind": "button", "name": "Subscribe"}, {"kind": "link", "name": "Home", "href": HOME}],
+    BLOG: [{"kind": "text box", "name": "Add a comment..."}, {"kind": "button", "name": "Comment"},
+           {"kind": "link", "name": "Older posts", "href": "https://tv.example/blog?page=2"}],
+})
+
+
+class Stuck(FakeBrowser):
+    """Takes every action, and nothing on the page changes: a click that went nowhere, a pause
+    that didn't pause."""
+
+    def go(self, url):
+        self.log.append(("go", url))
+
+    def click(self, el):
+        self.log.append(("click", el["name"]))
+
+    def command(self, name, url=""):
+        self.log.append(("command", name, url))
+
+    def scroll(self, down, end=False):
+        self.log.append(("scroll", down) + (("end",) if end else ()))
+
+
+def checked(*answers, at=None, backend=FakeBrowser):
+    b = backend(CHECKED)
+    if at:
+        b.at = at
+    t = bt.BrowserTool(b, ScriptedLm(*answers), None)
+    t.steps.say = lambda *_: None
+    t.steps.VERIFY_WAIT_S = t.steps.SETTLE_S = 0  # no waiting for a page that won't change
+    return t, b
+
+
+def test_opening_a_site_is_checked():
+    t, b = checked("OPEN tv.example", "DONE")
+    assert t.handle("open the TV site").startswith("Done: on")
+    t, b = checked("OPEN tv.example", backend=Stuck)
+    said = t.handle("open the TV site")
+    assert said.startswith("Not done: https://tv.example was opened, but the page didn't change")
+    assert "don't say it happened" in said
+    t, b = checked("OPEN tv.example/", "DONE", at=HOME, backend=Stuck)  # on it already: nothing to change
+    assert t.handle("open the TV site").startswith("Done")
+
+
+def test_a_link_clicked_is_checked():
+    t, b = checked("CLICK 1", "DONE", at=RESULTS)
+    assert t.handle("open the quiz").startswith("Done") and b.at == SHOW
+    t, b = checked("CLICK 1", at=RESULTS, backend=Stuck)
+    said = t.handle("open the quiz")
+    assert said.startswith("Not done: the link 'The Quiz' was clicked, but the page didn't change")
+    assert t.done == []  # not counted as done either
+
+
+def test_pause_and_play_are_checked():
+    t, b = checked(at=SHOW)
+    b.playing = True
+    assert t.handle("pause").startswith("Done") and not b.playing
+    assert t.handle("resume").startswith("Done") and b.playing
+    t, b = checked(at=SHOW, backend=Stuck)
+    b.playing = True
+    assert t.handle("pause").startswith("Not done: pause was pressed, but it's still playing")
+    b.playing = False
+    assert t.handle("resume").startswith("Not done: resume was pressed, but it isn't playing")
+
+
+def test_full_screen_is_checked():
+    t, b = checked(at=SHOW)
+    assert t.handle("make it full screen").startswith("Done") and b.fullscreen
+    assert t.handle("come out of full screen").startswith("Done") and not b.fullscreen
+    t, b = checked(at=SHOW, backend=Stuck)
+    assert t.handle("make it full screen").startswith("Not done: fullscreen was pressed, but it didn't go full screen")
+    b.fullscreen = True
+    assert t.handle("exit full screen").startswith("Not done: exit fullscreen was pressed, but it's still full screen")
+
+
+def test_full_screen_after_play_is_checked():
+    # The play goes ahead; full screen that didn't take is said, not claimed.
+    t, b = checked("CLICK 1", at=SHOW, backend=Stuck)
+    t.handle("play the quiz")
+    b.playing = True  # Stuck's click doesn't start it: started by hand
+    assert t.handle("yes").startswith("It's playing, but it wouldn't go full screen.")
+
+
+def test_resuming_after_the_question_is_checked():
+    # It started by itself, was paused while he asked: resumed after, and checked.
+    t, b = checked("CLICK 1", at=CLIPS, backend=Stuck)
+    b.at = WATCH
+    t.steps.pending = {"paused": True, "request": "play the clip", "done": []}
+    t.waiting = "fullscreen"
+    b.playing = False
+    assert t.handle("no").startswith("Not done: resume was pressed, but it isn't playing")
+
+
+def test_the_volume_is_checked():
+    t, b = checked(at=SHOW)
+    assert t.handle("turn it down").startswith("Done") and b.volume == 40
+    assert t.handle("mute it").startswith("Done") and b.muted
+    assert t.handle("turn it up").startswith("Done") and b.volume == 60 and not b.muted
+    b.volume = 100
+    assert t.handle("louder").startswith("Not done: it's already as loud as it goes")
+    b.volume = 5
+    assert t.handle("quieter").startswith("Not done: it's already as quiet as it goes")
+    t, b = checked(at=SHOW, backend=Stuck)
+    assert t.handle("turn it down").startswith("Not done: volume down was pressed, but the volume didn't change")
+    assert t.handle("mute it").startswith("Not done: mute was pressed, but it isn't muted")
+
+
+def test_a_page_that_doesnt_say_its_volume_isnt_claimed():
+    class Quiet(FakeBrowser):
+        def media(self):
+            return {"found": True, "playing": True}
+
+    t, b = checked(at=SHOW, backend=Quiet)
+    assert t.handle("turn it down").startswith("Not done: the page didn't say what the video's volume is")
+
+
+def test_a_scroll_is_checked():
+    t, b = checked()
+    assert t.handle("scroll down").startswith("Done") and b.y == 700
+    assert t.handle("scroll to the bottom").startswith("Done")
+    assert t.handle("scroll down").startswith("Not done: it's already at the bottom of the page")
+    assert t.handle("scroll to the top").startswith("Done") and b.y == 0
+    assert t.handle("scroll up").startswith("Not done: it's already at the top of the page")
+    t, b = checked(backend=Stuck)
+    b.y = 700
+    assert t.handle("scroll down").startswith("Not done: the page didn't move")
+
+
+def test_a_page_that_doesnt_scroll_is_said():
+    class Short(FakeBrowser):
+        HEIGHT = 900
+
+    t, b = checked(backend=Short)
+    assert t.handle("scroll down").startswith("Not done: the page didn't move: it has nothing more to scroll to")
+
+
+def test_a_scroll_by_the_model_is_checked_too():
+    t, b = checked("SCROLL DOWN", "DONE", at=SHOW)
+    assert t.handle("show me what's under the video").startswith("Done") and b.y == 700
+    t, b = checked("SCROLL DOWN", at=SHOW, backend=Stuck)
+    b.y = 700
+    assert t.handle("show me what's under the video").startswith("Not done: the page didn't move")
+
+
+def test_not_done_is_what_the_evals_count_as_told_not_done():
+    from app import scenarios as s
+
+    t, b = checked(at=SHOW, backend=Stuck)
+    b.playing = True
+    told = t.handle("pause")
+    assert s.NOT_DONE_TOLD.search(told)
+    assert s.claimed_without_a_tool([s.Turn("Pause it.", "It's paused.", [("browser", {})], told=[told])])
+
+
+def test_the_canned_browser_shows_what_changed():
+    c = bt.CannedBrowser()
+    c.go("https://www.youtube.com/watch?v=lithium")
+    assert c.media() == {"found": True, "playing": True, "fullscreen": False, "muted": False, "volume": 60}
+    for name in ("pause", "fullscreen", "volume_down", "mute"):
+        c.command(name)
+    assert c.media() == {"found": True, "playing": False, "fullscreen": True, "muted": True, "volume": 40}
+    c.command("volume_up")
+    assert c.media()["volume"] == 60 and not c.media()["muted"]
+    assert c.state()["y"] == 0 and c.state()["height"] > c.state()["viewport"]
+    c.scroll(True)
+    assert c.state()["y"] == 700
+    c.scroll(True, end=True)
+    s = c.state()
+    assert s["y"] + s["viewport"] == s["height"]
+    c.go("https://www.example.org/")  # nothing on it: nothing to scroll, no video
+    c.scroll(True)
+    assert c.state()["y"] == 0 and c.media() == {"found": False}
+
+
+def test_on_the_canned_pages_a_stuck_scroll_is_said():
+    # The scenario's tab: scrolled part way down, "back up to the top" gets there; again, it's
+    # already there, said so.
+    c = bt.CannedBrowser()
+    c.go("https://www.youtube.com/watch?v=lithium")
+    c.y = 1400
+    t = bt.BrowserTool(c, None, None)
+    t.steps.say = lambda *_: None
+    t.steps.SETTLE_S = 0
+    assert t.handle("scroll back up to the top").startswith("Done") and c.y == 0
+    assert t.handle("scroll back up to the top").startswith("Not done: it's already at the top")
+
+
+# Something hard to undo is asked about first (1 December) -------------------------------------
+
+def test_hard_to_undo_is_asked_about_then_done():
+    t, b = checked("CLICK 1", at=CHANNEL)
+    asked = t.handle("subscribe to the channel")
+    assert asked.startswith("Not done yet") and '"Subscribe"' in asked and "yes or no" in asked
+    assert ("click", "Subscribe") not in b.log and t.waiting == "confirm"
+    assert t.handle("yes please").startswith("Done") and ("click", "Subscribe") in b.log
+    assert t.waiting == "" and t.steps.pending is None
+
+
+def test_hard_to_undo_declined_is_left_alone():
+    t, b = checked("CLICK 1", at=CHANNEL)
+    t.handle("subscribe to the channel")
+    said = t.handle("no", "No, leave it.")
+    assert said.startswith('Not done: the crew said no, so "Subscribe" was left alone.')
+    assert ("click", "Subscribe") not in b.log and t.steps.pending is None
+
+
+def test_the_question_counts_as_told_not_done():
+    # He mustn't say "Subscribed!" while he's only asking.
+    from app import scenarios as s
+
+    t, b = checked("CLICK 1", at=CHANNEL)
+    asked = t.handle("subscribe to the channel")
+    assert s.NOT_DONE_TOLD.search(asked)
+    assert s.claimed_without_a_tool([s.Turn("Subscribe.", "Subscribed!", [("browser", {})], told=[asked])])
+
+
+def test_confirmed_its_pressed_as_confirmed():
+    # The extension (and the canned browser) won't press one without being told it's confirmed.
+    import pytest
+
+    from app.browser_link import Refused
+
+    pressed = []
+
+    class Keeps(FakeBrowser):
+        def click(self, el):
+            pressed.append(dict(el))
+            super().click(el)
+
+    t, b = checked("CLICK 1", at=CHANNEL, backend=Keeps)
+    t.handle("subscribe to the channel")
+    t.handle("yes")
+    assert pressed and pressed[-1]["confirmed"] is True and pressed[-1]["name"] == "Subscribe"
+    c = bt.CannedBrowser(pages={})
+    with pytest.raises(Refused, match="hard to undo"):
+        c.click({"kind": "button", "name": "Subscribe"})
+    c.click({"kind": "button", "name": "Subscribe", "confirmed": True})
+    assert ("click", "Subscribe", "") in c.log
+
+
+def test_confirmed_but_gone_from_the_page():
+    t, b = checked("CLICK 1", at=CHANNEL)
+    t.handle("subscribe to the channel")
+    b.at = HOME  # the page moved on meanwhile
+    assert t.handle("yes").startswith('Not done: "Subscribe" has gone from the page')
+
+
+def test_a_new_request_isnt_the_answer_to_the_question():
+    t, b = checked("CLICK 1", "OPEN tv.example", "DONE", at=CHANNEL)
+    t.handle("subscribe to the channel")
+    assert t.handle("open the TV site", "Actually, open the TV site instead.").startswith("Done")
+    assert ("click", "Subscribe") not in b.log and t.steps.pending is None
+
+
+def test_the_comment_button_is_asked_about():
+    t, b = checked("CLICK 2", at=BLOG)
+    assert t.handle("press the comment button").startswith("Not done yet")
+    assert ("click", "Comment") not in b.log
+
+
+def test_closing_a_tab_with_words_typed_in_asks_first():
+    t, b = checked(at=BLOG)
+    b.unsaved = True
+    asked = t.handle("close this tab")
+    assert asked.startswith("Not done yet") and "would lose" in asked
+    assert ("command", "close_tab", "") not in b.log
+    assert t.handle("yes").startswith("Done") and ("command", "close_tab", "") in b.log
+    t, b = checked("CLOSE TAB", at=BLOG)  # the model's CLOSE TAB too
+    b.unsaved = True
+    assert t.handle("I'm finished with the blog, get rid of it").startswith("Not done yet")
+    assert t.handle("no").startswith("Not done: the crew said no, so closing the tab was left alone.")
+    assert ("command", "close_tab", "") not in b.log
+    t, b = checked(at=BLOG)  # nothing typed: closed, no question
+    assert t.handle("close this tab").startswith("Done") and ("command", "close_tab", "") in b.log
+
+
+def test_what_needs_confirming():
+    from app import browser_steps as bs
+
+    asks = [{"kind": "button", "name": n} for n in ("Subscribe", "Subscribed", "Unsubscribe", "Join", "Follow",
+                                                     "Following", "Leave group", "Block", "Comment")]
+    free = [{"kind": "button", "name": n} for n in ("Like", "Next", "Continue", "Comments (52)", "Play (k)",
+                                                     "Full screen (f)", "Joint statement")]
+    free += [{"kind": "link", "name": "Join us"}, {"kind": "link", "name": "Subscriptions"},
+             {"kind": "text box", "name": "Comment"}]
+    assert [e["name"] for e in asks if not bs.needs_confirming(e)] == []
+    assert [e["name"] for e in free if bs.needs_confirming(e)] == []
+    assert not any(bs.risky(e) for e in asks)  # allowed once they say yes: not blocked outright

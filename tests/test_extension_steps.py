@@ -59,7 +59,7 @@ const chrome = {
   },
 };
 const ctx = vm.createContext({chrome, WebSocket: class { constructor() { this.readyState = 0; } close() {} },
-  importScripts: noop, console, fetch: async () => ({json: async () => ({})}), hollyFilter: () => () => false,
+  importScripts: noop, console, fetch: async () => ({json: async () => ({})}), hollyFilter: () => () => false, hollyConfirm: () => () => false,
   setTimeout: (f, ms) => realTimeout(f, Math.min(ms, 50)), setInterval: noop, clearInterval: noop,
   URL, JSON, Promise, Error, String, Math, Date, Object, Array});
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), ctx);
