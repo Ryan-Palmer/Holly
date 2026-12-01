@@ -37,6 +37,8 @@ header {
 .mast { display: flex; align-items: baseline; gap: 12px; }
 .mast h1 { margin: 0; font-size: 26px; letter-spacing: .38em; color: var(--bright); text-shadow: 0 0 6px var(--glow), 0 0 18px var(--glow); }
 .mast span { color: var(--dim); letter-spacing: .2em; font-size: 11px; text-transform: uppercase; }
+/* The ship, turning beside his name: drawn into the bar's height, not adding to it. */
+.mast-ship { display: block; width: 140px; height: 48px; margin: -10px 0; flex: none; }
 .lights { display: flex; gap: 14px; flex-wrap: wrap; margin-left: auto; align-items: center; }
 .light { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .12em; color: var(--dim); }
 .light i { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
@@ -535,11 +537,11 @@ function refreshSide() {
   }, 150);
 }
 
-// The waiting screen's ship (app/monitor_ship.js): a green wireframe turning slowly about its
-// vertical axis until the first event takes the waiting line away, canvas and all. About 24
-// frames a second, two strokes a frame (far side dim, near side bright); still, at three
-// quarters, for reduced motion.
-function shipCanvas(ship) {
+// The ship (app/monitor_ship.js) in the title bar, beside his name: a green wireframe turning
+// slowly about its vertical axis. It was on the waiting screen, which the tests no longer open
+// (the user, 1 December). About 24 frames a second, two strokes a frame (far side dim, near side
+// bright); still, at three quarters, for reduced motion. `glow`: the near side's halo, in pixels.
+function shipCanvas(ship, glow = 4, tilt = 0.32) {  // tilt: tipped towards us, radians; flatter fits a bar
   const canvas = el("canvas");
   const g = canvas.getContext("2d");
   const css = getComputedStyle(document.documentElement);
@@ -551,7 +553,7 @@ function shipCanvas(ship) {
   const pts = ship.v.map(p => p.map((x, k) => x - mid[k]));
   const reach = Math.max(...pts.map(([x, , z]) => Math.hypot(x, z)));
   const tall = Math.max(...pts.map(([, y]) => Math.abs(y)));
-  const tilt = 0.32, ct = Math.cos(tilt), st = Math.sin(tilt), eye = reach * 3.2;
+  const ct = Math.cos(tilt), st = Math.sin(tilt), eye = reach * 3.2;
   const xs = new Float32Array(pts.length), ys = new Float32Array(pts.length), zs = new Float32Array(pts.length);
   let w = 0, h = 0, dpr = 0;
   function draw(angle) {
@@ -579,8 +581,8 @@ function shipCanvas(ship) {
         g.moveTo(xs[a], ys[a]); g.lineTo(xs[b], ys[b]);
       }
       g.strokeStyle = near ? bright : faint;
-      if (near) { g.globalAlpha = 0.22; g.lineWidth = 4 * dpr; g.stroke(); }  // the glow, cheaply
-      g.globalAlpha = near ? 0.95 : 0.8; g.lineWidth = 1.1 * dpr; g.stroke();
+      if (near && glow) { g.globalAlpha = 0.22; g.lineWidth = glow * dpr; g.stroke(); }  // the glow, cheaply
+      g.globalAlpha = near ? 0.95 : 0.8; g.lineWidth = (glow < 3 ? 0.9 : 1.1) * dpr; g.stroke();
     }
     g.globalAlpha = 1;
   }
@@ -609,7 +611,6 @@ function connect(day) {
     .forEach(([n, v]) => { const s = el("span", "", n); s.style.color = `var(${v})`; key.append(s); });
   const wait = el("div", "waiting", "AWAITING SIGNAL");
   wait.id = "waiting";
-  if (window.SHIP) wait.prepend(shipCanvas(window.SHIP));
   feed.replaceChildren(key, wait);
   source = new EventSource("/events" + (day ? "?day=" + encodeURIComponent(day) : ""));
   source.onopen = () => setLink(true);
@@ -672,6 +673,12 @@ function tick() {
   }
 }
 setInterval(tick, 1000);
+if (window.SHIP) {  // kept local (app/monitor_ship.js): without it, the bar as it was
+  const ship = shipCanvas(window.SHIP, 2.5, 0.12);
+  ship.className = "mast-ship";
+  ship.setAttribute("aria-hidden", "true");
+  document.querySelector(".mast").after(ship);
+}
 loadDays().then(() => connect(""));
 </script>
 </body>
