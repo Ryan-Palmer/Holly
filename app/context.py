@@ -45,6 +45,8 @@ class Notes:
     alone: str
     not_done: str
     undone: str
+    act_now: str
+    unsourced: str
     last_talked: str
     notes_heading: str
     examples_heading: str

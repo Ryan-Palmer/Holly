@@ -55,7 +55,7 @@ from .persona import Conversation, about_the_crew, when
 from .player import Player
 from .search import SearchTool, Searcher
 from .speech_text import SentenceChunker, starts_section
-from .tools import Toolbox, Turn
+from .tools import Toolbox, Turn, recent_talk
 from .tts_common import Tts, make_tts
 from .news import NewsTool
 from .weather import WeatherTool
@@ -473,7 +473,8 @@ class Holly:
                                                               req.memory)
             lookups = 0  # slow tools called this reply
             turn = Turn(user, self.turns, times, lambda kind: self._say_filler(times, kind),
-                        req.held or req.offered == "research", self.convo.crew_lines, lambda: self.convo.memory)
+                        req.held or req.offered == "research", self.convo.crew_lines, lambda: self.convo.memory,
+                        lambda: recent_talk(self.convo.history))
             retried = False  # a reply was dropped part-way and asked again (once a turn)
 
             def told() -> list[str]:
@@ -543,7 +544,8 @@ class Holly:
                                     # No tool at all this reply: after a lookup ("search the weather"),
                                     # "9 degrees, 30 percent" isn't a claim to cut (the code review).
                                     undone=(bool(guards.ACTION_ASKED.search(user)) or req.offered == "browser")
-                                    and not called)
+                                    and not called,
+                                    acted=bool(called & self.toolbox.acting()))
                 return why if why and self.fired(why) else None
 
             while True:
@@ -607,6 +609,24 @@ class Holly:
                         messages = context.with_note(messages, asked, self.convo.notes.not_done)
                     if redo == guards.CLAIM_UNDONE:  # told nothing's been done
                         messages = context.with_note(messages, asked, self.convo.notes.undone)
+                    if redo in (guards.ACT_PROMISED, guards.CLAIM_UNSOURCED):  # told to do it now
+                        # Told only, he promised again, 11 redos in 11 (1 December): a tool is required
+                        # when they asked for something done or he's already doing it (a tool that acts,
+                        # called), so a joke ("I'll cancel the biscuits") isn't made to do anything. Not
+                        # when a tool's waiting on their answer: told to ask how long before, made to
+                        # call, he set it with a duration of his own (1 December).
+                        # Named if it's the one he's been using: a cancel, then the set.
+                        acting = called & self.toolbox.acting()
+                        asking = any(t.waiting and t.asked_turn == self.turns for t in self.toolbox.tools)
+                        if (guards.ACTION_ASKED.search(user) or acting) and not asking:
+                            messages = context.with_note(messages, asked, self.convo.notes.act_now
+                                                         if redo == guards.ACT_PROMISED else self.convo.notes.unsourced)
+                            choice = required
+                            if len(acting) == 1:
+                                messages = context.with_note(messages, asked, self.convo.notes.tool_named.format(
+                                    tool=next(iter(acting))))
+                        elif asking:  # told nothing, he said "I've set a reminder for 01:00" (1 December)
+                            messages = context.with_note(messages, asked, self.convo.notes.not_done)
                     print(f"{stamp()}{CYAN}Holly:{RESET} ", end="", flush=True)
                     continue
                 choice = None

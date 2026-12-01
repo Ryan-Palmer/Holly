@@ -20,10 +20,12 @@ def test_set_list_cancel(tmp_path):
     assert listed.index("pasta") < listed.index("ring Mum")
     # Kept on disk: a fresh Timers sees them.
     assert len(Timers(tmp_path / "timers.json").items) == 2
-    assert t.handle({"action": "cancel", "label": "the pasta timer"}, NOW) == "Cancelled: pasta."
+    assert t.handle({"action": "cancel", "label": "the pasta timer"}, NOW) == (
+        "Cancelled: pasta, which was due 12:20 today, in 20 minutes.")
     assert t.handle({"action": "cancel", "label": "fish pie"}, NOW).startswith(
         "Not done: there's nothing set called 'fish pie'")
-    assert t.handle({"action": "cancel", "label": "all"}, NOW) == "Cancelled: ring Mum."
+    assert t.handle({"action": "cancel", "label": "all"}, NOW).startswith(
+        "Cancelled: ring Mum, which was due 19:30 tomorrow")
 
 
 def test_the_list_says_the_time_now_and_to_give_whats_left_as_it_is(tmp_path):
@@ -45,7 +47,7 @@ def test_cancel_matches_whole_words(tmp_path):
     t.handle({"action": "set", "label": "tea", "duration": "5 minutes"}, NOW)
     assert t.handle({"action": "cancel", "label": "teapot"}, NOW).startswith("Not done: there's nothing")
     # No words to go on: the only one set.
-    assert t.handle({"action": "cancel", "label": "the timer"}, NOW) == "Cancelled: tea."
+    assert t.handle({"action": "cancel", "label": "the timer"}, NOW).startswith("Cancelled: tea, which was due")
 
 
 def test_bad_requests_say_how_to_fix_them(tmp_path):
@@ -199,3 +201,135 @@ def test_no_day_takes_the_sooner_a_named_day_asks():
     asked = TimerTool._their_time({"action": "set", "at": "17:00", "day": "tomorrow", "label": "oven"},
                                   "remind me at five tomorrow", four)
     assert isinstance(asked, str) and "05:00 or 17:00" in asked
+
+
+def test_a_weekday_the_talk_gave_another_date_is_asked_about(tmp_path):
+    # "Friday lunchtime", the fight just found to be on Friday the 11th: he set Friday the 4th
+    # (1 December). Two days it could be: asked, and the answer sets the one they meant.
+    import asyncio
+    import datetime
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, Timers, other_dates
+
+    now = datetime.datetime(2026, 12, 1, 16, 51)
+    talk = "They fight on Friday, December 11, 2026. Ring walks at 1am on Saturday, December 12."
+    assert other_dates("Friday", talk, now) == [datetime.date(2026, 12, 11)]
+    assert other_dates("Friday 11 December", talk, now) == [] and other_dates("Friday", "no dates", now) == []
+    assert other_dates("Friday", "Friday, December 4", now) == []  # the nearer one itself: nothing to ask
+    tool = TimerTool(Timers(tmp_path / "t.json"))
+    if datetime.date.today() > datetime.date(2026, 12, 3):
+        return  # the run's own now decides the nearer Friday; the dates above are 1 December's
+    out = asyncio.run(tool.run({"action": "set", "at": "13:00", "day": "Friday", "label": "snacks"},
+                               SimpleNamespace(user="Remind me Friday lunchtime.", number=3, talk=lambda: talk)))
+    assert out.startswith("Not done:") and "Friday 11 December" in out and not tool.timers.items
+    assert tool.answers("The 11th.", 4) and not tool.answers("Hmm.", 4)
+    out = asyncio.run(tool.run({"action": "set", "at": "13:00", "day": "Friday", "label": "snacks"},
+                               SimpleNamespace(user="The 11th.", number=4, talk=lambda: "")))
+    assert "11 December" in out and len(tool.timers.items) == 1
+
+
+def test_a_weekday_they_said_alone_is_asked_about_whatever_date_he_gave():
+    """Told to give the date, he dated the nearer Friday himself ("Friday 4 December"), 4 runs in
+    10, and the ask on a bare "Friday" never came (1 December). The crew's words decide: they said
+    "Friday" alone, the talk dated another; unless he chose that other, or they said "this Friday"."""
+    import datetime
+
+    from app.timers import unsure_day
+
+    now = datetime.datetime(2026, 12, 1, 16, 51)
+    talk = "search: They fight on Friday, December 11, 2026.\nholly: Friday 11 December, in Cardiff."
+    both = [datetime.date(2026, 12, 4), datetime.date(2026, 12, 11)]
+    crew = "Remind me on Friday at lunchtime to get the snacks in."
+    assert unsure_day({"at": "12:00", "day": "Friday"}, crew, talk, now) == both
+    assert unsure_day({"at": "12:00", "day": "Friday 4 December"}, crew, talk, now) == both
+    assert unsure_day({"at": "12:00", "day": "Friday 11 December"}, crew, talk, now) == []
+    assert unsure_day({"at": "12:00", "day": "Friday 4 December"}, "Remind me this Friday at noon.", talk, now) == []
+    assert unsure_day({"at": "12:00", "day": "Friday 4 December"}, "Remind me on the 4th at noon.", talk, now) == []
+    assert unsure_day({"at": "12:00", "day": "Friday"}, crew, "holly: nothing dated", now) == []
+
+
+def test_a_time_a_lookup_gave_is_when_it_starts():
+    """Asked to remind them about the boxing, he set it for the ring walks, 1am, the time the search
+    gave (1 December). A time from a lookup, with none from the crew: asked how long before. Not a
+    time the crew said, nor his own reminder's, nor when they said "then"."""
+    from app.timers import lookup_time
+
+    talk = ("crew: When is the fight on?\nsearch: The ring walks are expected at 1am GMT on Saturday.\n"
+            "holly: Ring walks at 1am on the Saturday.\ntimer: Set: the boxing, due 13:00 on Friday 4 December.")
+    assert lookup_time("01:00", "Could you remind me about it?", talk)
+    assert not lookup_time("01:00", "Remind me then.", talk)
+    assert not lookup_time("01:00", "Remind me at 1am.", talk)
+    assert not lookup_time("13:00", "Move it to the 11th.", talk)  # his reminder's time, not a lookup's
+    assert not lookup_time("01:00", "Remind me about it.", talk + "\ncrew: Wake me at 1am, mind.")
+    assert not lookup_time("noon", "Remind me.", talk)
+
+
+def test_how_long_before_is_asked_and_the_answer_sets_it_that_early(tmp_path):
+    import asyncio
+    import datetime
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, Timers
+
+    tool = TimerTool(Timers(tmp_path / "t.json"))
+    sat = datetime.date.today() + datetime.timedelta(days=(5 - datetime.date.today().weekday()) % 7 or 7) \
+        + datetime.timedelta(days=7)
+    talk = f"search: The ring walks are expected at 1am GMT on Saturday, {sat:%B} {sat.day}."
+    day = f"Saturday {sat.day} {sat:%B}"
+    out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": day, "label": "the boxing"},
+                               SimpleNamespace(user="Could you remind me about it?", number=3, talk=lambda: talk)))
+    assert out.startswith("Not done, nothing set: 01:00 is when it starts") and not tool.timers.items
+    assert tool.answers("Half an hour before.", 4) and tool.answers("Two hours before, please.", 4)
+    assert tool.answers("At the start is fine.", 4) and not tool.answers("Hmm.", 4)
+    out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": day, "label": "the boxing"},
+                               SimpleNamespace(user="Two hours before, please.", number=4, talk=lambda: talk)))
+    fri = sat - datetime.timedelta(days=1)
+    assert [i["due"] for i in tool.timers.items] == [f"{fri.isoformat()}T23:00:00"], out
+
+
+def test_his_weekday_alone_takes_the_date_the_talk_gave():
+    """Asked "remind me about it", he passed "Saturday" for the fight's, the talk's only dated
+    Saturday, and was made to ask which, 10 runs in 10 (1 December). The crew said no day: it's the
+    one he took from the talk. When they said it, or the talk dates two, it's theirs to say."""
+    import datetime
+
+    from app.timers import talk_day
+
+    now = datetime.datetime(2026, 12, 1, 16, 51)
+    talk = "search: The ring walks are at 1am GMT on Saturday, December 12."
+    assert talk_day({"day": "Saturday"}, "Could you remind me about it?", talk, now) == "12 December"
+    assert talk_day({"day": "Saturday"}, "Remind me on Saturday.", talk, now) is None
+    assert talk_day({"day": "Saturday 12 December"}, "Remind me about it.", talk, now) is None
+    assert talk_day({"day": "Saturday"}, "Remind me.", talk + " Or Saturday, December 19.", now) is None
+    assert talk_day({"day": "Saturday"}, "Remind me.", "search: nothing dated", now) is None
+
+
+def test_the_talk_a_tool_sees_says_who_said_each_line_and_goes_back_by_turns():
+    """The fight was looked up four turns before "Friday": sixteen messages back, out of a window of
+    eight (1 December). By turns, with who said each, a tool's answer named by its call."""
+    from app.tools import recent_talk
+
+    history = [{"role": "user", "content": "When's the fight?"},
+               {"role": "assistant", "content": "", "tool_calls": [{"id": "a", "function": {"name": "search"}}]},
+               {"role": "tool", "tool_call_id": "a", "content": "Ring walks at 1am\non Saturday."},
+               {"role": "assistant", "content": "1am, Saturday."}]
+    for i in range(4):
+        history += [{"role": "user", "content": f"line {i}"}, {"role": "assistant", "content": "Right."}]
+    talk = recent_talk(history)
+    assert "search: Ring walks at 1am on Saturday." in talk and "crew: When's the fight?" in talk
+    assert "holly: 1am, Saturday." in talk
+    assert "When's the fight" not in recent_talk(history, turns=4)
+
+
+def test_a_time_and_a_duration_both_is_not_guessed(tmp_path):
+    """"01:00" and "1 hour", meaning an hour before: a timer went for an hour from now (1 December)."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, Timers
+
+    tool = TimerTool(Timers(tmp_path / "t.json"))
+    out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": "tomorrow", "duration": "1 hour", "label": "x"},
+                               SimpleNamespace(user="Remind me about it.", number=2, talk=lambda: "")))
+    assert out.startswith("Not done, nothing set") and not tool.timers.items

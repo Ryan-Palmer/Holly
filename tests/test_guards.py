@@ -239,3 +239,39 @@ def test_after_steps_taken_a_claim_isnt_cut():
     assert not g.all_said_no([("browser", "The page needs an answer before going on: which one?")], acting)
     assert g.all_said_no([("browser", "Not done: the video didn't start.")], acting)
     assert not g.ACTION_ASKED.search("Holly, search for the weather in Keswick tomorrow")
+
+
+def test_an_action_promised_and_not_done():
+    # "I'll set a reminder for you" after the lookup he was asked for first, and no timer; "Cancelled.
+    # I'll set it for Friday 12 December at 13:00, then." and no timer (1 December).
+    from app import guards as g
+
+    for s in ["I'll set a reminder for you.", "I'll set it for Friday 12 December at 13:00, then.",
+              "I'll put some music on.", "I'll cancel the pasta timer then."]:
+        assert g.promises_action(s), s
+        assert g.unsaid(s, "Could you remind me about it?", stray=set(), researched=False, can_research=True,
+                        answering_choice=False) == g.ACT_PROMISED
+    for s in ["I'll remind you at seven.", "I'll let you know.", "I'll set it once you tell me when.",
+              "Shall I set it for you?", "I'll start looking into it while I'm dozing.", "I'll set it when it's due?"]:
+        assert not g.promises_action(s), s
+
+
+def test_a_claim_with_what_no_tool_said():
+    """"I've set it for 13:00 on Friday 12 December", after only a cancel (1 December): a claim of
+    something done, with a number nothing he was told this turn gave. Not when a tool's answer, or the
+    crew, gave it; not with no tool that acts called (CLAIM_UNDONE's); not when it isn't a claim."""
+    from app import guards as g
+
+    told = ["No, not that Friday. Cancel it.", "Cancelled: the boxing, which was due 13:00 on Friday 4 December."]
+
+    def why(s, told=told, acted=True):
+        return g.unsaid(s, told[0], stray=set(), researched=False, can_research=False, answering_choice=False,
+                        told=told, acted=acted)
+
+    assert why("I've set it for 13:00 on Friday 12 December.") == g.CLAIM_UNSOURCED
+    assert why("Done. It's set for the 11th.") == g.CLAIM_UNSOURCED
+    assert why("I've cancelled the one for 13:00 on Friday 4 December.") is None
+    assert why("I've set it for 13:00 on Friday 11 December.",
+               told + ["Set: the boxing, due 13:00 on Friday 11 December."]) is None
+    assert why("I've set it for 13:00 on Friday 12 December.", acted=False) is None
+    assert why("Do you want it for 13:00 on Friday 11 December?") is None

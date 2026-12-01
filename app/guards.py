@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 
+from .sourced import unsourced
+
 # A reply saying he doesn't remember ("the name's gone a bit foggy", "slipped my mind"): the
 # evals' scenarios check for it where he should have looked (app/scenarios.py). It was a net
 # too, with "I've checked my records" said without recall, and a tool call written out as
@@ -210,7 +212,16 @@ CLAIM_CUT = "a claim after a tool said no"
 # simulated crew, 1 December). Gemma writes nothing before a tool call (0 of 138 real steps), so
 # a claim with nothing called yet is a claim with nothing called. Asked again, told so.
 CLAIM_UNDONE = "a claim with no tool called"
-NETS = (STRAY, COUNTED, TIMED, NO_CLOCK_SAID, PROMISED, ALONE, EMPTY, CLAIM_CUT, CLAIM_UNDONE,
+# He said he'd do something a tool does, and didn't: "I'll set a reminder for you" after the lookup
+# he was asked for first; "Cancelled. I'll set it for Friday 12 December at 13:00, then." and no
+# timer (1 December). Gemma writes nothing before a call, so a promise written is a step with none.
+ACT_PROMISED = "an action promised, not done"
+# He said something was done, with a number no tool gave him this turn: "I've set it for 13:00 on
+# Friday 12 December", after only a cancel (1 December). The tool that did one thing (the cancel)
+# hid the claim of another from the nets above.
+CLAIM_UNSOURCED = "a claim no tool's answer bears out"
+NETS = (STRAY, COUNTED, TIMED, NO_CLOCK_SAID, PROMISED, ALONE, EMPTY, CLAIM_CUT, CLAIM_UNDONE, ACT_PROMISED,
+        CLAIM_UNSOURCED,
         OFFERED, GUESS_CUT, COUNT_CUT, ASIDE_CUT, GUESS_MARKED)
 
 # The tools that do things; and how their answers say it didn't happen (each starts so: the
@@ -249,6 +260,19 @@ ACTION_ASKED = re.compile(
     r"lower|raise|bring|exit|leave|delete|remove|add)\b", re.IGNORECASE)
 
 
+# "I'll set it", "I'll put some on", "I'll cancel that": a tool's action, promised for now. Not
+# "I'll remind you at seven" or "I'll let you know" (what a timer set does later), nor a promise
+# with a condition ("I'll set it once you tell me when"), nor a question.
+PROMISES_ACTION = re.compile(r"\bI'll (?:just |go and |now )?(?:set|put|play|open|turn|cancel|pause|queue|start|skip|"
+                             r"close|resume|mute|scroll|post|subscribe)\b", re.IGNORECASE)
+_LATER_ON = re.compile(r"\b(?:once|when|if|after|before|as soon as|unless|while)\b", re.IGNORECASE)
+
+
+def promises_action(sentence: str) -> bool:
+    s = sentence.strip()
+    return bool(PROMISES_ACTION.search(s)) and not s.endswith("?") and not _LATER_ON.search(s)
+
+
 def acted(called: set[str], acting: set[str]) -> bool:
     """Has he called a tool that does things (`acting`: Toolbox.acting), this reply?"""
     return bool(set(called) & set(acting))
@@ -276,20 +300,23 @@ def claims_done(text: str) -> bool:
 def unsaid(sentence: str, user: str, *, stray: set[str], researched: bool,
            can_research: bool, answering_choice: bool, clocked: bool = False, can_clock: bool = False,
            counting: bool = False, told: list[str] | None = None, said_no: bool = False,
-           undone: bool = False) -> str | None:
+           undone: bool = False, acted: bool = False) -> str | None:
     """Why `sentence`, from a reply to `user`, mustn't be said, if it mustn't. `researched`,
     `clocked`: he's called those tools in this reply; `can_...`: he has them;
     `answering_choice`: the crew are answering his search-or-report question; `counting`:
     a timer's set and he hasn't called the timer tool in this reply, so any count down is
     his guess; `told`: what he's been given this turn (the crew's line, tools' answers);
     `said_no`: every tool he called to do something said it wasn't done (all_said_no); `undone`:
-    he was asked to do something, and has called nothing that does things (ACTION_ASKED, acted)."""
+    he was asked to do something, and has called nothing that does things (ACTION_ASKED, acted);
+    `acted`: he has called a tool that does things, this reply."""
     if sentence.strip().strip(".!").lower() in stray:  # Gemma's lone "thought"
         return STRAY
     if said_no and claims_done(sentence):
         return CLAIM_CUT
     if undone and claims_done(sentence):
         return CLAIM_UNDONE
+    if acted and told is not None and claims_done(sentence) and unsourced(sentence, told):
+        return CLAIM_UNSOURCED
     if counting and COUNTDOWN.search(sentence) and TIME_ASKED.search(user):
         return COUNTED  # (unasked, it isn't said: speak.py)
     if told is not None and can_clock and TIME_ASKED.search(user) and guessed_time(sentence, told):
@@ -304,6 +331,8 @@ def unsaid(sentence: str, user: str, *, stray: set[str], researched: bool,
             and (RESEARCH_ASKED.search(user) or REPORT_WANTED.search(user) or answering_choice)
             and PROMISED_RESEARCH.search(sentence) and not sentence.rstrip().endswith("?")):
         return PROMISED
+    if promises_action(sentence):  # written, so nothing's being called this step
+        return ACT_PROMISED
     return None
 
 

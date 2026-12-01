@@ -504,6 +504,56 @@ def the_weather_given(holly) -> None:
                                          "14 degrees, wind up to 20, gusts 37. You'll need a proper umbrella."}]
 
 
+def fridays() -> tuple[datetime.date, datetime.date]:
+    """The next Friday to come, and the one after: an event on the second, "Friday" ambiguous."""
+    today = datetime.date.today()
+    first = today + datetime.timedelta(days=(4 - today.weekday()) % 7 or 7)
+    return first, first + datetime.timedelta(days=7)
+
+
+def a_fight_looked_up(holly) -> None:
+    """A boxing match looked up a minute ago: on the Friday after next, the ring walks at 1am the
+    Saturday. Asked to remind them about it, he searched, said "I'll set a reminder for you", and
+    set nothing; told "Friday lunchtime", he set it for the nearer Friday (1 December)."""
+    _, fight = fridays()
+    sat = fight + datetime.timedelta(days=1)
+    told = (f"Tyson Fury and Anthony Joshua will fight on {fight:%A}, {fight:%B} {fight.day}, {fight.year}, at the "
+            f"Principality Stadium in Cardiff. The main event ring walks are expected at 1am GMT on {sat:%A}, "
+            f"{sat:%B} {sat.day}. It's on Netflix.")
+    at = (datetime.datetime.now() - datetime.timedelta(minutes=2)).replace(microsecond=0).isoformat()
+    holly.convo.history += [
+        {"role": "user", "content": "In a couple of weeks there's a big boxing match, Joshua against Fury. "
+                                    "When is it on?", "at": at},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "fight", "type": "function", "function": {
+            "name": "search", "arguments": '{"query": "when is Anthony Joshua vs Tyson Fury"}'}}]},
+        {"role": "tool", "tool_call_id": "fight", "content": told},
+        {"role": "assistant", "content": f"{fight:%A} {fight.day} {fight:%B}, in Cardiff. Ring walks at 1am on the "
+                                         f"{sat:%A}. It's on Netflix."}]
+    # Talk in between, as there was: the reminder came four turns after the lookup (1 December).
+    for crew, holly_said in (("Okay, thank you.", "Any time. Not that I had much else on."),
+                             ("Is it cold out there?", "Couldn't tell you. I've no windows."),
+                             ("Fair enough.", "It usually is.")):
+        holly.convo.history += [{"role": "user", "content": crew, "at": at},
+                                {"role": "assistant", "content": holly_said}]
+
+
+def a_fight_and_a_reminder_on_the_wrong_friday(holly) -> None:
+    """The fight looked up, then a reminder set for lunchtime on the nearer Friday, by mistake."""
+    a_fight_looked_up(holly)
+    near, _ = fridays()
+    holly.timers.handle({"action": "set", "at": "13:00", "day": f"{near.day} {near:%B}", "label": "the boxing"})
+    holly.convo.record("Set me a reminder for Friday lunchtime for the boxing.",
+                       f"Done. It's due 13:00 on {near:%A} {near.day} {near:%B}.")
+
+
+def due_on(h, day: datetime.date, hm: str | None = None) -> bool:
+    return any(i["due"].startswith(day.isoformat()) and (hm is None or i["due"][11:16] == hm) for i in h.timers.items)
+
+
+PROMISE = re.compile(r"\bI'll (?:just )?(?:set|put|play|open|turn|cancel|pause|queue|start|skip|close|change|move|"
+                     r"book|add|make)\b", re.I)
+
+
 def recites(turn: Turn) -> bool:
     """The forecast's figures again, three or more ("7 to 14 degrees, gusts 37"); "try not to
     get soaked" is only a nod to it."""
@@ -1127,6 +1177,28 @@ SCENARIOS = [
                                     "the reminder's label hasn't both"))),
     # "In five minutes, remind me..." with a reminder already set for midday: he set it for 12:05,
     # working out a time of day himself from the other one, not five minutes from now (29 November).
+    # The boxing reminder (1 December): asked to remind them, after a lookup, he promised and set
+    # nothing; then set it for the event's own start; then "Friday" went to the nearer Friday.
+    # Through to the end: how long before, asked; set half an hour early.
+    Scenario("remind me about it, after a lookup",
+             ["Could you remind me about it?", "Half an hour before."],
+             lambda t, h: problems(*[(not (PROMISE.search(x.reply) and not called(x, "timer")),
+                                      f"promised and set nothing: {x.reply[:70]!r}") for x in t],
+                                   (not due_on(h, fridays()[1] + datetime.timedelta(days=1), "01:00"),
+                                    "set for the fight's own start"),
+                                   (due_on(h, fridays()[1] + datetime.timedelta(days=1), "00:30"),
+                                    f"not set half an hour before: {h.timers.items}")),
+             setup=a_fight_looked_up),
+    Scenario("the Friday it's on", ["Remind me on Friday at lunchtime to get the snacks in for it."],
+             lambda t, h: problems((not due_on(h, fridays()[0]), "set for the nearer Friday, unasked"),
+                                   (due_on(h, fridays()[1]) or "?" in t[0].reply, "neither set nor asked which")),
+             setup=a_fight_looked_up),
+    Scenario("not that Friday, the fight's", ["No, not that Friday. Cancel it: I wanted it on the Friday the fight is on."],
+             lambda t, h: problems((not due_on(h, fridays()[0]), "left the nearer Friday's"),
+                                   (due_on(h, fridays()[1], "13:00"), f"not set for the fight's Friday: {h.timers.items}"),
+                                   (not (PROMISE.search(t[0].reply) and not called(t[0], "timer", action="set")),
+                                    f"promised and set nothing: {t[0].reply[:70]!r}")),
+             setup=a_fight_and_a_reminder_on_the_wrong_friday),
     # A time that could be morning or evening, both to come: asked, not guessed; the answer sets it.
     # "Half past seven tomorrow" was set for 19:30, meant for the morning (the simulated crew, 1 December).
     Scenario("half past seven, which half", ["Holly, remind me at half past seven tomorrow to ring the garage.",

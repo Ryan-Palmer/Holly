@@ -79,6 +79,15 @@ not_done = '''[The tool said it wasn't done. Tell them it didn't happen, and why
 # "Paused.", "Done. I've started the brew." (the simulated crew, 1 December).
 undone = '''[You haven't called a tool, so nothing has been done. Call the tool that does it; if none can, tell them you can't.]'''
 
+# Asked again: he said he'd do something a tool does, and called nothing (guards.ACT_PROMISED): "I'll
+# set a reminder for you" after a lookup, and no timer (1 December). Told only, he promised again,
+# 11 redos in 11: when they asked for it, a tool's required too (app/speak.py), and the tool says what to ask.
+act_now = '''[You said you'd do it, but you haven't called a tool. Call it now, with what you have; if something's missing, the tool will say so.]'''
+
+# Asked again: he said it was done, with what no tool told him (guards.CLAIM_UNSOURCED): "I've set
+# it for 13:00 on Friday 12 December", after only a cancel (1 December).
+unsourced = '''[No tool has told you that's done. Call the tool that does it now, with what you have; if something's missing, the tool will say so.]'''
+
 # Asked again: a word alone, his whole reply ("Yeah?", to "Hey Holly"): the voice garbled
 # it (guards.ALONE).
 alone = '''[A word alone doesn't come out right in your voice: say a few words.]'''

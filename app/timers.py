@@ -21,6 +21,7 @@ from .announce import retry_wait
 from .console import DIM, RESET
 from .decisions import Decision, register, starts, tool_named
 from .persona import day, resolve_day, _DAY_WORDS
+from .guards import CLOCK_TIME, minutes
 from .tools import Tool, Turn
 
 TOOL = {
@@ -161,6 +162,115 @@ def said_time(line: str) -> list[str] | None:
     return halves
 
 
+_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_BARE_DAY = re.compile(r"^\W*(?:on\s+)?(" + "|".join(_WEEKDAYS) + r")\W*$", re.I)
+_MONTHS_RE = "|".join(m.title() for m in MONTHS)
+# A weekday named with its date, in the talk: "Friday, December 11", "Friday 11th December".
+_DATED_DAY = re.compile(r"\b(" + "|".join(d.title() for d in _WEEKDAYS) + r"),?\s+(?:the\s+)?(?:(\d{1,2})(?:st|nd|rd|th)?"
+                        r"\s+(?:of\s+)?(" + _MONTHS_RE + r")|(" + _MONTHS_RE + r")\s+(\d{1,2}))\b", re.I)
+
+
+_DAY_WORD = re.compile(r"\b(" + "|".join(_WEEKDAYS) + r")\b", re.I)
+_THIS_DAY = re.compile(r"\bthis (?:coming )?(" + "|".join(_WEEKDAYS) + r")\b", re.I)
+
+
+def _next(want: int, now: datetime.datetime) -> datetime.date:
+    """The next day that's this weekday (0 Monday), after today."""
+    return now.date() + datetime.timedelta(days=(want - now.weekday()) % 7 or 7)
+
+
+def _said_alone(crew: str) -> set[str]:
+    """The weekdays the crew named without a date ("on Friday", not "Friday the 11th")."""
+    dated = [m.span() for m in _DATED_DAY.finditer(crew or "")]
+    return {m[1].lower() for m in _DAY_WORD.finditer(crew or "") if not any(a <= m.start() < b for a, b in dated)}
+
+
+def talk_day(args: dict, crew: str, talk: str, now: datetime.datetime) -> str | None:
+    """His weekday alone ("Saturday") when the crew didn't say it and the talk has dated one
+    ("Saturday, December 12"): that date ("12 December"), the one he took it from. Told "remind me
+    about it", he passed "Saturday" for the fight's, and was made to ask which, 10 runs in 10."""
+    bare = _BARE_DAY.match(str(args.get("day") or ""))
+    if not bare or bare[1].lower() in _said_alone(crew):
+        return None
+    others = other_dates(bare[1], talk, now)
+    return f"{others[0].day} {others[0]:%B}" if len(others) == 1 else None
+
+
+def unsure_day(args: dict, crew: str, talk: str, now: datetime.datetime) -> list[datetime.date]:
+    """The dates a reminder's day could be, the nearer first, when it could be more than one;
+    else none. The crew said a weekday alone ("on Friday"), the talk has just dated another of
+    it ("Friday, December 11"), and he passed the weekday alone or the nearer one's date: told
+    the rule to give the date, he dated the nearer Friday himself, 4 runs in 10 (1 December).
+    Not when they said "this Friday", nor when he chose the other date: he's read the talk."""
+    day = str(args.get("day") or "")
+    bare = _BARE_DAY.match(day)
+    named = _said_alone(crew)
+    if bare:
+        name = bare[1].lower()
+    else:
+        due = parse_when(str(args.get("at") or "12:00"), day, now) if day else None
+        if not due:
+            return []
+        name = _WEEKDAYS[due.weekday()]
+        if name not in named or due.date() != _next(due.weekday(), now):
+            return []
+    if any(m[1].lower() == name for m in _THIS_DAY.finditer(crew or "")):
+        return []
+    others = other_dates(name, f"{talk}\n{crew}", now)
+    return [_next(_WEEKDAYS.index(name), now)] + others if others else []
+
+
+# "Remind me then", "when it starts": the time they want is the event's own.
+_AT_THE_START = re.compile(r"\b(?:then|on the dot|at the (?:start|time)|when it (?:starts|begins|opens|kicks off)|"
+                           r"that's fine|that's right|just then|at that time)\b", re.I)
+
+
+def lookup_time(at: str, crew: str, talk: str) -> bool:
+    """Is a reminder's time one a lookup gave ("ring walks at 1am", a search's answer), and none
+    the crew said? Then it's when the thing starts, not when they want reminding: asked to remind
+    them about the boxing, he set it for the ring walks themselves (1 December)."""
+    if said_time(crew) or parse_duration(crew) or _AT_THE_START.search(crew or ""):
+        return False
+    try:
+        want = minutes(at)[0]
+    except (AttributeError, ValueError, IndexError):
+        return False
+    lookups, crews = set(), set()
+    for line in (talk or "").splitlines():
+        who, _, text = line.partition(": ")
+        if who in ("holly", "timer", "clock"):
+            continue
+        for t in CLOCK_TIME.findall(text):
+            (crews if who == "crew" else lookups).update(minutes(t)[0])
+    return bool(want & lookups) and not want & crews
+
+
+def other_dates(day: str, talk: str, now: datetime.datetime) -> list[datetime.date]:
+    """For a weekday on its own ("Friday"), the dates the talk has just given that weekday that
+    aren't the next one to come ("Friday, December 11", with Friday the 4th first): then it's
+    two days, not one. None for anything else."""
+    bare = _BARE_DAY.match(day or "")
+    if not bare:
+        return []
+    want = _WEEKDAYS.index(bare[1].lower())
+    nearest = now.date() + datetime.timedelta(days=(want - now.weekday()) % 7 or 7)
+    found = []
+    for m in _DATED_DAY.finditer(talk or ""):
+        if _WEEKDAYS.index(m[1].lower()) != want:
+            continue
+        month = MONTHS.index((m[3] or m[4]).lower()) + 1
+        d = int(m[2] or m[5])
+        for year in (now.year, now.year + 1):
+            try:
+                date = datetime.date(year, month, d)
+            except ValueError:
+                continue
+            if date > now.date() and date.weekday() == want and date != nearest and date not in found:
+                found.append(date)
+                break
+    return found
+
+
 def parse_when(at: str, day_text: str, now: datetime.datetime) -> datetime.datetime | None:
     """A time of day ('19:30', '7:30 pm', '7pm'), on a day if given ('tomorrow',
     'Friday', '25 December'), else the next time it comes round."""
@@ -262,7 +372,11 @@ class Timers:
                 return f"Not done: there's nothing set called {label!r}. " + self.handle({"action": "list"}, now)
             self.items = [i for i in self.items if i not in gone]
             self._save()
-            return "Cancelled: " + ", ".join(i["label"] for i in gone) + "."
+            # With when each was due: told only "Cancelled: the boxing.", he moved it to "13:00", which
+            # nothing this turn had said, and the guessed-time net cut it (1 December).
+            return ("Cancelled: " + "; ".join(
+                f"{i['label']}, which was due {say_when(datetime.datetime.fromisoformat(i['due']), now)}"
+                for i in gone) + ".")
         if duration := parse_duration(str(args.get("duration") or "")):
             due, kind = now + duration, "timer"
         elif args.get("at"):
@@ -432,11 +546,53 @@ class TimerTool(Tool):
         self.asked_turn: int | None = None
         self.pending: dict | None = None  # the set it asked about, with both times it could be
         self.halves: list[str] = []
+        self.days: list[str] = []  # "which day": the dates it asked between, ISO, the nearer first
 
     def answers(self, said: str, turn_number: int) -> bool:
-        """Their answer to "morning or evening?", the turn after: a half of the day, or a time."""
-        return (self.waiting == "which half" and self.asked_turn is not None and turn_number - self.asked_turn == 1
-                and bool(_MORNING.search(said or "") or _LATER.search(said or "") or said_time(said)))
+        """Their answer to "morning or evening?", "which Friday?" or "how long before?", the turn
+        after: a half of the day or a time; a day, a date, "this one" or "the other"; how long, or
+        "at the start"."""
+        if self.asked_turn is None or turn_number - self.asked_turn != 1:
+            return False
+        if self.waiting == "which half":
+            return bool(_MORNING.search(said or "") or _LATER.search(said or "") or said_time(said))
+        if self.waiting == "which day":
+            return self._which_day(said) is not None
+        if self.waiting == "how long before":
+            return self._before(said) is not None
+        return False
+
+    def _which_day(self, said: str) -> str | None:
+        """Of the days it asked between (self.days: the nearer first), the one their words name."""
+        words = (said or "").lower()
+        numbers = {int(n) for n in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)?\b", words)}
+        for d in self.days:
+            if datetime.date.fromisoformat(d).day in numbers:
+                return d
+        if re.search(r"\bthis\b|\bnearer\b|\bfirst\b|\bsooner\b|\bthis week\b", words):
+            return self.days[0]
+        if re.search(r"\bother\b|\blater\b|\bsecond\b|\bthat one\b|\bthe one\b|\bit's on\b|\bits on\b|\bthe day\b", words):
+            return self.days[-1]
+        return None
+
+    def _before(self, said: str, now: datetime.datetime | None = None) -> dict | None:
+        """The set asked about, moved as early as they said ("half an hour before"), at a time they
+        gave, or as it was ("at the start"); None if they said none of those."""
+        if not self.pending:
+            return None
+        words = re.sub(r"\b(" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r")\b",
+                       lambda m: str(_WORD_NUMBERS[m[1].lower()]), said or "", flags=re.I)
+        if lead := parse_duration(words):
+            due = parse_when(str(self.pending.get("at")), str(self.pending.get("day") or ""),
+                             now or datetime.datetime.now())
+            if due:
+                due -= lead
+                return dict(self.pending, at=f"{due:%H:%M}", day=f"{due.day} {due:%B}")
+        if len(times := said_time(said) or []) == 1:
+            return dict(self.pending, at=times[0])
+        if _AT_THE_START.search(said or ""):
+            return dict(self.pending)
+        return None
 
     def _answered(self, said: str) -> dict | None:
         """The set asked about, at the half of the day they chose; None if they didn't say."""
@@ -446,39 +602,74 @@ class TimerTool(Tool):
             return dict(self.pending, at=times[0]) if len(times) == 1 else None
         return dict(self.pending, at=self.halves[1 if later else 0])
 
+    def _ask(self, why: str, question: str, args: dict, turn: Turn) -> str:
+        """Asks him to ask them, and waits on their answer (tools.Tool.waiting)."""
+        self.waiting, self.asked_turn, self.pending = why, getattr(turn, "number", None), dict(args)
+        return question
+
     async def run(self, args: dict, turn: Turn) -> str:
-        # Their answer to its "morning or evening?": the set it asked about, at the half they chose,
-        # whatever he passed (asked, "Morning." got "Done." and no timer, 1 December).
+        # Their answer to what it asked ("morning or evening?", "which Friday?", "how long before?"):
+        # the set it asked about, as they said, whatever he passed (asked, "Morning." got "Done." and
+        # no timer, 1 December). Then on through the checks it hasn't been through.
         number = getattr(turn, "number", None)
+        settled = ""
         if (self.waiting and self.pending and self.asked_turn is not None and number is not None
                 and number - self.asked_turn == 1):
-            chosen = self._answered(turn.user)
-            self.waiting, self.pending = "", None
+            if self.waiting == "which day":  # the one their words name, else his date if he gave one
+                his = str(args.get("day") or "")
+                d = self._which_day(turn.user)
+                day = (f"{int(d[8:])} {MONTHS[int(d[5:7]) - 1].title()}" if d else
+                       his if re.search(r"\d", his) and str(args.get("action") or "").lower() == "set" else None)
+                chosen = dict(self.pending, day=day) if day else None
+            elif self.waiting == "how long before":
+                chosen = self._before(turn.user)
+            else:
+                chosen = self._answered(turn.user)
             if chosen is not None:
-                result = self.timers.handle(chosen)
-                print(f"{DIM}  (timer, answered) {result.split('. Tell the crew')[0]}{RESET}", flush=True)
-                return result
+                args, settled = chosen, self.waiting
         self.waiting, self.pending = "", None
+        # A time of day and how long, both: told to ask how long before 01:00, he passed "01:00" and "1
+        # hour", meaning an hour before, and a timer went for an hour from now (1 December). Not guessed.
+        if not settled and str(args.get("action") or "").lower() == "set" and args.get("at") and args.get("duration"):
+            return ("Not done, nothing set: give 'at' (a time of day) or 'duration' (how long from now), not "
+                    "both. If they haven't said which they want, ask them.")
+        setting = bool(str(args.get("action") or "").lower() == "set" and args.get("at") and not args.get("duration"))
         # Told how long ("in five minutes"), he gave a time of day he'd worked out instead, and wrong:
         # 12:05 at 10:52, from another reminder set for 12:00 (29 November). The tool's words for
         # 'duration' and 'at' (TOOL) got that to half; this, the rest: their duration, not his sum.
-        if (str(args.get("action") or "").lower() == "set" and args.get("at") and not args.get("duration")
-                and (said := said_duration(turn.user))):
+        if setting and not settled and (said := said_duration(turn.user)):
             print(f"{DIM}  (timer: set for {args['at']!r}, but they said 'in {said}': that used){RESET}",
                   flush=True)
             args = {k: v for k, v in args.items() if k not in ("at", "day")} | {"duration": said}
+            setting = False
         # A time of day: theirs, not his reading of it. "Half past seven tomorrow" was set for 19:30,
         # where they meant the morning (the simulated crew, 1 December). Said with nothing to tell
         # morning from evening, and both still to come, it's asked, not guessed.
-        if str(args.get("action") or "").lower() == "set" and args.get("at") and not args.get("duration"):
-            if (out := self._their_time(args, turn.user)) is not None:
-                if isinstance(out, str):  # asked which: waits on their answer
-                    self.waiting, self.asked_turn, self.pending = "which half", getattr(turn, "number", None), dict(args)
-                    self.halves = said_time(turn.user) or []
-                    return out
-                args = out
+        if setting and not settled and (out := self._their_time(args, turn.user)) is not None:
+            if isinstance(out, str):
+                self.halves = said_time(turn.user) or []
+                return self._ask("which half", out, args, turn)
+            args = out
+        now = datetime.datetime.now()
+        talk = getattr(turn, "talk", lambda: "")()
+        if str(args.get("action") or "").lower() == "set" and (dated := talk_day(args, turn.user, talk, now)):
+            args = dict(args, day=dated)
+        # A weekday that could be two days: they said "Friday", and the talk has just dated another
+        # Friday ("Friday, December 11"). Asked, not the nearer one guessed (unsure_day).
+        if (str(args.get("action") or "").lower() == "set" and args.get("day") and settled != "which day"
+                and (days := unsure_day(args, turn.user, talk, now))):
+            self.days = [d.isoformat() for d in days]
+            named = " or ".join(f"{d:%A} {d.day} {d:%B}" for d in days)
+            return self._ask("which day", f"Not done: '{args['day']}' could be {named}. Ask them which, in a few "
+                                          "words; then set it.", args, turn)
+        # A time a lookup gave, and none of theirs: when the thing starts, not when they want reminding.
+        if setting and settled in ("", "which day") and lookup_time(str(args["at"]), turn.user, talk):
+            return self._ask("how long before", f"Not done, nothing set: {args['at']} is when it starts, by what "
+                                                "you found. Ask them how long before they want reminding, in a few "
+                                                "words; then set it.", args, turn)
         result = self.timers.handle(args)
-        print(f"{DIM}  (timer) {result.split('. Tell the crew')[0]}{RESET}", flush=True)
+        print(f"{DIM}  (timer{', answered' if settled else ''}) {result.split('. Tell the crew')[0]}{RESET}",
+              flush=True)
         return result
 
     @staticmethod

@@ -35,6 +35,21 @@ class Turn:
     answering_choice: bool = False  # the crew are answering his search-or-report question
     crew_lines: Callable[[], str] = lambda: ""  # what they've said in his history (Conversation.crew_lines)
     notes: Callable[[], str] = lambda: ""  # his notes on older talk (Conversation.memory)
+    talk: Callable[[], str] = lambda: ""  # the last few messages, who said each (recent_talk)
+
+
+def recent_talk(history: list[dict], turns: int = 6) -> str:
+    """The last few turns' messages (from the crew's line `turns` back), a line each, with who said
+    it: "crew: ...", "holly: ...", "search: ..." for a tool's answer (named by the call it answers).
+    A tool can then tell a time a lookup gave from one the crew said. Turns, not messages: the fight
+    was looked up four turns before "Friday", sixteen messages back (1 December)."""
+    crew = [i for i, m in enumerate(history) if m.get("role") == "user"]
+    recent = history[crew[-turns]:] if len(crew) >= turns else history
+    names = {c.get("id"): c.get("function", {}).get("name", "tool")
+             for m in recent for c in m.get("tool_calls") or []}
+    who = {"user": "crew", "assistant": "holly"}
+    return "\n".join(f"{who.get(m['role']) or names.get(m.get('tool_call_id'), 'tool')}: "
+                     + " ".join(str(m["content"]).split()) for m in recent if m.get("content"))
 
 
 class Tool:
