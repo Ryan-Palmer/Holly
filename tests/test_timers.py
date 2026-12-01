@@ -21,7 +21,8 @@ def test_set_list_cancel(tmp_path):
     # Kept on disk: a fresh Timers sees them.
     assert len(Timers(tmp_path / "timers.json").items) == 2
     assert t.handle({"action": "cancel", "label": "the pasta timer"}, NOW) == "Cancelled: pasta."
-    assert t.handle({"action": "cancel", "label": "steak"}, NOW).startswith("There's nothing set called 'steak'")
+    assert t.handle({"action": "cancel", "label": "fish pie"}, NOW).startswith(
+        "Not done: there's nothing set called 'fish pie'")
     assert t.handle({"action": "cancel", "label": "all"}, NOW) == "Cancelled: ring Mum."
 
 
@@ -42,7 +43,7 @@ def test_the_list_says_the_time_now_and_to_give_whats_left_as_it_is(tmp_path):
 def test_cancel_matches_whole_words(tmp_path):
     t = Timers(tmp_path / "timers.json")
     t.handle({"action": "set", "label": "tea", "duration": "5 minutes"}, NOW)
-    assert t.handle({"action": "cancel", "label": "steak"}, NOW).startswith("There's nothing")
+    assert t.handle({"action": "cancel", "label": "teapot"}, NOW).startswith("Not done: there's nothing")
     # No words to go on: the only one set.
     assert t.handle({"action": "cancel", "label": "the timer"}, NOW) == "Cancelled: tea."
 
@@ -50,7 +51,7 @@ def test_cancel_matches_whole_words(tmp_path):
 def test_bad_requests_say_how_to_fix_them(tmp_path):
     t = Timers(tmp_path / "timers.json")
     assert "needs a 'duration'" in t.handle({"action": "set", "label": "x"}, NOW)
-    assert t.handle({"action": "set", "label": "x", "at": "09:00", "day": "today"}, NOW).startswith("Nothing set")
+    assert t.handle({"action": "set", "label": "x", "at": "09:00", "day": "today"}, NOW).startswith("Not done: nothing set")
     assert not t.items
 
 

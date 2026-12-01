@@ -96,7 +96,14 @@ class CannedBrowser:
                         {"kind": "button", "name": "Full screen (f)"}]
         else:
             elements = []
+        if self.scrolled():  # what was further down is on screen now, as the extension marks it
+            elements = [{k: v for k, v in e.items() if k != "below"} for e in elements]
         return [dict(e, n=i) for i, e in enumerate(elements)]
+
+    def scrolled(self) -> bool:
+        """Scrolled a screenful or more: the made-up pages' "further down" part is in view (the
+        extension marks a thing below by where it is now, so a scroll brings it up)."""
+        return self.y >= self.SCROLL_BY
 
     def title(self):
         self._check()
@@ -158,7 +165,7 @@ class CannedBrowser:
         if p and p.get("drawn"):
             from .canned_screens import draw
 
-            return draw(p, pairs)
+            return draw(p, pairs, scrolled=self.scrolled())
         return p["shot"].read_bytes() if p and p.get("shot") else b""
 
     def media(self):

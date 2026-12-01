@@ -1,6 +1,8 @@
 """The browser tool (app/browser_tool.py): what it tells Holly to do next, and answers coming back
 to it (full screen, carry on), on a fake browser with a scripted model: no Chrome, no LM Studio."""
 
+import pytest
+
 from app import browser_tool as bt
 from tests.test_browser_loop import CLIPS, HOME, PAGES, RESULTS, SHOW, WATCH, FakeBrowser, ScriptedLm
 
@@ -70,6 +72,21 @@ def test_a_refused_request_is_told_as_theirs_to_do():
     assert bt.needs_the_browser("Holly, delete this video.")
     assert bt.needs_the_browser("Holly, what am I watching?")
     assert not bt.needs_the_browser("I need to pay the gas bill") and not bt.needs_the_browser("I'll post a letter")
+
+
+@pytest.mark.parametrize("said", ["Holly, subscribe to this channel.", "Could you like this video please?",
+                                  "click the second one", "Holly, join", "Follow them", "Press the button",
+                                  "Can you tap that link?", "Click on the Tom Scott one", "Like the video"])
+def test_an_action_on_the_page_needs_the_browser(said):
+    assert bt.needs_the_browser(said)  # asked to subscribe, he called nothing and said "I've done that"
+
+
+@pytest.mark.parametrize("said", ["I would like a cup of tea, this is lovely", "I like that one",
+                                  "Hit me with your best shot", "Like I said, it is fine",
+                                  "Follow-up question about dinner", "Follow up on that",
+                                  "Join me for a cup of tea later?"])
+def test_talk_that_only_sounds_like_an_action_doesnt(said):
+    assert not bt.needs_the_browser(said)
 
 
 def test_not_yet_is_neither():
@@ -540,6 +557,20 @@ def test_on_the_canned_pages_a_stuck_scroll_is_said():
     assert t.handle("scroll back up to the top").startswith("Done") and c.y == 0
     assert t.handle("scroll back up to the top").startswith("Done")
     assert t.handle("scroll up").startswith("Not done: it's already at the top")
+
+
+def test_on_the_canned_pages_a_scroll_brings_up_what_was_further_down():
+    # As the extension marks "below" by where a thing is now: the comment box comes into view, and
+    # into the screenshot. Before, it stayed further down however far he scrolled (1 December).
+    c = bt.CannedBrowser()
+    c.go("https://www.youtube.com/watch?v=lithium")
+    box = next(e for e in c.read() if e["kind"] == "text box")
+    assert box.get("below")
+    top = c.screenshot([[box["n"], "1"]])
+    c.scroll(True)
+    box = next(e for e in c.read() if e["kind"] == "text box")
+    assert not box.get("below")
+    assert c.screenshot([[box["n"], "1"]]) != top
 
 
 # Something hard to undo is asked about first (1 December) -------------------------------------

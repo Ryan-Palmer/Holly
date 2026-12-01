@@ -60,6 +60,36 @@ def test_schemas_keep_to_what_gemma_reads():
     assert not problems, problems
 
 
+def test_a_tool_with_no_answer_says_not_done():
+    class Mute(Tool):
+        name = "mute"
+        local = True
+
+        async def run(self, args, turn):
+            return ""
+
+    out = asyncio.run(Toolbox([Mute()], max_lookups=3).run({"name": "mute", "arguments": "{}"}, SimpleNamespace(), 1))
+    assert out.startswith("Not done:")
+
+
+def test_side_effect_failures_say_not_done(tmp_path):
+    """Spotify's and the timer's failures start "Not done:", as the browser's do, so the claim
+    checks (scenarios.NOT_DONE_TOLD, and live) know them."""
+    from app.canned_spotify import CannedSpotify
+    from app.scenarios import NOT_DONE_TOLD
+    from app.timers import Timers
+    import datetime
+
+    s = CannedSpotify()
+    for action in ("pause", "volume", "next", "previous", "nonsense"):
+        assert NOT_DONE_TOLD.search(s.handle({"action": action, "query": "up"})), action
+    now = datetime.datetime(2026, 12, 1, 12, 0)
+    t = Timers(tmp_path / "timers.json")
+    assert NOT_DONE_TOLD.search(t.handle({"action": "cancel", "label": "fish pie"}, now))
+    assert NOT_DONE_TOLD.search(t.handle({"action": "set", "label": "x"}, now))
+    assert NOT_DONE_TOLD.search(t.handle({"action": "set", "label": "x", "at": "09:00", "day": "yesterday"}, now))
+
+
 def test_null_arguments_are_left_out():
     got = {}
 

@@ -26,10 +26,12 @@ class CannedSpotify:
         if action in ("queue",):
             return f"Queued {query}."
         if not self.track:
-            return {"volume": "Nothing is playing on Spotify, so there's no volume to change.",
-                    "next": "Nothing is playing on Spotify, so there's nothing to skip.",
-                    "previous": "Nothing is playing on Spotify, so there's nothing to go back to."
-                    }.get(action, "Nothing is playing on Spotify.")
+            # As app/spotify.py words them: a failure starts "Not done:"; what's playing is an answer.
+            return {"volume": "Not done: nothing is playing on Spotify, so there's no volume to change.",
+                    "next": "Not done: nothing is playing on Spotify, so there's nothing to skip.",
+                    "previous": "Not done: nothing is playing on Spotify, so there's nothing to go back to.",
+                    "now_playing": "Nothing is playing on Spotify.",
+                    }.get(action, "Not done: nothing is playing on Spotify.")
         if action == "pause":
             if not self.playing:
                 return "It's already paused."
@@ -61,7 +63,7 @@ class CannedSpotify:
             return f"Volume {current}% -> {self.volume}%."
         if action == "shuffle":
             return "Shuffle on."
-        return f"There's no Spotify action '{action}'."
+        return f"Not done: there's no Spotify action '{action}'."
 
 
 def install(holly) -> CannedSpotify:

@@ -202,7 +202,7 @@ class Timers:
         if action == "cancel":
             gone = self._matching(label)
             if not gone:
-                return f"There's nothing set called {label!r}. " + self.handle({"action": "list"}, now)
+                return f"Not done: there's nothing set called {label!r}. " + self.handle({"action": "list"}, now)
             self.items = [i for i in self.items if i not in gone]
             self._save()
             return "Cancelled: " + ", ".join(i["label"] for i in gone) + "."
@@ -211,12 +211,12 @@ class Timers:
         elif args.get("at"):
             due = parse_when(str(args["at"]), str(args.get("day") or ""), now)
             if not due:
-                return (f"Nothing set: {args.get('at')!r} (day {args.get('day')!r}) has already passed, or "
+                return (f"Not done: nothing set: {args.get('at')!r} (day {args.get('day')!r}) has already passed, or "
                         "isn't a time I can read. If it's a time to come, call the timer tool again with 'at' "
                         "as a 24-hour time like '19:30', and 'day' like 'tomorrow'.")
             kind = "reminder"
         else:
-            return ("A timer needs a 'duration' (like '20 minutes'), or a reminder an 'at' time (like '19:30'). "
+            return ("Not done: a timer needs a 'duration' (like '20 minutes'), or a reminder an 'at' time (like '19:30'). "
                     "Call the timer tool again with one.")
         self.items.append({"label": label, "due": due.isoformat(), "kind": kind})
         self._save()

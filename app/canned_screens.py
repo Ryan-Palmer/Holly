@@ -63,8 +63,28 @@ ICONS = {"Pause (k)": "II", "Play (k)": "►", "Next (SHIFT+n)": "►|", "Mute (
 CONTROLS_RIGHT = ["Subtitles/closed captions (c)", "Settings", "Miniplayer (i)", "Theatre mode (t)", "Full screen (f)"]
 
 
-def layout(elements: list[dict]) -> dict[int, Box]:
+def scrolled_layout(elements: list[dict]) -> dict[int, Box]:
+    """Scrolled down a screenful: the header stays, and what was further down fills the screen,
+    a row each, in two columns (the comments and Shorts on the left, more videos on the right)."""
+    boxes: dict[int, Box] = {}
+    rows = {"left": 72, "right": 72}
+    for i, e in enumerate(elements):
+        if e.get("zone") == "mast":
+            boxes[i] = MAST["Search box" if e["kind"] == "search box" else e["name"]]
+        elif e.get("below"):
+            side = "right" if e.get("zone") in ("next", "tile") else "left"
+            x0, y = (24, rows["left"]) if side == "left" else (660, rows["right"])
+            wide = 30 if e["name"].startswith("Go to channel") else 600 if e["kind"] == "text box" else 560
+            if y + 30 <= H:
+                boxes[i] = (x0, y, x0 + wide, y + 30)
+            rows[side] += 40
+    return boxes
+
+
+def layout(elements: list[dict], scrolled: bool = False) -> dict[int, Box]:
     """Where each element on screen is drawn: its index -> (x0, y0, x1, y1)."""
+    if scrolled:
+        return scrolled_layout(elements)
     boxes: dict[int, Box] = {}
     side_y, chip_x, slot, next_y, under_x = 72, 220, 0, 64, 24
     card = None  # the card being placed: the top left of its picture
@@ -133,15 +153,16 @@ def layout(elements: list[dict]) -> dict[int, Box]:
     return boxes
 
 
-def draw(page: dict, pairs: list[list]) -> bytes:
-    """The page as a JPEG, each of `pairs` ([its index, the number given]) labelled."""
+def draw(page: dict, pairs: list[list], scrolled: bool = False) -> bytes:
+    """The page as a JPEG, each of `pairs` ([its index, the number given]) labelled; scrolled
+    down a screenful, what was further down."""
     els = page["elements"]
-    boxes = layout(els)
+    boxes = layout(els, scrolled)
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     small, body, bold, big = _font(13), _font(15), _font(15, bold=True), _font(20, bold=True)
     title = page.get("title", "").replace(" - YouTube", "")
-    if any(e.get("zone") == "player" for e in els):  # the video, behind its controls; its title under it
+    if not scrolled and any(e.get("zone") == "player" for e in els):  # the video, its controls; its title
         d.rectangle((24, 64, 880, 560), fill=PLAYER)
         d.text((24, 572), _fit(d, title, big, 850), fill=TEXT, font=big)
     for j, (x0, y0, x1, y1) in boxes.items():

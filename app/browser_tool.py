@@ -143,12 +143,22 @@ PAGE_THING = re.compile(r"\b(?:comment|video|channel|page|site|website|membershi
 COMMENT_ASKED = re.compile(r"\b(?:post|write|leave|add|put|type)\b[^.?!]{0,40}\b(?:comment|reply)\b", re.I)
 
 
+# An action on something on the page, asked for outright: "Subscribe to this channel", "Holly,
+# could you like this video?", "click the second one". Asked to subscribe, he called nothing and
+# said "I've done that", both runs (the "a subscribe, not asked about" scenario, 1 December).
+# Subscribe, follow, join alone; the rest only with a thing on the page ("I'd like a cup of tea").
+PAGE_ACTION = re.compile(
+    r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?(?:just\s+)?"
+    r"(?:(?:un)?subscribe\b|join\b(?!\s+(?:me|us|in)\b)|follow\b(?!-|\s+(?:up|on|through)\b)"
+    r"|(?:(?:dis)?like|click(?:\s+on)?|press|tap|hit)\s+(?:this|that|the|it|its|their|his|her)\b)", re.I)
+
+
 def needs_the_browser(said: str) -> bool:
     """Said with the browser in use, must his reply call a tool (app/context.py)? A plain command,
-    a question about what's on, a comment to post, or something the browser refuses about what's on
-    the page."""
+    a question about what's on, a comment to post, an action on what's on the page, or something the
+    browser refuses about what's on the page."""
     return (plain_command(said) or bool(ON_SCREEN_ASKED.search(said)) or bool(COMMENT_ASKED.search(said))
-            or (bs.refused(said) and bool(PAGE_THING.search(said))))
+            or bool(PAGE_ACTION.match(said)) or (bs.refused(said) and bool(PAGE_THING.search(said))))
 
 
 class BrowserTool(Tool):

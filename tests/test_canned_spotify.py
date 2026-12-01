@@ -21,7 +21,7 @@ def test_installed_he_is_as_if_built_with_it(make_holly, cfg, monkeypatch):
 
 def test_it_keeps_what_is_playing():
     s = canned_spotify.CannedSpotify()
-    assert s.handle({"action": "pause"}) == "Nothing is playing on Spotify."
+    assert s.handle({"action": "pause"}) == "Not done: nothing is playing on Spotify."
     assert s.handle({"action": "play", "query": "Talking Heads"}) == "Playing Talking Heads on this PC."
     assert s.handle({"action": "volume", "query": "down"}) == "Volume 50% -> 40%."
     assert s.handle({"action": "pause"}) == "Paused." and not s.playing

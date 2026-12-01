@@ -131,4 +131,9 @@ class Toolbox:
             await self.before(call["name"], args)
         if not tool.local and lookups > self.max_lookups:
             return "That's enough searching. Answer with what you have."
-        return await tool.run(args, turn)
+        result = await tool.run(args, turn)
+        # Never nothing: with no answer he'd say how it went himself, and say it went (Adopt 4,
+        # 1 December: a claim after a tool said no was the commonest false claim in real use).
+        if not str(result or "").strip():
+            return f"Not done: the {call['name']} tool gave no answer. Tell the crew it may not have worked."
+        return result

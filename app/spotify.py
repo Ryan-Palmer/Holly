@@ -249,7 +249,7 @@ class Spotify:
             run = getattr(self, "_" + action, None) if action in TOOL["function"]["parameters"][
                 "properties"]["action"]["enum"] else None
             if not run:
-                return f"There's no Spotify action '{action}'."
+                return f"Not done: there's no Spotify action '{action}'."
             return run(args)
         except NotReady as e:
             return str(e)
@@ -259,16 +259,16 @@ class Spotify:
     @staticmethod
     def _trouble(e: spotipy.SpotifyException) -> str:
         if e.http_status == 404 and "device" in str(e.msg).lower():
-            return "Spotify isn't open anywhere. Tell the crew to open it, then ask again."
+            return "Not done: Spotify isn't open anywhere. Tell the crew to open it, then ask again."
         if e.http_status == 403 and "premium" in str(e.msg).lower():
-            return "Spotify says that needs Premium."
+            return "Not done: Spotify says that needs Premium."
         if e.http_status == 403 and "restriction" in str(e.msg).lower():  # nothing to go back to...
-            return "Spotify wouldn't do that just now."
+            return "Not done: Spotify wouldn't do that just now."
         if e.http_status == 403:
-            return f"Spotify refused ({e.msg}). Tell the crew it didn't work."
+            return f"Not done: Spotify refused ({e.msg}). Tell the crew it didn't work."
         if e.http_status == 401:
-            return "Spotify's login has lapsed. Tell the crew to run 'python -m app.spotify login' again."
-        return f"Spotify said no ({e.http_status}: {e.msg}). Tell the crew it didn't work."
+            return "Not done: Spotify's login has lapsed. Tell the crew to run 'python -m app.spotify login' again."
+        return f"Not done: Spotify said no ({e.http_status}: {e.msg}). Tell the crew it didn't work."
 
     def _play(self, args: dict) -> str:
         kind = str(args.get("kind") or "").strip().lower() or None
@@ -282,7 +282,7 @@ class Spotify:
             return self._resume(args)  # "play" alone: carry on
         found = self._find(query, kind)
         if not found:
-            return f"Spotify found nothing for '{query}'. Tell the crew."
+            return f"Not done: Spotify found nothing for '{query}'. Tell the crew."
         kind, item = found
         device = self._device()
         if kind == "track":
@@ -304,7 +304,7 @@ class Spotify:
 
     def _pause(self, args: dict) -> str:
         if not (now := self._playing()):
-            return "Nothing is playing on Spotify."
+            return "Not done: nothing is playing on Spotify."
         if not now.get("is_playing"):
             return "It's already paused."
         self.sp.pause_playback()
@@ -322,13 +322,13 @@ class Spotify:
 
     def _next(self, args: dict) -> str:
         if not self._playing():
-            return "Nothing is playing on Spotify, so there's nothing to skip."
+            return "Not done: nothing is playing on Spotify, so there's nothing to skip."
         self.sp.next_track()
         return self._after_skip()
 
     def _previous(self, args: dict) -> str:
         if not self._playing():
-            return "Nothing is playing on Spotify, so there's nothing to go back to."
+            return "Not done: nothing is playing on Spotify, so there's nothing to go back to."
         self.sp.previous_track()
         return self._after_skip()
 
@@ -353,9 +353,9 @@ class Spotify:
         now = self.sp.current_playback() or {}
         device = now.get("device") or {}
         if not device:
-            return "Nothing is playing on Spotify, so there's no volume to change."
+            return "Not done: nothing is playing on Spotify, so there's no volume to change."
         if device.get("supports_volume") is False:
-            return f"Spotify can't change the volume on {device.get('name', 'that device')}."
+            return f"Not done: Spotify can't change the volume on {device.get('name', 'that device')}."
         current = device.get("volume_percent") or 0
         # The level goes in `query`: given a field of its own, he put it in `query` anyway, and
         # every change was refused (30 November). `volume` still read, as older calls had it.
@@ -380,14 +380,14 @@ class Spotify:
         on = args.get("on")
         on = True if on is None else (on if isinstance(on, bool) else str(on).lower() in ("true", "on", "yes"))
         if not self._playing():
-            return "Nothing is playing on Spotify: shuffle can be set once something is."
+            return "Not done: nothing is playing on Spotify: shuffle can be set once something is."
         self.sp.shuffle(on)
         return f"Shuffle {'on' if on else 'off'}."
 
     def _queue(self, args: dict) -> str:
         query = " ".join(str(args.get("query") or "").split())
         if not query or not (track := self._search(query, "track")):
-            return f"Spotify found no song for '{query}'."
+            return f"Not done: Spotify found no song for '{query}'."
         self.sp.add_to_queue(track["uri"])
         return f"Queued {_describe(track)}."
 
@@ -455,7 +455,7 @@ class SpotifyTool(Tool):
             result = await asyncio.to_thread(self.spotify.handle, args, starting)
         except Exception as e:  # the network, or Spotify itself
             note(f"spotify failed: {e!r}", YELLOW)
-            return "Spotify didn't answer. Tell the crew, in a few words."
+            return "Not done: Spotify didn't answer. Tell the crew, in a few words."
         print(f"{DIM}  (spotify {args.get('action')}{': ' + str(args['query']) if args.get('query') else ''}"
               f" - {(time.perf_counter() - t0) * 1000:.0f} ms) {result}{RESET}", flush=True)
         return result
