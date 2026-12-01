@@ -13,6 +13,7 @@ def tool(*answers, at=None):
         b.at = at
     t = bt.BrowserTool(b, ScriptedLm(*answers), None)
     t.steps.say = lambda *_: None
+    t.steps.HOLD_S = 0
     return t, b
 
 
@@ -252,7 +253,8 @@ def test_something_new_asked_for_isnt_taken_as_the_answer():
     t, b = tool("CLICK 1", "DONE", at=SHOW)
     t.handle("play the quiz")
     out = t.handle("search the TV site for the news", "No, search for the news instead")
-    assert out.startswith("Done") and ("click", "Play") not in b.log and t.steps.pending is None
+    # (The scripted model searched for nothing: told as nothing done, not "Done".)
+    assert out.startswith("Nothing was done") and ("click", "Play") not in b.log and t.steps.pending is None
 
 
 def test_closing_the_tab_is_done_as_said():
@@ -260,8 +262,9 @@ def test_closing_the_tab_is_done_as_said():
     from app import browser_steps as bs
 
     t, b = tool(at=SHOW)  # no answers scripted: the model isn't asked
-    assert t.handle("close the iPlayer tab").startswith("Done")
-    assert ("command", "close_tab", "") in b.log
+    asked = t.handle("close the iPlayer tab")  # asked first (the user, 1 December), then closed on yes
+    assert asked.startswith("Not done yet") and "close the tab" in asked and ("command", "close_tab", "") not in b.log
+    assert t.handle("yes").startswith("Done") and ("command", "close_tab", "") in b.log
     for said in ("close tab", "Close this tab please", "Holly, could you close the YouTube tab?",
                  "close that tab"):
         assert bs.close_tab_said(said), said
@@ -401,7 +404,7 @@ def checked(*answers, at=None, backend=FakeBrowser):
         b.at = at
     t = bt.BrowserTool(b, ScriptedLm(*answers), None)
     t.steps.say = lambda *_: None
-    t.steps.VERIFY_WAIT_S = t.steps.SETTLE_S = 0  # no waiting for a page that won't change
+    t.steps.VERIFY_WAIT_S = t.steps.SETTLE_S = t.steps.HOLD_S = 0  # no waiting for a page that won't change
     return t, b
 
 
@@ -695,8 +698,10 @@ def test_closing_a_tab_with_words_typed_in_asks_first():
     assert t.handle("I'm finished with the blog, get rid of it").startswith("Not done yet")
     assert t.handle("no").startswith("Not done: the crew said no, so closing the tab was left alone.")
     assert ("command", "close_tab", "") not in b.log
-    t, b = checked(at=BLOG)  # nothing typed: closed, no question
-    assert t.handle("close this tab").startswith("Done") and ("command", "close_tab", "") in b.log
+    t, b = checked(at=BLOG)  # nothing typed: asked all the same, without the warning
+    asked = t.handle("close this tab")
+    assert asked.startswith("Not done yet") and "would lose" not in asked
+    assert t.handle("yes").startswith("Done") and ("command", "close_tab", "") in b.log
 
 
 def test_what_needs_confirming():
@@ -784,7 +789,8 @@ def test_closing_a_tab_whose_state_cant_be_read_still_closes():
             raise RuntimeError("the extension couldn't state: no such op")
 
     t, b = checked(backend=Old)
-    assert t.handle("close this tab").startswith("Done") and ("command", "close_tab", "") in b.log
+    assert t.handle("close this tab").startswith("Not done yet")
+    assert t.handle("yes").startswith("Done") and ("command", "close_tab", "") in b.log
 
 
 def test_only_the_crews_own_yes_after_the_question_presses_it():
@@ -959,3 +965,53 @@ def test_typed_words_are_forgotten_once_answered_for():
     s.typed = {"url": "x", "text": "great video", "box": "Add a comment"}
     s.confirmed({"confirm": "close_tab", "done": []}, False)
     assert s.typed is None
+
+
+def test_a_volume_the_page_puts_back_isnt_claimed():
+    # YouTube put its own level back on the video straight after each turn-down, and each was told
+    # "Done" (1 December): looked at again after a moment, it's not done.
+    class Reverts(FakeBrowser):
+        def media(self):
+            m = super().media()
+            self.looks = getattr(self, "looks", 0) + 1
+            if self.looks > 2:  # the page's own level, back
+                m["volume"] = 60
+            return m
+
+    t, b = checked(at=SHOW, backend=Reverts)
+    assert t.handle("turn it down").startswith("Not done: the volume changed, then the page put it back")
+
+
+def test_close_all_his_tabs_is_the_command():
+    # "Could you close all the tabs for me?" went to the model, came back DONE with nothing closed,
+    # and he said "All tabs closed" (1 December).
+    from app import browser_steps as bs
+
+    for said in ["Could you close all the tabs for me?", "close all tabs", "close every tab", "close all of them",
+                 "Holly, close all the open tabs please"]:
+        assert bs.close_all_said(said), said
+    for said in ["close all the other tabs", "don't close all the tabs", "close the snooker tab", "close it all down"]:
+        assert not bs.close_all_said(said), said
+    t, b = checked(at=SHOW)
+    asked = t.handle("Could you close all the tabs for me?")
+    assert asked.startswith("Not done yet") and "close all the tabs" in asked
+    assert ("command", "close_all_tabs", "") not in b.log
+    assert t.handle("no").startswith("Not done: the crew said no, so closing the tabs was left alone.")
+    t, b = checked(at=SHOW)
+    t.handle("close all the tabs")
+    assert t.handle("yes").startswith("Done") and ("command", "close_all_tabs", "") in b.log
+
+
+def test_nothing_done_isnt_told_as_done():
+    # The model's DONE with nothing pressed, opened or scrolled: he mustn't say it happened.
+    t, b = checked("DONE", at=SHOW)
+    out = t.handle("tidy up the page")
+    assert out.startswith("Nothing was done") and "don't say you did it" in out
+
+
+def test_close_all_goes_by_the_crews_words():
+    # He passed "close tab" for "Could you close all the tabs for me?", 2 runs in 10 (1 December).
+    t, b = checked(at=SHOW)
+    asked = t.handle("close tab", "Could you close all the tabs for me?")
+    assert "close all the tabs" in asked
+    assert t.handle("yes").startswith("Done") and ("command", "close_all_tabs", "") in b.log

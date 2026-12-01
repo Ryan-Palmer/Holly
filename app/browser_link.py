@@ -238,7 +238,8 @@ class ExtensionBackend:
         self.link.ask("showMedia")
 
     COMMANDS = {"fullscreen": "fullscreen", "exit_fullscreen": "exitFullscreen", "pause": "pause",
-                "resume": "resume", "back": "back", "new_tab": "newTab", "close_tab": "closeTab"}
+                "resume": "resume", "back": "back", "new_tab": "newTab", "close_tab": "closeTab",
+                "close_all_tabs": "closeAllTabs"}
 
     def command(self, name: str, url: str = "") -> None:
         if name in VOLUMES:

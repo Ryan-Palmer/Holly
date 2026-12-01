@@ -304,6 +304,9 @@ class BrowserTool(Tool):
                     "to click, not yours. Tell them so, in a few words.")
         if out.startswith("I couldn't:"):
             return f"It didn't work: {out[len('I couldn' + chr(39) + 't:'):].strip()} Tell the crew, in a few words."
+        if out == bs.NOTHING_DONE:
+            return (f"Nothing was done: on {self.where()}, there was nothing to do for that, as the page looked. "
+                    "Tell the crew, in a few words; don't say you did it.")
         if out == "Done.":
             return f"Done: on {self.where()}. Tell the crew in a few words; don't describe the page."
         if out.startswith("It's playing"):

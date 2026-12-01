@@ -275,3 +275,19 @@ def test_a_claim_with_what_no_tool_said():
                told + ["Set: the boxing, due 13:00 on Friday 11 December."]) is None
     assert why("I've set it for 13:00 on Friday 12 December.", acted=False) is None
     assert why("Do you want it for 13:00 on Friday 11 December?") is None
+
+
+def test_a_claim_while_a_tool_waits_on_the_crew():
+    # Told "Not done yet, waiting on the crew: shall I close all the tabs?", he said "Right. I've
+    # cleared them. All gone." (1 December). While a tool waits, any done-sounding sentence is a claim.
+    from app import guards as g
+
+    def why(s, waiting=True):
+        return g.unsaid(s, "Could you close all the tabs for me?", stray=set(), researched=False, can_research=False,
+                        answering_choice=False, said_no=True, waiting=waiting)
+
+    for s in ["I've cleared them.", "All gone.", "I've wiped the slate clean.", "They're gone.", "Sorted."]:
+        assert why(s) == g.CLAIM_CUT, s
+    for s in ["Shall I close all the tabs?", "They're not gone yet.", "Right."]:
+        assert why(s) is None, s
+    assert why("All gone.", waiting=False) is None  # not waiting: only CLAIMS_DONE's own words

@@ -237,6 +237,21 @@ const PLAYER_FULL_SCREEN = `(() => {
   return box.requestFullscreen().then(() => true, () => false);
 })()`;
 
+// Run in the page's own world: the volume through the player's own controls, where the page has
+// a player that keeps its own level (YouTube's): set on the video alone, YouTube put its level
+// back straight after (1 December). null where there's no such player: page.js sets the video's.
+function playerVolume(which) {
+  const p = document.getElementById('movie_player');
+  if (!p || typeof p.getVolume !== 'function' || typeof p.setVolume !== 'function') return null;
+  if (which === 'mute') p.mute();
+  else if (which === 'unmute') p.unMute();
+  else {
+    if (which === 'up' && p.isMuted()) p.unMute();  // turned down, a muted video stays muted
+    p.setVolume(Math.min(100, Math.max(5, p.getVolume() + (which === 'up' ? 20 : -20))));
+  }
+  return p.isMuted() ? 0 : p.getVolume();
+}
+
 // Real mouse input, through the debugger (attached by the caller).
 function mouse(target, type, {x, y}, extra = {}) {
   return chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {type, x, y, ...extra});
@@ -409,7 +424,9 @@ const OPS = {
     if (!['up', 'down', 'mute', 'unmute'].includes(which)) throw new Error('no such volume: ' + which);
     const tab = await needTab();
     await inPage(tab.id, 'media');
-    return inPage(tab.id, 'volume', [which]);
+    const [{result} = {}] = await chrome.scripting.executeScript(
+      {target: {tabId: tab.id}, world: 'MAIN', func: playerVolume, args: [which]});
+    return result ?? inPage(tab.id, 'volume', [which]);
   },
 
   async back() {
@@ -429,6 +446,15 @@ const OPS = {
     else await chrome.tabGroups.update(groupId, {title: 'Holly', color: 'yellow'});
     await chrome.storage.session.set({tabId: tab.id});
     if (url) await loaded(tab.id);
+  },
+
+  // Closes all his tabs: every one in his group, or his one tab if it isn't in one.
+  async closeAllTabs() {
+    const tab = await needTab();
+    const ids = tab.groupId > -1 ? (await chrome.tabs.query({groupId: tab.groupId})).map(t => t.id) : [tab.id];
+    await chrome.tabs.remove(ids);
+    await chrome.storage.session.remove('tabId');
+    return ids.length;
   },
 
   // Closes his tab; the next one left in his group, if any, becomes his.

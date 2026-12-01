@@ -280,6 +280,10 @@ class PlaywrightBackend:
             page.close()
             pages = self.b.ctx.pages
             self.b.page = pages[-1] if pages else self.b.ctx.new_page()
+        elif name == "close_all_tabs":  # his own window: all of them, and a blank one to carry on in
+            for p in list(self.b.ctx.pages):
+                p.close()
+            self.b.page = self.b.ctx.new_page()
 
     def screenshot(self, pairs: list[list]) -> bytes:
         """What's on screen as a JPEG, with the numbers drawn on, then taken off again."""

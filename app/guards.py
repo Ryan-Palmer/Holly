@@ -285,6 +285,14 @@ def all_said_no(results: list[tuple[str, str]], acting=SIDE_EFFECT_TOOLS) -> boo
     return bool(side) and all(REFUSED_RESULT.search(str(r)) for r in side)
 
 
+# While a tool waits on the crew's yes or no, anything said done is a claim: told "Not done yet,
+# waiting on the crew: shall I close all the tabs?", he said "Right. I've cleared them. All gone."
+# and "All gone. I've wiped the slate clean.", 2 runs in 5 (1 December), words CLAIMS_DONE hasn't.
+# Wider than CLAIMS_DONE, so only then: any "I've ...ed", or gone.
+WAITING_CLAIM = re.compile(r"\bI(?:'ve| have) (?:just |now |already )?\w+ed\b|\b(?:all |it's |they're |that's )?gone\b|"
+                           r"\bthere you go\b|^\W*(?:done|sorted|cleared)\b", re.IGNORECASE)
+
+
 def claims_done(text: str) -> bool:
     """Does any sentence of `text` say it's done? Each sentence alone: the chunker can join a
     short one to the next ("Right. Done.")."""
@@ -300,7 +308,7 @@ def claims_done(text: str) -> bool:
 def unsaid(sentence: str, user: str, *, stray: set[str], researched: bool,
            can_research: bool, answering_choice: bool, clocked: bool = False, can_clock: bool = False,
            counting: bool = False, told: list[str] | None = None, said_no: bool = False,
-           undone: bool = False, acted: bool = False) -> str | None:
+           undone: bool = False, acted: bool = False, waiting: bool = False) -> str | None:
     """Why `sentence`, from a reply to `user`, mustn't be said, if it mustn't. `researched`,
     `clocked`: he's called those tools in this reply; `can_...`: he has them;
     `answering_choice`: the crew are answering his search-or-report question; `counting`:
@@ -308,10 +316,14 @@ def unsaid(sentence: str, user: str, *, stray: set[str], researched: bool,
     his guess; `told`: what he's been given this turn (the crew's line, tools' answers);
     `said_no`: every tool he called to do something said it wasn't done (all_said_no); `undone`:
     he was asked to do something, and has called nothing that does things (ACTION_ASKED, acted);
-    `acted`: he has called a tool that does things, this reply."""
+    `acted`: he has called a tool that does things, this reply; `waiting`: a tool asked, this reply,
+    for the crew's answer before it does it."""
     if sentence.strip().strip(".!").lower() in stray:  # Gemma's lone "thought"
         return STRAY
     if said_no and claims_done(sentence):
+        return CLAIM_CUT
+    if (said_no and waiting and WAITING_CLAIM.search(sentence) and not sentence.rstrip().endswith("?")
+            and not NEGATED.search(sentence)):
         return CLAIM_CUT
     if undone and claims_done(sentence):
         return CLAIM_UNDONE

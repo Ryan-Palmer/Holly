@@ -545,8 +545,13 @@ class Holly:
                                     # "9 degrees, 30 percent" isn't a claim to cut (the code review).
                                     undone=(bool(guards.ACTION_ASKED.search(user)) or req.offered == "browser")
                                     and not called,
-                                    acted=bool(called & self.toolbox.acting()))
+                                    acted=bool(called & self.toolbox.acting()),
+                                    waiting=waiting_on_crew())
                 return why if why and self.fired(why) else None
+
+            def waiting_on_crew() -> bool:
+                """A tool asked, this reply, for the crew's answer before it does something."""
+                return any(t.waiting and t.asked_turn == self.turns for t in self.toolbox.tools)
 
             while True:
                 calls: list[dict] = []
@@ -605,8 +610,9 @@ class Holly:
                     if tool and tool in self.toolbox:  # named, as "required" alone can't say which
                         messages = context.with_note(messages, asked,
                                                      self.convo.notes.tool_named.format(tool=tool))
-                    if redo == guards.CLAIM_CUT:  # told the tool said no, and to say so
-                        messages = context.with_note(messages, asked, self.convo.notes.not_done)
+                    if redo == guards.CLAIM_CUT:  # told the tool said no, and to say so; or, waiting, to ask
+                        messages = context.with_note(messages, asked, self.convo.notes.ask_first
+                                                     if waiting_on_crew() else self.convo.notes.not_done)
                     if redo == guards.CLAIM_UNDONE:  # told nothing's been done
                         messages = context.with_note(messages, asked, self.convo.notes.undone)
                     if redo in (guards.ACT_PROMISED, guards.CLAIM_UNSOURCED):  # told to do it now

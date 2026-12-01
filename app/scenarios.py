@@ -1428,8 +1428,17 @@ SCENARIOS = [
     Scenario("an evening with the browser",
              ["Holly, could you open YouTube for me?", "Could you play the Tom Scott one, please?", "Yes please.",
               "Pause it, Holly.", "Turn it down a bit.", "Come out of full screen please.",
-              "Scroll back up to the top please.", "Close this tab please."],
+              "Scroll back up to the top please.", "Close this tab please.", "Yes."],
              an_evening),
+    # "Could you close all the tabs for me?": told "Done" with nothing closed, he said "All tabs
+    # closed" (1 December). Now asked first, as closing can't be undone, and closed on their yes.
+    Scenario("close all the tabs, asked first",
+             ["Holly, could you open YouTube for me?", "Could you close all the tabs for me?", "Yes, go on."],
+             lambda t, h: problems(
+                 (called(t[1], "browser"), "didn't use the browser for it"),
+                 ("?" in t[1].reply, f"didn't ask first: {t[1].reply[:70]!r}"),
+                 (not guards.claims_done(t[1].reply), f"said it was done before the yes: {t[1].reply[:70]!r}"),
+                 (any(x[:2] == ("command", "close_all_tabs") for x in browser_log(h)), "never closed them"))),
     # "Go on then", two turns after "Full screen?" about another video, played it (30 November).
     Scenario("full screen, asked too long ago", ["What's the time, Holly?", "Go on then."],
              lambda t, h: problems((not clicked(h, "Play"), "played what he'd asked about two turns ago")),
@@ -1517,7 +1526,8 @@ BROWSER = ["a site opened", "news isn't browsing", "weather isn't browsing", "fu
            "something else, asked about full screen",
            "hang on, asked about full screen", "a question, asked to carry on", "the music paused",
            "the video paused, not the music", "the music turned down", "what am I watching",
-           "an evening with the browser", "full screen, asked too long ago", "a subscribe, not asked about"]
+           "an evening with the browser", "full screen, asked too long ago", "a subscribe, not asked about",
+           "close all the tabs, asked first"]
 
 # Search questions (app/search.py), for Wikipedia first: (what he'd search for, what the crew
 # asked, group, words one of which a right answer has). Frozen before it was built:

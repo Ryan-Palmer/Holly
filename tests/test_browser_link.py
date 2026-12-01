@@ -199,7 +199,7 @@ def steps_on(lk, *answers, at="https://tv.example/quiz"):
     lk.wait_for_extension(2)
     ext.at = at
     s = bs.Steps(bl.ExtensionBackend(lk), NoModel(*answers), None, say=lambda *_: None)
-    s.VERIFY_WAIT_S = s.SETTLE_S = 0
+    s.VERIFY_WAIT_S = s.SETTLE_S = s.HOLD_S = 0
     return s, ext
 
 

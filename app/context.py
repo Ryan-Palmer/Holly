@@ -44,6 +44,7 @@ class Notes:
     empty: str
     alone: str
     not_done: str
+    ask_first: str
     undone: str
     act_now: str
     unsourced: str

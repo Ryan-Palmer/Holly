@@ -122,6 +122,9 @@ class NotDone(Exception):
 
 
 NOT_DONE = "Not done:"
+# The steps finished with nothing done for the request: the page looked as asked, or the model saw
+# nothing to do. Told "Done", he said "All tabs closed" with every tab open (1 December).
+NOTHING_DONE = "Nothing done."
 ALREADY_AT = "it's already at"  # a scroll with nowhere to go: said when asked for, noted on the way
 
 
@@ -330,6 +333,17 @@ def close_tab_said(request: str) -> bool:
     return bool(CLOSE_TAB.match(request)) and not re.search(r"\b(don't|do not|not|other|all)\b", request, re.I)
 
 
+# All his tabs ("close all the tabs", "close every tab"): left to the model, it came back DONE with
+# nothing closed, and he said "All tabs closed" (1 December). Not "all the other tabs".
+CLOSE_ALL = re.compile(r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?close\s+"
+                       r"(?:all|every|each)\b(?:\s+(?:of\s+)?(?:the|your|my|his|those|these|them|open))*\s*(?:tabs?\b|$)",
+                       re.I)
+
+
+def close_all_said(request: str) -> bool:
+    return bool(CLOSE_ALL.match(request)) and not re.search(r"\b(don't|do not|not|other|but)\b", request, re.I)
+
+
 # A player's own full screen button: a script's click can't start full screen, so it's done as the
 # command, with a gesture lent (asked "make it full screen", Gemma clicked YouTube's "Full screen (f)").
 FULLSCREEN_BUTTON = re.compile(r"^(exit |leave )?full ?screen\b", re.I)
@@ -527,6 +541,9 @@ class Steps:
     # media() falls back on, stays a second or two after a pause; a video takes a moment to play.
     VERIFY_WAIT_S = 3.0
     SETTLE_S = 1.0  # for a page moved, scrolled or turned down: already done when the extension answers
+    # A volume change, looked at again after this long: YouTube put its own level back on the video
+    # straight after, three times running, and each was told "Done" (1 December).
+    HOLD_S = 2.0
 
     def until(self, ok, wait: float) -> bool:
         """`ok()` asked until it's true, or `wait` seconds have gone."""
@@ -595,6 +612,10 @@ class Steps:
             if not up and v0 <= 5:  # the page script's lowest, short of mute
                 raise NotDone("it's already as quiet as it goes, short of mute")
             raise NotDone(f"{names[0].replace('_', ' ')} was pressed, but the volume didn't change")
+        if self.HOLD_S:
+            time.sleep(self.HOLD_S)
+        if not moved():
+            raise NotDone("the volume changed, then the page put it back")
 
     def scroll(self, down: bool, end: bool = False) -> None:
         """A scroll, then checked: the page moved. To the top or the bottom, being there is what was
@@ -655,19 +676,23 @@ class Steps:
         self.pending = {"confirm": what, "request": request, "done": done}
         return f"{CONFIRM_ASK} {question}"
 
-    def close_tab(self, request: str, done: list[str]) -> str:
-        """Closes his tab; with words typed into the page, which closing it would lose, asks first."""
+    def close_tab(self, request: str, done: list[str], every: bool = False) -> str:
+        """Asks first, then closes his tab (`every`: all his tabs): a closed tab can't be had back as it
+        was, so it's theirs to say yes to (the user, 1 December). Words typed into the page, which
+        closing would lose, are said in the question."""
         try:
             unsaved = self.b.state().get("unsaved")
-        except Exception as e:  # can't tell (an extension not yet reloaded): closed as before
+        except Exception as e:  # can't tell (an extension not yet reloaded): asked all the same
             self.say(f"  [state unknown] {getattr(e, 'reason', None) or e}")
             unsaved = False
+        what = "close_all_tabs" if every else "close_tab"
         if unsaved:
-            return self.ask_first("close_tab", "there are words typed into this page that closing the tab "
-                                  "would lose. Shall I close it anyway?", request, done)
-        self.command("close_tab")
-        done.append("close tab")
-        return "Done."
+            question = "there are words typed into this page that closing would lose. Shall I close it anyway?"
+        elif every:
+            question = "shall I close all the tabs?"
+        else:
+            question = f"shall I close the tab ({self.b.title()[:60]})?"
+        return self.ask_first(what, question, request, done)
 
     def _do(self, request: str, done: list[str] | None, max_actions: int) -> str:
         done = done if done is not None else []
@@ -691,6 +716,11 @@ class Steps:
                 self.scroll(down, end)
                 done.append(f"scrolled {'to the ' + ('bottom' if down else 'top') if end else ('down' if down else 'up')}")
                 return "Done."
+            # All of them, if the crew said all: he passed "close tab" for "close all the tabs", 2 runs in
+            # 10 (1 December), and only the one was asked about.
+            if close_all_said(request) or close_all_said(self.heard):
+                self.say("  [said] BROWSER close_all_tabs")
+                return self.close_tab(request, done, every=True)
             if close_tab_said(request):
                 self.say("  [said] BROWSER close_tab")
                 return self.close_tab(request, done)
@@ -706,6 +736,8 @@ class Steps:
                     self.b.command("pause")  # it started by itself: paused while he asks (not checked: a courtesy)
                     self.pending = {"paused": True, "request": request, "done": done}
                     return FULLSCREEN_ASK
+                if not done:  # nothing pressed, opened, typed or scrolled for it: nothing to call done
+                    return NOTHING_DONE
                 return "Done."
             if a.kind == "ASK":
                 return a.text or "I'm not sure what to do next."
@@ -798,7 +830,8 @@ class Steps:
         """Their yes or no to something hard to undo. Yes: pressed (found again on the page by its
         name, as it may have moved), and checked. No: left alone, and said so."""
         what = p["confirm"]
-        label = "closing the tab" if what == "close_tab" else f"\"{what['name'][:60]}\""
+        label = ("closing the tab" if what == "close_tab" else "closing the tabs" if what == "close_all_tabs"
+                 else f"\"{what['name'][:60]}\"")
         # Their words, posted or not, are answered for: a later post doesn't quote them again (the
         # code review, 1 December: "reply saying thanks" asked about the earlier "great video").
         self.typed = None
@@ -806,9 +839,9 @@ class Steps:
             self.say(f"  [declined] {label}")
             return f"{NOT_DONE} the crew said no, so {label} was left alone."
         try:
-            if what == "close_tab":
-                self.command("close_tab")
-                p["done"].append("close tab")
+            if what in ("close_tab", "close_all_tabs"):
+                self.command(what)
+                p["done"].append("closed all his tabs" if what == "close_all_tabs" else "close tab")
                 return "Done."
             # Found again by kind and name; with more than one, the one at the same place, or none.
             alike = [e for e in self.read() if e["kind"] == what["kind"] and e["name"] == what["name"]]

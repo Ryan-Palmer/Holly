@@ -206,5 +206,5 @@ class CannedBrowser:
             self.fullscreen = False
         elif name in ("new_tab", "back") and url:
             self.go(url)
-        elif name == "close_tab":
+        elif name in ("close_tab", "close_all_tabs"):
             self.at, self.playing, self.fullscreen, self.y, self.typed = "about:blank", False, False, 0, False

@@ -75,6 +75,11 @@ empty = '''[Your reply came out empty: tell them, in your own words, what your t
 # "60 percent. Done.", "It's playing", each after a tool's "no" (30 November, 1 December).
 not_done = '''[The tool said it wasn't done. Tell them it didn't happen, and why, in your own words: don't say it's done.]'''
 
+# Asked again: the tool's waiting on the crew's yes or no, and he said it was done (guards.CLAIM_CUT
+# with a tool waiting): "All gone. I've wiped the slate clean." to "Shall I close all the tabs?"
+# (1 December). Told it didn't happen, he'd say so, and not ask.
+ask_first = '''[It isn't done yet: the tool is waiting on their yes or no first. Ask them, in a few words: don't say it's done.]'''
+
 # Asked again: asked to do something, he called nothing and said it was done (guards.CLAIM_UNDONE):
 # "Paused.", "Done. I've started the brew." (the simulated crew, 1 December).
 undone = '''[You haven't called a tool, so nothing has been done. Call the tool that does it; if none can, tell them you can't.]'''
