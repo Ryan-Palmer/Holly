@@ -118,8 +118,8 @@ class Background:
         t0 = time.perf_counter()
         self.writing_notes = True
         try:
-            notes = await memory.write_notes(self.lm, self.model, convo.memory, convo.transcript(end),
-                                             self.cfg.persona.memory_tokens)
+            notes = await memory.write_notes(self.lm, self.model, convo.memory, convo.transcript(end, convo.cites),
+                                             self.cfg.persona.memory_tokens, convo.cites)
         finally:
             self.writing_notes = False
         if not notes or not convo.apply_compaction(end, dropped, notes):

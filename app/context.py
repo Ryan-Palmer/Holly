@@ -22,7 +22,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from . import archive, browser_tool, guards, offers, status, timers
+from . import archive, browser_tool, citations, guards, offers, status, timers
 from .console import DIM, RESET
 from .persona import API_KEYS, about_the_crew, now, today, today_date, week_around, when
 
@@ -87,8 +87,8 @@ def preamble(convo) -> list[dict]:
         content = f"{convo.system_prompt}\n\nToday is {key[0]}. {week_around(today_date())}"
         if convo.previous_end:
             content += convo.notes.last_talked.format(when=when(convo.previous_end))
-        if convo.memory:
-            content += f"\n\n{convo.notes.notes_heading}\n{convo.memory}"
+        if convo.memory:  # without the archive rows they cite (app/citations.py): those aren't for him
+            content += f"\n\n{convo.notes.notes_heading}\n{citations.strip(convo.memory)}"
         convo.preamble = [{"role": "system", "content": content}]
     return convo.preamble
 

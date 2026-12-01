@@ -11,6 +11,7 @@ one session to the next.
 
 from __future__ import annotations
 
+from . import citations
 from .lmstudio import LmStudio
 from .persona import today
 
@@ -68,11 +69,25 @@ kind of note there's nothing for (never write "none"). Write only the notes, \
 with those two labels and no other headings or markdown."""
 
 
+# With cfg.recall.cite_notes: each note cites the exchanges it came from (app/citations.py).
+CITE_PROMPT = """
+
+Each exchange in the conversation starts with its label in square brackets, \
+like [n3]. End each note with the labels of the exchanges it comes from, in \
+square brackets: "Saturday 5 December: Jo is coming for lasagne [n3 n7]". A \
+note from his notes so far keeps the labels it has ([r120 r121]), with any \
+new ones added after them. Labels go only at the end of a note, never anywhere \
+else, and never on the two headings."""
+
 FULL = 0.8  # of his budget: past it, he's told how full they are, and to make room
-async def write_notes(lm: LmStudio, model: str, earlier: str, transcript: str, max_tokens: int) -> str:
+async def write_notes(lm: LmStudio, model: str, earlier: str, transcript: str, max_tokens: int,
+                      cite: bool = False) -> str:
     """Fold `transcript` into the `earlier` notes; returns the new notes.
-    Streamed, so cancelling it stops LM Studio writing."""
+    Streamed, so cancelling it stops LM Studio writing. `cite`: the transcript's
+    exchanges are labelled (Conversation.transcript), and the notes cite them."""
     words = max_tokens * 3 // 4
+    if not cite:  # notes from when they cited, without: nothing to copy
+        earlier = citations.strip(earlier)
     # His earlier notes go last, nearest the writing. Before the transcript
     # (8K tokens of it), Gemma kept only what was in the transcript.
     user = f"The conversation to fold in:\n{transcript}\n\n" + (
@@ -82,13 +97,13 @@ async def write_notes(lm: LmStudio, model: str, earlier: str, transcript: str, m
     # (max_tokens below) that loses their last lines, where the newest news is. Told how full,
     # in numbers, they kept every new thing and condensed, to about 60% of the budget. (Room
     # made in code first, the oldest past news cut, a new neighbour was dropped 2 times in 2.)
-    if earlier and (have := len(earlier.split())) > words * FULL:
+    if earlier and (have := len(citations.strip(earlier).split())) > words * FULL:
         user += (f"\n\n(His notes are {have} words, nearly all of the {words} they can have. Everything new "
                  "in the conversation goes in, every piece of it; and what lasts stays. Make the room from "
                  "his old notes alone: drop past news that no longer matters, shorten long notes, and join "
                  "ones that go together.)")
     # Temperature 0: at 0.3, one run in two dropped the cat from a fold. A little over
     # the budget, so a note isn't cut off mid-line; any part line is dropped.
-    notes, cut = await lm.aask(NOTES_PROMPT.format(words=words, today=today()), user, model,
-                               max_tokens + max_tokens // 4, temperature=0.0)
+    notes, cut = await lm.aask(NOTES_PROMPT.format(words=words, today=today()) + (CITE_PROMPT if cite else ""),
+                               user, model, max_tokens + max_tokens // 4, temperature=0.0)
     return notes.rsplit("\n", 1)[0].strip() if cut else notes

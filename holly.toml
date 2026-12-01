@@ -360,6 +360,15 @@ fillers = [
 offer_memories = true
 offer_every = 3
 offer_ms = 400
+# Trials, all off (app/config.py has their sizes). hybrid: the keyword and
+# meaning searches fused by rank (Reciprocal Rank Fusion), and only the best
+# kept, not every match of each. quote_turns: the judge reads the exchanges as
+# quoted lines, "[Tue 24 Nov 14:02] Crew: ...", plus the ones behind his notes
+# that the question touches. cite_notes: his notes, as folded, cite the archive
+# rows they came from ("... [r12 r15]"), hidden from him.
+hybrid = false
+quote_turns = false
+cite_notes = false
 
 [timers]
 # Timers and reminders (app/timers.py): "set a timer for 20 minutes", "remind
