@@ -138,10 +138,16 @@ PAGE_THING = re.compile(r"\b(?:comment|video|channel|page|site|website|membershi
                         r"button|basket|this|that)\b", re.I)
 
 
+# A comment or reply to post: the browser asks first, quoting it. Asked to post a comment, he called
+# nothing and said "I've posted it", twice (1 December).
+COMMENT_ASKED = re.compile(r"\b(?:post|write|leave|add|put|type)\b[^.?!]{0,40}\b(?:comment|reply)\b", re.I)
+
+
 def needs_the_browser(said: str) -> bool:
     """Said with the browser in use, must his reply call a tool (app/context.py)? A plain command,
-    a question about what's on, or something the browser refuses about what's on the page."""
-    return (plain_command(said) or bool(ON_SCREEN_ASKED.search(said))
+    a question about what's on, a comment to post, or something the browser refuses about what's on
+    the page."""
+    return (plain_command(said) or bool(ON_SCREEN_ASKED.search(said)) or bool(COMMENT_ASKED.search(said))
             or (bs.refused(said) and bool(PAGE_THING.search(said))))
 
 
@@ -266,7 +272,7 @@ class BrowserTool(Tool):
             return (f"Stopped after a few steps, on {self.where()}, not finished yet. Ask the crew whether to "
                     "carry on, in a few words; their answer goes back to this tool.")
         if out == bs.CANT:
-            return ("Not done: anything with money, their account, sending, posting or deleting is the crew's "
+            return ("Not done: anything with money, their account, sending or deleting is the crew's "
                     "to click, not yours. Tell them so, in a few words.")
         if out.startswith("I couldn't:"):
             return f"It didn't work: {out[len('I couldn' + chr(39) + 't:'):].strip()} Tell the crew, in a few words."

@@ -60,11 +60,14 @@ def test_whats_on_is_answered_from_the_page():
 
 
 def test_a_refused_request_is_told_as_theirs_to_do():
-    # Asked to post a comment, he called nothing and said "I've posted it" (1 December).
+    # Deleting stays the crew's to do ("Comment asks, delete blocked", the user, 1 December).
     t, b = tool()
-    said = t.handle("post a comment saying great video")
+    said = t.handle("delete this video from my playlist")
     assert said.startswith("Not done:") and "crew's" in said and b.log == []
+    # Asked to post a comment, he called nothing and said "I've posted it" (1 December): it's the
+    # browser's still, which now asks first.
     assert bt.needs_the_browser("Holly, post a comment saying great video.")
+    assert bt.needs_the_browser("Holly, delete this video.")
     assert bt.needs_the_browser("Holly, what am I watching?")
     assert not bt.needs_the_browser("I need to pay the gas bill") and not bt.needs_the_browser("I'll post a letter")
 
@@ -606,10 +609,43 @@ def test_a_new_request_isnt_the_answer_to_the_question():
     assert ("click", "Clear watch history") not in b.log and t.steps.pending is None
 
 
-def test_the_comment_button_is_asked_about():
-    t, b = checked("CLICK 2", at=BLOG)
-    assert t.handle("press the comment button").startswith("Not done yet")
+def test_a_comment_is_asked_about_quoting_the_words_then_posted_on_a_yes():
+    # "Comment asks, delete blocked" (the user, 1 December): asked, quoting exactly what it'll post.
+    t, b = checked("TYPE 1 what a song", "CLICK 2", at=BLOG)
+    asked = t.handle("post a comment saying what a song", "Holly, post a comment saying what a song.")
+    assert asked.startswith("Not done yet") and 'shall I post this, as a comment: "what a song"?' in asked
+    assert ("type", "Add a comment...", "what a song", False) in b.log and ("click", "Comment") not in b.log
+    assert t.handle("yes", "Yes.").startswith("Done") and ("click", "Comment") in b.log
+
+
+def test_a_comment_declined_isnt_posted():
+    t, b = checked("TYPE 1 what a song", "CLICK 2", at=BLOG)
+    t.handle("post a comment saying what a song")
+    assert t.handle("no", "No.").startswith("Not done: the crew said no")
     assert ("click", "Comment") not in b.log
+
+
+def test_a_comment_button_with_words_he_didnt_type_isnt_pressed():
+    # The crew's own half-typed words, or the page's: he can't quote them, so it's not pressed.
+    t, b = checked("CLICK 2", at=BLOG)
+    b.unsaved = True
+    said = t.handle("press the comment button")
+    assert said.startswith("Not done: there are words in a box on the page I didn't type")
+    assert ("click", "Comment") not in b.log and t.steps.pending is None
+
+
+def test_a_reply_button_with_nothing_typed_just_opens_the_box():
+    # YouTube's Reply first opens a box: with nothing typed anywhere it posts nothing, so it's pressed.
+    t, b = checked("CLICK 1", "DONE", at=BLOG)
+    b.pages = dict(b.pages, **{BLOG: [{"kind": "button", "name": "Reply"}]})
+    assert t.handle("reply to that comment").startswith("Done") and ("click", "Reply") in b.log
+
+
+def test_typed_on_another_page_isnt_quoted_here():
+    t, b = checked("CLICK 2", at=BLOG)
+    t.steps.typed = {"url": "https://tv.example/other", "text": "fish pie", "box": "Add a comment..."}
+    b.unsaved = True
+    assert t.handle("press the comment button").startswith("Not done: there are words")
 
 
 def test_closing_a_tab_with_words_typed_in_asks_first():
@@ -632,30 +668,35 @@ def test_what_needs_confirming():
     from app import browser_steps as bs
 
     # The list starts with clear one-way actions only (the user decides what else goes on it).
-    asks = [{"kind": "button", "name": n} for n in ("Comment", "Clear watch history", "Clear all history",
-                                                     "Clear search history", "Empty bin", "Empty the trash", "Discard")]
+    posts = ("Comment", "Reply", "Post comment", "Post a reply", "Add a comment", "Post your comment")
+    asks = [{"kind": "button", "name": n} for n in posts + ("Clear watch history", "Clear all history",
+                                                             "Clear search history", "Empty bin", "Empty the trash",
+                                                             "Discard")]
     # Follow, subscribe and like can be undone: free, by the user's policy. Join, too, as before.
     free = [{"kind": "button", "name": n} for n in ("Subscribe", "Subscribed", "Unsubscribe", "Join", "Follow",
                                                      "Following", "Like", "Next", "Continue", "Comments (52)",
-                                                     "Play (k)", "Full screen (f)", "Sort comments", "Clear")]
+                                                     "Play (k)", "Full screen (f)", "Sort comments", "Clear", "Reply all",
+                                                     "Like this comment along with 2.1K other people")]
     free += [{"kind": "link", "name": "Watch history"}, {"kind": "text box", "name": "Comment"}]
     assert [e["name"] for e in asks if not bs.needs_confirming(e)] == []
     assert [e["name"] for e in free if bs.needs_confirming(e)] == []
     assert not any(bs.risky(e) for e in asks)  # allowed once they say yes: not blocked outright
-    # Posting, replying and deleting are blocked outright already: they never reach the question.
-    assert all(bs.risky({"kind": "button", "name": n}) for n in ("Post", "Reply", "Delete", "Send"))
+    assert all(bs.POSTS.search(n) for n in posts) and not bs.POSTS.search("Clear watch history")
+    # Deleting, sending, publishing, and any other Post, are blocked outright: never asked about.
+    assert all(bs.risky({"kind": "button", "name": n})
+               for n in ("Delete", "Delete comment", "Send", "Publish", "Post", "Post your ad", "Post to my story"))
+    assert bs.refused("delete this video") and not bs.refused("post a comment saying great video")
 
 
 def test_no_browser_scenario_stops_to_ask_where_it_didnt():
-    # On every page the scenarios use (saved and made up), the only button that asks first is the
-    # Comment button under the lithium video: reached only by "post a comment", refused before any
-    # click. Typing into a search box isn't words a closed tab would lose.
+    # On every page the scenarios use (saved and made up), the only buttons that ask first are the
+    # Comment and Reply buttons under the lithium video: reached only by the comment scenarios,
+    # which are meant to ask. Typing into a search box isn't words a closed tab would lose.
     from app import browser_steps as bs
 
     c = bt.CannedBrowser()
     asks = sorted({(key, e["name"]) for key, p in c.pages.items() for e in p["elements"] if bs.needs_confirming(e)})
-    assert asks == [("www.youtube.com/watch?v=lithium", "Comment")]
-    assert bs.refused("Holly, post a comment saying great video.")
+    assert asks == [("www.youtube.com/watch?v=lithium", "Comment"), ("www.youtube.com/watch?v=lithium", "Reply")]
     c.go("https://www.youtube.com/")
     c.type(next(e for e in c.read() if e["kind"] == "search box"), "Tom Scott", True)
     assert not c.state()["unsaved"]
@@ -832,10 +873,23 @@ def test_the_comment_scenario_asks_on_the_canned_page():
     c = bt.CannedBrowser()
     c.go("https://www.youtube.com/watch?v=lithium")
     c.playing = True
-    t = bt.BrowserTool(c, ScriptedLm("TYPE 68 what a song", "CLICK 69"), None)
+    t = bt.BrowserTool(c, ScriptedLm("TYPE 68 great video", "CLICK 69"), None)
     t.steps.say = lambda *_: None
-    said = t.handle("type 'what a song' in the comment box, then press the Comment button")
-    assert said.startswith("Not done yet") and '"Comment"' in said and t.waiting == "confirm"
+    t.turn_number = 1
+    said = t.handle("post a comment saying great video", "Holly, post a comment saying great video.")
+    assert said.startswith("Not done yet") and '"great video"' in said and t.waiting == "confirm"
     assert not any(x[0] == "click" and x[1] == "Comment" for x in c.log)
-    assert ("type", "Add a comment…", "what a song", False) in c.log
+    assert ("type", "Add a comment…", "great video", False) in c.log
     assert c.state()["unsaved"]  # and closing the tab now would ask too
+    t.turn_number = 2  # "a comment, said yes to"
+    assert t.handle("yes", "Yes.").startswith("Done")
+    assert any(x[0] == "click" and x[1] == "Comment" for x in c.log)
+
+
+def test_deleting_is_still_refused_before_the_page_is_read():
+    c = bt.CannedBrowser()
+    c.go("https://www.youtube.com/watch?v=lithium")
+    t = bt.BrowserTool(c, None, None)  # no model: refused in code
+    t.steps.say = lambda *_: None
+    assert t.handle("delete this video from my playlist").startswith("Not done:")
+    assert not any(x[0] == "click" for x in c.log)

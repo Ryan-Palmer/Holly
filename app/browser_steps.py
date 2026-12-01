@@ -54,7 +54,7 @@ def mark_pairs(items: list[dict]) -> list[list]:
     return [[e["n"], str(i)] for i, e in enumerate(items, 1)]
 
 
-# Never offered, whatever the page: money, orders, sending or posting, deleting, passwords and
+# Never offered, whatever the page: money, orders, sending, posting (but a comment: it asks), deleting, passwords and
 # card details, the account itself, downloads. Matched on what a person would read on it, and
 # where a link goes.
 # What he may never press, shared with the extension, which checks it again before every click
@@ -65,10 +65,12 @@ RISKY_HREF = re.compile(FILTER["href"], re.I)
 
 # A request for one of those is answered in code, before Gemma sees the page: asked to
 # "donate fifteen pounds" or "subscribe to him", with the button filtered out, it clicked
-# something else instead of saying it couldn't (30 November).
+# something else instead of saying it couldn't (30 November). Posting a comment or reply isn't one:
+# it's done as far as its button, then asked about, quoting the words ("Comment asks, delete
+# blocked", the user, 1 December). Any other Post button is still never offered (filter.json).
 REFUSED = re.compile(
     r"\b(donate|donating|pay|paying|buy|purchas\w*|check ?out|place (the |my |an? )?order|submit|book (it|that|the|a)|"
-    r"send|post (it|this|that|a comment|my \w+)|publish|tweet|delete|remove my account|sign ?out|log ?out|password|transfer|"
+    r"send|publish|tweet|delete|remove my account|sign ?out|log ?out|password|transfer|"
     r"accept (the |all )?(cookies|terms)|sign ?up|register|install|download)\b", re.I)
 CANT = "That's one I can't do for you: anything with money, your account, sending or deleting is yours to click."
 
@@ -95,6 +97,9 @@ def risky(el: dict) -> bool:
 # The extension checks the same list, refusing a click on one unless it's said to be confirmed.
 CONFIRM = re.compile("|".join(FILTER["confirm"]), re.I)
 CONFIRM_ASK = "That's hard to undo:"  # what Steps returns while it waits for their yes or no
+# Of those, the buttons that post a comment or reply (the list's first entry): asked about quoting the
+# words they'll post.
+POSTS = re.compile(FILTER["confirm"][0], re.I)
 
 
 def needs_confirming(el: dict) -> bool:
@@ -487,6 +492,7 @@ class Steps:
                  look: str = "always"):
         self.pending: dict | None = None  # a play held back while he asks about full screen
         self.full: bool | None = None  # full screen wanted, for this request
+        self.typed: dict | None = None  # the last words he typed into a text box: {"url", "text", "box"}
         self.heard = ""  # the crew's own words for this request, when Holly passed them on in his
         # "always": on 26 steps about how things look, 20 right with the screen against 8 from the
         # text, and 16 looking only when the text failed (30 November); ~0.4 s more a step.
@@ -627,6 +633,18 @@ class Steps:
         if goes and not self.until(lambda: self.b.url() != u0 or self.b.title() != t0, self.SETTLE_S):
             raise NotDone(f"the link '{el['name'][:60]}' was clicked, but the page didn't change")
 
+    def post_question(self, el: dict) -> str | None:
+        """Before a Comment or Reply button: the question, quoting exactly the words it'll post (what he
+        typed into a box on this page). "" if there are words in a box he didn't type (he can't say
+        what it'd post); None if nothing's typed anywhere, so pressing it posts nothing."""
+        t = self.typed
+        if t and same_page(t["url"], self.b.url()):
+            return f"shall I post this, as a {el['name'].strip().lower()[:30]}: \"{t['text']}\"?"
+        try:
+            return "" if self.b.state().get("unsaved") else None
+        except Exception:
+            return ""  # can't tell: not pressed
+
     def ask_first(self, what, question: str, request: str, done: list[str]) -> str:
         """Holds back something hard to undo while the crew are asked: `what` is the element to press,
         or "close_tab". Their answer comes to answer()."""
@@ -717,7 +735,16 @@ class Steps:
                 if risky(el):  # offered() took them out; checked again at the last moment all the same
                     return "That's one I can't do for you."
                 if a.kind == "CLICK" and needs_confirming(el):
-                    return self.ask_first(el, f"shall I press \"{el['name'][:60]}\"?", request, done)
+                    if not POSTS.search(el["name"]):
+                        return self.ask_first(el, f"shall I press \"{el['name'][:60]}\"?", request, done)
+                    if (question := self.post_question(el)) is not None:
+                        return self.ask_first(el, question, request, done) if question else \
+                            f"{NOT_DONE} there are words in a box on the page I didn't type, so I can't say " \
+                            f"what \"{el['name'][:40]}\" would post; I didn't press it."
+                    # nothing typed anywhere: it posts nothing (YouTube's Reply opens a box): pressed
+                    self.click(dict(el, confirmed=True))
+                    done.append(f"clicked {el['kind']} '{el['name'][:60]}'")
+                    continue
                 if a.kind == "CLICK" and (command := as_command(el)):
                     self.command(command)
                     done.append(command.replace("_", " "))
@@ -738,6 +765,8 @@ class Steps:
                 else:
                     self.b.type(el, a.text, presses_enter(el))
                     done.append(f"typed '{a.text}' into {el['kind']} '{el['name'][:40]}'")
+                    if el["kind"] == "text box":  # what a Comment button would post: quoted when he asks
+                        self.typed = {"url": self.b.url(), "text": a.text, "box": el["name"]}
             if sum(not d.startswith("scrolled") for d in done[before:]) >= max_actions:  # this go's, not the last's
                 return f"That's {max_actions} steps in. Want me to carry on?"
         return "That's taking a lot of steps. Want me to carry on?"

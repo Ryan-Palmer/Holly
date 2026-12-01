@@ -36,7 +36,7 @@ def every_element() -> list[dict]:
 
 @pytest.mark.skipif(not NODE, reason="Node isn't installed")
 def test_python_and_the_extension_agree(tmp_path):
-    elements = every_element()
+    elements = every_element() + CONFIRM_MADE_UP  # the lookahead on "post", too
     (tmp_path / "elements.json").write_text(json.dumps(elements), encoding="utf-8")
     script = f"""
         require({json.dumps(str(ROOT / "extension" / "filter.js"))});
@@ -56,6 +56,11 @@ CONFIRM_MADE_UP = [
     {"kind": "button", "name": "Comment"}, {"kind": "button", "name": "Clear watch history"},
     {"kind": "button", "name": "Empty bin"}, {"kind": "button", "name": "Discard"}, {"kind": "button", "name": "Subscribe"},
     {"kind": "link", "name": "Clear history"}, {"kind": "text box", "name": "Comment"}, {"kind": "button", "name": "Comments (52)"},
+    # Comment asks, delete blocked (the user, 1 December): a comment's or reply's own button asks;
+    # any other Post, and Delete, stay blocked in both.
+    {"kind": "button", "name": "Reply"}, {"kind": "button", "name": "Post comment"},
+    {"kind": "button", "name": "Post a reply"}, {"kind": "button", "name": "Post"},
+    {"kind": "button", "name": "Post your ad"}, {"kind": "button", "name": "Delete comment"},
 ]
 
 
