@@ -278,6 +278,21 @@ globalThis.holly = (() => {
       return v.play().then(() => true);
     },
 
+    // The video's own volume, as its slider sets it: up or down a fifth, mute or unmute. Its
+    // level after, 0 to 100.
+    volume(which) {
+      const v = mainVideo().video;
+      if (!v) throw new Error('no video on the page');
+      if (which === 'mute') v.muted = true;
+      else if (which === 'unmute') v.muted = false;
+      else {
+        v.muted = false;
+        v.volume = Math.min(1, Math.max(0.05, v.volume + (which === 'up' ? 0.2 : -0.2)));
+      }
+      note(which === 'mute' ? 'muted' : 'volume ' + Math.round(v.volume * 100));
+      return v.muted ? 0 : Math.round(v.volume * 100);
+    },
+
     note,
   };
 })();

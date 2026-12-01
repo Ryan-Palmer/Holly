@@ -22,7 +22,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from . import archive, guards, offers, status, timers
+from . import archive, browser_tool, guards, offers, status, timers
 from .console import DIM, RESET
 from .persona import API_KEYS, about_the_crew, now, today, today_date, week_around, when
 
@@ -372,6 +372,12 @@ async def prepare(holly, user: str) -> Request:
     # something to report on (guards.reported_on): "write me a report", alone, isn't.
     if (not user.startswith("[") and "research" in toolbox and guards.REPORT_ASKED.search(user)
             and guards.reported_on(user)):
+        choice = choice or required
+    # A plain browser command ("turn it down a bit", "pause it", "full screen"), with the browser
+    # in use: he said "Done." and called nothing, 2 times in 8 (browser_tool.plain_command).
+    browser = toolbox.by_name.get("browser")
+    if (not user.startswith("[") and getattr(browser, "request", "")
+            and browser_tool.plain_command(user)):
         choice = choice or required
     # A timer to do something with a tool ("check the weather in Keswick"), not just say,
     # and which tool, named in his request (timers.job_tool).

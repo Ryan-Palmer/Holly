@@ -116,6 +116,31 @@ def yes_or_no(*texts: str) -> bool | None:
     return None
 
 
+# A plain browser command: the whole sentence is the command, but for his name, "could you" and
+# "please". Said with the browser in use, his reply must call a tool (app/context.py): "Turn down
+# the video a bit" had him say "Done." and call nothing, 2 times in 8 (1 December). Anchored at
+# both ends, so "turn up the heating" or "go back to what we were saying" isn't one.
+_OBJ = r"(?: (?:it|this|that|the video|the sound|the volume|the telly|the tv|the programme|the show))?"
+_COMMAND = (
+    rf"(?:turn|put|bring)(?:{_OBJ} (?:down|up)| (?:down|up){_OBJ})"
+    r"|(?:the )?(?:volume|sound) (?:up|down)|louder|quieter|(?:un)?mute" + _OBJ
+    + r"|(?:un)?pause" + _OBJ + r"|resume" + _OBJ + r"|(?:carry on|keep|start) playing|play (?:it|that) again"
+    r"|(?:make (?:it|this|that) |go |put (?:it|this|that) )?full ?screen"
+    r"|(?:come out of|exit|leave|get out of|close)(?: the)? full ?screen"
+    r"|scroll(?: it| the page)?(?: back)? (?:down|up)(?: to the (?:top|bottom|end)(?: of the page)?)?"
+    r"|(?:go|jump|scroll)(?: back)? to the (?:top|bottom|end)(?: of the page)?"
+    r"|close (?:this|the|that) tab|(?:open )?(?:a )?new tab|go back(?: a page)?|back a page|previous page")
+PLAIN_COMMAND = re.compile(
+    r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?"
+    rf"(?:{_COMMAND})"
+    r"(?:[\s,]+(?:a (?:little )?bit|a little|a lot|a touch|a tad|more|again|please|holly|for me|then|now|thanks))*"
+    r"\W*$", re.I)
+
+
+def plain_command(said: str) -> bool:
+    return bool(PLAIN_COMMAND.match(said))
+
+
 class BrowserTool(Tool):
     name, schema, rules, filler = "browser", TOOL, "browser", "search"
 
@@ -172,7 +197,7 @@ class BrowserTool(Tool):
             out = self.steps.do(self.request, self.done, self.max_steps)
         else:
             self.request, self.done = said, []
-            out = self.steps.do(said, self.done, self.max_steps)
+            out = self.steps.do(said, self.done, self.max_steps, heard=HIS_NAME.sub("", heard).strip())
         return self.result(out)
 
     def new_task(self, said: str) -> bool:

@@ -195,6 +195,9 @@ class Link:
         return self.connected.wait(timeout)
 
 
+VOLUMES = {"volume_up": "up", "volume_down": "down", "mute": "mute", "unmute": "unmute"}
+
+
 class ExtensionBackend:
     """browser_steps.Backend in your own Chrome, through the extension. Elements are found again
     by the number the extension's page script put on them (data-holly-n), as on the bench."""
@@ -233,6 +236,9 @@ class ExtensionBackend:
                 "resume": "resume", "back": "back", "new_tab": "newTab", "close_tab": "closeTab"}
 
     def command(self, name: str, url: str = "") -> None:
+        if name in VOLUMES:
+            self.link.ask("volume", which=VOLUMES[name])
+            return
         self.link.ask(self.COMMANDS[name], **({"url": url} if url else {}))
 
     def screenshot(self, pairs: list[list]) -> bytes:

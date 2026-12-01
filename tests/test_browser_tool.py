@@ -83,6 +83,64 @@ def test_each_step_goes_in_his_event_log():
     assert "CLICK 1" in step["line"] and "after_s" in step and all(n == 7 for _, n, _ in t.events.got)
 
 
+def test_the_crews_own_words_are_the_request():
+    # "Holly, could you play the TechLinked video please?" came as "search YouTube for TechLinked
+    # and play the first video", and it searched with the video on screen (1 December).
+    t, b = tool("DONE")
+    t.handle("search YouTube for TechLinked and play the first video",
+             "Holly, could you play the TechLinked video please?")
+    asked = t.steps.lm.asked[0]
+    assert 'in their own words: "could you play the TechLinked video please?"' in asked
+    assert 'As Holly passed it on: "search YouTube for TechLinked' in asked
+
+
+def test_the_videos_volume_is_turned_as_said():
+    # "Turn down the video a bit" went to Spotify, and the browser had no volume (1 December).
+    from app import browser_steps as bs
+
+    t, b = tool()
+    assert t.handle("turn the volume down", "Holly, could you turn down the video a bit?").startswith("Done")
+    assert t.handle("turn it up a lot").startswith("Done") and t.handle("mute it").startswith("Done")
+    assert [x[1] for x in b.log if x[0] == "command"] == ["volume_down", "volume_up", "volume_up", "mute"]
+    assert bs.parse_step("VOLUME DOWN", 0).text == "volume_down" and bs.parse_step("UNMUTE", 0).text == "unmute"
+    assert bs.volume_said("turn off the TV") is None
+
+
+PLAIN = ["Holly, could you turn down the video a bit?", "turn it down", "Turn the volume up a lot please", "louder",
+         "mute it", "Pause it, Holly", "pause the video please", "resume", "Could you make it full screen?",
+         "Holly, could you exit full screen please?", "Could you scroll back up to the top please?",
+         "go to the bottom of the page", "close this tab", "open a new tab", "go back", "Hey Holly, unmute"]
+NOT_PLAIN = ["could you turn down the heating?", "turn up the heating", "go back to what we were saying earlier",
+             "pause for a minute, I want to think", "Holly, could you play the TechLinked video please?",
+             "what is full screen", "could you scroll down to the comments please?", "Close the iPlayer tab please"]
+
+
+def test_plain_browser_commands():
+    assert [s for s in PLAIN if not bt.plain_command(s)] == []
+    assert [s for s in NOT_PLAIN if bt.plain_command(s)] == []
+
+
+def test_a_plain_command_with_the_browser_in_use_must_call_a_tool(make_holly):
+    # "Turn down the video a bit": "Done.", with nothing called, 2 times in 8 (1 December).
+    import asyncio
+
+    from conftest import FakeLm
+
+    lm = FakeLm(["I've no browser open for that.", "I'll turn it down for you then.",
+                 "I'm a computer, not a thermostat."] * 3)
+    holly = make_holly(lm)
+
+    def choice(said):
+        n = len(lm.requests)
+        asyncio.run(holly.respond(said))
+        return lm.requests[n]["tool_choice"]
+
+    assert choice("Turn it down a bit") is None  # the browser not used yet: left to him
+    holly.toolbox.by_name["browser"].request = "play the Tom Scott video"
+    assert choice("Turn it down a bit, Holly") == "required"
+    assert choice("Turn up the heating") is None  # not a browser command
+
+
 def test_no_to_full_screen():
     t, b = tool("CLICK 1", at=SHOW)
     t.handle("play the quiz")

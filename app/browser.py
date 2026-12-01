@@ -261,6 +261,9 @@ class PlaywrightBackend:
             cdp.detach()
             if r.get("exceptionDetails"):
                 raise RuntimeError("full screen refused")
+        elif name in ("volume_up", "volume_down", "mute", "unmute"):
+            which = {"volume_up": "up", "volume_down": "down", "mute": "mute", "unmute": "unmute"}[name]
+            self._page_call(f"holly.media(); return holly.volume('{which}');")
         elif name in ("exit_fullscreen", "pause", "resume"):
             js = {"exit_fullscreen": "exitFullscreen", "pause": "pause", "resume": "resume"}[name]
             self._page_call(f"holly.media(); return await holly.{js}();")

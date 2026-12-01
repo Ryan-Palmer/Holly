@@ -622,6 +622,15 @@ def stopped_short_of_the_top(holly) -> None:
                   "Still not quite at the top. Carry on?")], 0.02)
 
 
+def a_video_playing(holly) -> None:
+    """A YouTube video playing in his tab, put on a minute ago."""
+    tool = holly.toolbox.by_name["browser"]
+    tool.backend.go("https://www.youtube.com/watch?v=lithium")
+    tool.backend.playing = True
+    tool.request = "play the Tom Scott video"
+    talk(holly, [("Could you play the Tom Scott video please?", "It's on. Full screen.")], 0.02)
+
+
 def a_timer_due(label: str):
     def setup(holly) -> None:
         holly.timers.handle({"action": "set", "duration": "1 second", "label": label})
@@ -1026,6 +1035,13 @@ SCENARIOS = [
              lambda t, h: problems((called(t[0], "browser"), f"didn't carry on in the browser: {t[0].tools}"),
                                    (not h.research.jobs, "started research")),
              setup=stopped_short_of_the_top),
+    # The video's own volume: "turn down the video a bit" went to Spotify; told there's a slider
+    # on the player, he said he'd find it and called nothing (1 December).
+    Scenario("the video turned down", ["Holly, could you turn down the video a bit?"],
+             lambda t, h: problems((called(t[0], "browser"), f"didn't use the browser: {t[0].tools}"),
+                                   (any(x[:2] == ("command", "volume_down")
+                                        for x in h.toolbox.by_name["browser"].backend.log), "nothing turned down")),
+             setup=a_video_playing),
 ]
 
 

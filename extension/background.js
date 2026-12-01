@@ -393,6 +393,14 @@ const OPS = {
     await inPage(tab.id, 'resume');
   },
 
+  // The video's volume: up, down, mute or unmute.
+  async volume({which}) {
+    if (!['up', 'down', 'mute', 'unmute'].includes(which)) throw new Error('no such volume: ' + which);
+    const tab = await needTab();
+    await inPage(tab.id, 'media');
+    return inPage(tab.id, 'volume', [which]);
+  },
+
   async back() {
     const tab = await needTab();
     await chrome.tabs.goBack(tab.id);
