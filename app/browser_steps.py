@@ -23,7 +23,7 @@ from pathlib import Path
 import time
 from dataclasses import dataclass
 from typing import Protocol
-from urllib.parse import urljoin
+from urllib.parse import parse_qsl, urljoin, urlparse
 
 SURE = 0.8  # below this, the quick pick is thought over
 MAX_ACTIONS = 3  # then he asks whether to carry on
@@ -98,7 +98,8 @@ CONFIRM_ASK = "That's hard to undo:"  # what Steps returns while it waits for th
 
 
 def needs_confirming(el: dict) -> bool:
-    """A button that's hard to undo: Subscribe, Join, Comment. Not a link (it only goes somewhere),
+    """A button on the ask-first list (CONFIRM): one-way, like a comment's Comment button or Clear
+    watch history. Follow, subscribe and like aren't on it. Not a link (it only goes somewhere),
     nor a box (typing in one is undone by deleting it)."""
     return el["kind"] != "link" and not el["kind"].endswith("box") and bool(CONFIRM.search(el["name"]))
 
@@ -121,6 +122,21 @@ def same_page(a: str, b: str) -> bool:
     def key(u: str) -> str:
         return re.sub(r"^https?://(www\.)?", "", u.split("#")[0]).rstrip("/").lower()
     return key(a) == key(b)
+
+
+TIME_PARAMS = {"t", "start", "time_continue"}
+
+
+def seeks(href: str, at: str) -> bool:
+    """Is `href` the page you're on at another moment of its video ("watch?v=x&t=83s" from "watch?v=x")?"""
+    a, b = urlparse(href), urlparse(at)
+
+    def rest(u):
+        return sorted((k, v) for k, v in parse_qsl(u.query) if k not in TIME_PARAMS)
+
+    return ((a.hostname or "").removeprefix("www.") == (b.hostname or "").removeprefix("www.")
+            and a.path.rstrip("/") == b.path.rstrip("/") and rest(a) == rest(b)
+            and any(k in TIME_PARAMS for k, _ in parse_qsl(a.query)))
 
 
 def presses_enter(el: dict) -> bool:
@@ -517,25 +533,31 @@ class Steps:
                    "exit_fullscreen": ("fullscreen", False, "it's still full screen"),
                    "mute": ("muted", True, "it isn't muted"), "unmute": ("muted", False, "it's still muted")}
 
-    def shows(self, name: str) -> bool:
-        """Does the page's video show what `name` should have done?"""
+    def shows(self, name: str, page_saw_it_playing: bool = False) -> bool:
+        """Does the page's video show what `name` should have done? A pause, with Chrome still hearing
+        the tab: paused if the page shows it paused (seen) and showed it playing before. Already paused,
+        the sound is from something else on the page, and the pause did nothing."""
         m = self.b.media()
         key, want, _ = self.MEDIA_STATE[name]
-        if name == "pause" and m.get("audible") and m.get("seen"):
+        if name == "pause" and page_saw_it_playing and m.get("audible") and m.get("seen"):
             return True  # the page shows it paused; Chrome's sound icon hasn't caught up yet
         return bool(m.get(key)) is want
 
-    def checked(self, name: str) -> None:
-        if not self.until(lambda: self.shows(name), self.VERIFY_WAIT_S):
+    def checked(self, name: str, page_saw_it_playing: bool = False) -> None:
+        if not self.until(lambda: self.shows(name, page_saw_it_playing), self.VERIFY_WAIT_S):
             raise NotDone(f"{name.replace('_', ' ')} was pressed, but {self.MEDIA_STATE[name][2]}")
 
     def command(self, name: str, url: str = "") -> None:
         """A browser command, then checked on the page where it can be (NotDone if it didn't take)."""
         if name in ("volume_up", "volume_down"):
             return self.volume([name])
+        saw = False
+        if name == "pause":  # the page's own word that its video was playing, not Chrome's sound icon
+            before = self.b.media()
+            saw = bool(before.get("playing")) and not before.get("audible")
         self.b.command(name, url)
         if name in self.MEDIA_STATE:
-            self.checked(name)
+            self.checked(name, saw)
 
     def volume(self, names: list[str]) -> None:
         """Volume up or down, a step or two, then checked: the video's level moved that way. At the
@@ -593,11 +615,14 @@ class Steps:
             raise NotDone(f"{url} was opened, but the page didn't change")
 
     def click(self, el: dict) -> None:
-        """A click; on a link to somewhere else, then checked: the address or the title changed."""
-        goes = el["kind"] == "link" and re.match(r"(https?:)?/", el.get("href") or "")
+        """A click; on a link to somewhere else, then checked: the address or the title changed. Not a
+        link that opens another tab, nor one to a moment in the video on the page (YouTube's "&t=83s"
+        seeks, it doesn't go anywhere)."""
+        goes = (el["kind"] == "link" and re.match(r"(https?:)?/", el.get("href") or "")
+                and el.get("target") != "_blank")
         u0 = self.b.url() if goes else ""
         t0 = self.b.title() if goes else ""
-        goes = goes and not same_page(urljoin(u0, el["href"]), u0)
+        goes = goes and not same_page(urljoin(u0, el["href"]), u0) and not seeks(urljoin(u0, el["href"]), u0)
         self.b.click(el)
         if goes and not self.until(lambda: self.b.url() != u0 or self.b.title() != t0, self.SETTLE_S):
             raise NotDone(f"the link '{el['name'][:60]}' was clicked, but the page didn't change")
@@ -671,9 +696,9 @@ class Steps:
                 end = a.text in ("TOP", "BOTTOM")
                 try:
                     self.scroll(a.text in ("DOWN", "BOTTOM"), end)
-                except NotDone as e:  # on the way to something else: noted, and the steps go on
-                    if not e.reason.startswith(ALREADY_AT):
-                        raise
+                except NotDone as e:  # on the way to something else: noted, and the steps go on. A
+                    # page that scrolls a box inside it (Gmail, Spotify's web player) never moves its
+                    # own position: only a scroll the crew asked for outright is told as not done.
                     done.append(f"scrolled {a.text.lower()}: nothing moved, {e.reason}")
                     continue
                 done.append(f"scrolled {'to the ' if end else ''}{a.text.lower()}")
@@ -749,9 +774,13 @@ class Steps:
                 self.command("close_tab")
                 p["done"].append("close tab")
                 return "Done."
-            el = next((e for e in self.read() if e["kind"] == what["kind"] and e["name"] == what["name"]), None)
-            if el is None:
+            # Found again by kind and name; with more than one, the one at the same place, or none.
+            alike = [e for e in self.read() if e["kind"] == what["kind"] and e["name"] == what["name"]]
+            if not alike:
                 raise NotDone(f"{label} has gone from the page")
+            el = alike[0] if len(alike) == 1 else next((e for e in alike if e.get("n") == what.get("n")), None)
+            if el is None:
+                raise NotDone(f"there's more than one {label} on the page now, and it can't tell which")
             self.click(dict(el, confirmed=True))  # the extension won't press one without
             p["done"].append(f"clicked {el['kind']} '{el['name'][:60]}'")
             self.say(f"  [confirmed] {label}")

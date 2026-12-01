@@ -218,7 +218,8 @@ class ExtensionBackend:
         self.link.ask("go", url=url)
 
     def click(self, el: dict) -> None:
-        """`confirmed`: the crew said yes to it; the extension won't press something hard to undo without."""
+        """`confirmed`: the crew said yes to it; the extension won't press a button on the ask-first list
+        (filter.json's "confirm": a comment's Comment button, Clear watch history) without."""
         self.link.ask("click", n=el["n"], **({"confirmed": True} if el.get("confirmed") else {}))
 
     def type(self, el: dict, words: str, enter: bool) -> None:

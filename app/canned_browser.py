@@ -187,8 +187,8 @@ class CannedBrowser:
             self.playing = False
         elif name == "resume":
             self.playing = True
-        elif name == "volume_down":  # as the page script turns it: a fifth, unmuted, never silent
-            self.volume, self.muted = max(5, self.volume - 20), False
+        elif name == "volume_down":  # as the page script turns it: a fifth, never silent; muted stays muted
+            self.volume = max(5, self.volume - 20)
         elif name == "volume_up":
             self.volume, self.muted = min(100, self.volume + 20), False
         elif name in ("mute", "unmute"):

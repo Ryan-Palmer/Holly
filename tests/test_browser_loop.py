@@ -58,7 +58,7 @@ class FakeBrowser:
             self.muted = name == "mute"
         elif name in ("volume_up", "volume_down"):
             self.volume = max(5, min(100, self.volume + (20 if name == "volume_up" else -20)))
-            self.muted = False
+            self.muted = self.muted and name == "volume_down"
 
     def type(self, el, words, enter):
         self.log.append(("type", el["name"], words, enter))

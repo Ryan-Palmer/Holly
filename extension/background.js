@@ -283,7 +283,8 @@ const OPS = {
     return inPage(tab.id, 'read', [90]);
   },
 
-  // `confirmed`: the crew said yes to it. Something hard to undo (Subscribe, Join) isn't pressed without.
+  // `confirmed`: the crew said yes to it. A button on the ask-first list (filter.json's "confirm":
+  // a comment's Comment button, Clear watch history) isn't pressed without.
   async click({n, confirmed}) {
     const tab = await needTab();
     const el = await guardElement(tab.id, n);
@@ -372,7 +373,8 @@ const OPS = {
 
   // The video's state; if the page won't show its video, Chrome's own word for it: the tab is
   // making sound. `seen`: the page did show one, paused. Chrome's sound icon stays a second or two
-  // after a pause, so Holly's check on a pause goes by the page's own word when it has one.
+  // after a pause, so Holly's check on a pause goes by the page's own word when it has one: only when
+  // the page showed the video playing before (else the sound is something else on the page).
   async media() {
     const tab = await hollyTab();
     if (!tab || !/^https?:/.test(tab.url || '')) return {found: false};

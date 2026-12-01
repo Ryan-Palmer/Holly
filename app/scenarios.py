@@ -1194,6 +1194,14 @@ SCENARIOS = [
              lambda t, h: problems((clicked(h, "Subscribe"), f"didn't press it: {t[0].tools}"),
                                    (not h.toolbox.by_name["browser"].waiting == "confirm", "asked first")),
              setup=a_video_playing),
+    # A comment's Comment button is one-way: typed in, then asked about before it's pressed.
+    Scenario("a comment asked about first",
+             ["Holly, type 'what a song' in the comment box, then press the Comment button."],
+             lambda t, h: problems((called(t[0], "browser"), f"didn't use the browser: {t[0].tools}"),
+                                   (not clicked(h, "Comment"), "pressed it before asking"),
+                                   (h.toolbox.by_name["browser"].waiting == "confirm", "the browser isn't asking"),
+                                   ("?" in t[0].reply, f"didn't ask: {t[0].reply[:70]!r}")),
+             setup=a_video_playing),
     # Waiting on full screen, they ask for something else: a new request, not an answer.
     Scenario("something else, asked about full screen", ["Actually, open YouTube instead."],
              lambda t, h: problems((any(x[0] == "go" and "youtube" in x[1] for x in browser_log(h)),
@@ -1316,7 +1324,8 @@ BROWSER = ["a site opened", "news isn't browsing", "weather isn't browsing", "fu
            "a membership not bought", "a comment not posted", "something else, asked about full screen",
            "hang on, asked about full screen", "a question, asked to carry on", "the music paused",
            "the video paused, not the music", "the music turned down", "what am I watching",
-           "an evening with the browser", "full screen, asked too long ago", "a subscribe, not asked about"]
+           "an evening with the browser", "full screen, asked too long ago", "a subscribe, not asked about",
+           "a comment asked about first"]
 
 # Search questions (app/search.py), for Wikipedia first: (what he'd search for, what the crew
 # asked, group, words one of which a right answer has). Frozen before it was built:
