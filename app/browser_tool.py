@@ -167,6 +167,7 @@ def needs_the_browser(said: str) -> bool:
 
 
 class BrowserTool(Tool):
+    acts = True  # (tools.Tool.acts)
     name, schema, rules, filler = "browser", TOOL, "browser", "search"
 
     def __init__(self, backend, lm, model: str | None, max_steps: int = bs.MAX_ACTIONS):
@@ -238,6 +239,10 @@ class BrowserTool(Tool):
 
     STILL_WAITING = ("Not done yet, still waiting on the crew: ask them yes or no, in a few words of your own, and "
                      "stop there. Their answer goes back to this tool.")
+
+    def answers(self, said: str, turn_number: int) -> bool:
+        """A bare yes or no while it waits: its answer, in code (tools.Tool.answers)."""
+        return bool(self.waiting) and bare_yes_or_no(said) is not None
 
     def confirm_answer(self, said: str, heard: str) -> str | None:
         """While something one-way waits on the crew's yes: what to tell him, or None when it's no longer

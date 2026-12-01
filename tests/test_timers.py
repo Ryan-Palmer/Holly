@@ -125,3 +125,63 @@ def test_their_duration_beats_a_time_he_worked_out(tmp_path):
     result = asyncio.run(tool.run({"action": "set", "at": at, "label": "bins"},
                                   SimpleNamespace(user=f"Remind me at {at} to put the bins out.")))
     assert f"due {at}" in result
+
+
+import pytest  # noqa: E402
+
+from app.timers import said_time  # noqa: E402
+
+
+@pytest.mark.parametrize("said, times", [
+    ("Holly, set a reminder for half past seven tomorrow to ring the garage.", ["07:30", "19:30"]),
+    ("remind me at half past seven tomorrow morning", ["07:30"]),
+    ("Remind me at 15:36 to put the bins out.", ["15:36"]),
+    ("remind me at 7 tonight", ["19:00"]), ("at 7pm", ["19:00"]), ("remind me at seven", ["07:00", "19:00"]),
+    ("quarter to eight", ["07:45", "19:45"]), ("ten past six in the evening", ["18:10"]),
+    ("at 7.30", ["07:30", "19:30"]), ("remind me at midday", ["12:00"]), ("07:30 please", ["07:30"]),
+    ("half six", ["06:30", "18:30"]),
+    ("In five minutes, remind me", None), ("Same time tomorrow", None),
+    ("remind me at 7 to call Jo, she's home by half six", None),  # two times: not ours to pick
+])
+def test_said_time(said, times):
+    assert said_time(said) == times
+
+
+def test_a_time_that_could_be_either_is_asked_not_guessed(tmp_path):
+    """"Half past seven tomorrow" was set for 19:30; they meant the morning (1 December)."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.scenarios import NOT_DONE_TOLD
+    from app.timers import TimerTool, Timers
+
+    tool = TimerTool(Timers(tmp_path / "timers.json"))
+    asked = SimpleNamespace(user="Holly, set a reminder for half past seven tomorrow to ring the garage.")
+    out = asyncio.run(tool.run({"action": "set", "at": "19:30", "day": "tomorrow", "label": "ring the garage"}, asked))
+    assert NOT_DONE_TOLD.search(out) and "07:30 or 19:30" in out and not tool.timers.items
+    # Their answer, "Morning.", names no time: his 07:30 stands.
+    out = asyncio.run(tool.run({"action": "set", "at": "07:30", "day": "tomorrow", "label": "ring the garage"},
+                               SimpleNamespace(user="Morning.")))
+    assert "07:30 tomorrow" in out
+    # Said with "morning", his reading of it is put right.
+    out = asyncio.run(tool.run({"action": "set", "at": "19:30", "day": "tomorrow", "label": "garage"},
+                               SimpleNamespace(user="Remind me at half past seven tomorrow morning")))
+    assert "07:30 tomorrow" in out
+
+
+def test_morning_answers_the_timers_question_and_sets_it(tmp_path):
+    """"Morning or evening?" / "Morning.": he said "Done." and set nothing (1 December). The timer
+    waits on their answer (tools.Tool.waiting), and their answer sets what it asked about."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, Timers
+
+    tool = TimerTool(Timers(tmp_path / "timers.json"))
+    asyncio.run(tool.run({"action": "set", "at": "19:30", "day": "tomorrow", "label": "ring the garage"},
+                         SimpleNamespace(user="Remind me at half past seven tomorrow to ring the garage.", number=4)))
+    assert tool.waiting and tool.answers("Morning.", 5) and not tool.answers("Morning.", 7)
+    assert not tool.answers("I am off now.", 5)  # "am" alone isn't the morning
+    # Whatever he passes with it, their answer sets what was asked about.
+    out = asyncio.run(tool.run({"action": "list"}, SimpleNamespace(user="Morning.", number=5)))
+    assert "07:30 tomorrow" in out and not tool.waiting and len(tool.timers.items) == 1

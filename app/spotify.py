@@ -439,6 +439,7 @@ if __name__ == "__main__":
 
 
 class SpotifyTool(Tool):
+    acts = True  # (tools.Tool.acts)
     name, schema, rules, local, filler = "spotify", TOOL, "spotify", True, "spotify"
 
     def __init__(self, spotify: Spotify):

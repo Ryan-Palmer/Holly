@@ -61,6 +61,14 @@ def load_notes(path: Path) -> Notes:
 # recall's stubbed, "What was her problem at home?", after recall had found Jo's boiler,
 # recalled again with a weaker question and missed it, 3 in 6 (6 in 6 whole).
 LOOKUPS = {"weather", "search", "news", "clock", "timer", "spotify"}
+# Of those, the ones whose answer is stale a turn later (the time, a timer's minutes left, what's
+# playing): looked up again, always. The rest stay whole one turn, for a question (history_as_sent).
+STALE = {"clock", "timer", "spotify"}
+# A line that asks something: "What's the temperature going to be?" A follow-up asked of the last
+# lookup, its answer stubbed, was answered from nothing: "11 degrees" for -1 to 6 (1 December).
+QUESTION = re.compile(r"\?\s*$|^\W*(?:(?:hey\s+|ok\s+|okay\s+|and\s+|so\s+)?holly\W+)?(?:and\s+|so\s+)?"
+                      r"(?:what|what's|how|how's|when|where|which|who|will|is|are|was|does|do|did|can|could|"
+                      r"would|should)\b", re.IGNORECASE)
 
 
 # His system prompt ---------------------------------------------------------------
@@ -98,17 +106,20 @@ def preamble(convo) -> list[dict]:
 # His history, as it's sent ---------------------------------------------------------
 
 
-def history_as_sent(history: list[dict], clean: bool, notes: Notes) -> list[dict]:
+def history_as_sent(history: list[dict], clean: bool, notes: Notes, asking: bool = False) -> list[dict]:
     """His history as he's sent it: only the keys LM Studio takes; and, `clean` (the nets
     acting), his replies without their offers of more help (guards.OFFER), so he doesn't copy
     them, older ones included, and his tools' earlier answers, if they're lookups of the
-    world (LOOKUPS), as Notes.told."""
+    world (LOOKUPS), as Notes.told. But for the last exchange's, when the crew are `asking`
+    something now (QUESTION): those stay whole, unless they go stale (STALE). Stubbed, a
+    follow-up was answered from nothing; whole every turn, "Fair enough" got the forecast again."""
     sent = [{k: m[k] for k in API_KEYS if k in m} for m in history]
+    last_user = max((i for i, m in enumerate(sent) if m["role"] == "user"), default=len(sent))
     told: list[str] = []
     tools: set[str] = set()
     called = {c.get("id"): c["function"]["name"] for m in sent for c in m.get("tool_calls") or []}
     crew = crew_before = False  # this exchange about the crew of Red Dwarf; the one before
-    for m in sent:
+    for i, m in enumerate(sent):
         if m["role"] == "user":
             told, tools, crew_before = [m.get("content") or ""], set(), crew
         elif m["role"] == "tool":
@@ -116,7 +127,9 @@ def history_as_sent(history: list[dict], clean: bool, notes: Notes) -> list[dict
             # Never a status report's, whatever tool gave it: said as written, it's what he's told
             # to do if asked more (status.AFTER), and how an earlier one is found
             # (status.without_earlier_reports).
-            if (clean and called.get(m.get("tool_call_id")) in LOOKUPS
+            name = called.get(m.get("tool_call_id"))
+            kept = asking and i > last_user and name not in STALE
+            if (clean and name in LOOKUPS and not kept
                     and not told[-1].startswith(status.SAID + status.REPORTS)):
                 m["content"] = notes.told
         elif m["role"] == "assistant" and m.get("tool_calls"):
@@ -189,7 +202,8 @@ def messages_for(convo, user_text: str | None = None, taken_up: bool | None = No
     `memory` offered (memory_for), to bring up if it fits. They're in this request only: not
     kept in his history, and being last, they leave LM Studio's cache of the rest."""
     notes = convo.notes
-    history = history_as_sent(convo.history, convo.clean, notes)
+    history = history_as_sent(convo.history, convo.clean, notes,
+                              asking=bool(user_text and QUESTION.search(user_text)))
     day = None
     if convo.stamps:
         history, day = stamped(convo.history, history)
@@ -330,12 +344,13 @@ async def prepare(holly, user: str) -> Request:
     held = await holly._decide("held", lambda: bool(holly.research_tool
                                                     and holly.research_tool.held_turn == holly.turns - 1))
     took_up, memory = await asyncio.gather(holly._decide("taken_up", taken_up, holly, user), holly._offer(user))
-    # A bare yes or no while the browser waits on one is its answer, in code, whatever the take-up
-    # check made of it. "Yes." to "Shall I post it?" was judged not taken up: no tool required, a
-    # "don't offer it again" note, and he said "Done. It's out there now." (1 in 10, 1 December).
-    browser = holly.toolbox.by_name.get("browser")
-    waiting = bool(getattr(browser, "waiting", ""))
-    if waiting and browser_tool.bare_yes_or_no(user) is not None:
+    # A tool waiting on the crew's answer (tools.Tool.waiting): a line that answers it (Tool.answers)
+    # is its, in code, whatever the take-up check made of it. "Yes." to the browser's "Shall I post
+    # it?" was judged not taken up, and he said "Done. It's out there now."; "Morning." to the timer's
+    # "Morning or evening?" got "Done." and no timer (1 December).
+    waiter = next((t for t in holly.toolbox.tools if getattr(t, "waiting", "")), None)
+    waiting = waiter is not None
+    if waiter and waiter.answers(user, holly.turns):
         took_up = True  # (None, nothing to judge, isn't False, passed over: only ever raised here)
     messages = messages_for(holly.convo, user, taken_up=took_up, memory=memory)
     asked = len(messages)
@@ -345,7 +360,7 @@ async def prepare(holly, user: str) -> Request:
     # asking. Asked, "Yes please" to "Carry on?" was research, and a report on scrolling started (30 November).
     offered = None
     if took_up and (offered := await holly._decide(
-            "offered_tool", (lambda *_: "browser") if waiting else offers.offered_tool, holly.lm, holly.model,
+            "offered_tool", (lambda *_: waiter.name) if waiting else offers.offered_tool, holly.lm, holly.model,
             last_reply(holly.convo.history), user, set(holly.toolbox.by_name), last_tools(holly.convo.history))):
         messages = with_note(messages, asked, notes.taken_up_tool.format(tool=offered))
     # A job for when a timer goes off, said with the timer: for then, not now (Notes.when_it_goes_off).

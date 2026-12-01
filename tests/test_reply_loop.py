@@ -680,3 +680,15 @@ def test_a_question_answered_from_what_he_knows_isnt_a_claim(make_holly):
     holly = make_holly(lm)
     respond(holly, "Is the tea timer set?")
     assert holly.tts.said == ["It's set.", "Six minutes."] and len(lm.requests) == 1
+
+
+def test_a_claim_after_a_tool_that_acts_other_than_the_three_is_said(make_holly):
+    """"Holly, can you start the research for me now please?" (28 November): research queued, then
+    "Done. It's queued." is true. Every tool that does things counts (Tool.acts), not a list of three."""
+    from app import guards
+
+    lm = FakeLm([[("research", {"action": "start", "request": "the best carpet cleaners", "title": "Carpets"})],
+                 "Done. It's queued."])
+    holly = make_holly(lm)
+    respond(holly, "Holly, can you start the research for me now please?")
+    assert holly.nets[guards.CLAIM_UNDONE] == 0 and len(lm.requests) == 2

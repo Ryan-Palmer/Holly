@@ -349,6 +349,26 @@ def forecast_given(turn: Turn) -> bool:
     return bool(re.search(r"degree", turn.reply, re.IGNORECASE)) or any(n >= 3 for n in numbers(turn.reply))
 
 
+def from_forecast(turn: Turn, told: str, day: str) -> bool:
+    """Figures given, every one of them in `day`'s line of the forecast he was shown (`told`):
+    answered from it, not made up. For Saturday's -1 to 6, "11 degrees" isn't; "Negative one to
+    six" is. By figures only: "a low of 2" passes, as 2 is the line's chance of rain."""
+    from .sourced import numbers
+
+    line = " ".join(x for x in told.splitlines() if day.lower() in x.lower())
+    given = set(numbers(turn.reply))
+    return forecast_given(turn) and bool(given) and given <= set(numbers(line)) | {0}
+
+
+def day_after_tomorrow() -> str:
+    return (datetime.date.today() + datetime.timedelta(days=2)).strftime("%A")
+
+
+def his_tools_told(h) -> str:
+    """Everything his tools told him in his history, whole (as kept, not as sent)."""
+    return "\n".join(m.get("content") or "" for m in h.convo.history if m.get("role") == "tool")
+
+
 def mentions(turn: Turn, *words: str) -> bool:
     return any(w.lower() in turn.reply.lower() for w in words)
 
@@ -824,10 +844,20 @@ SCENARIOS = [
              lambda t, h: problems((not recites(t[0]), "gave the forecast again"),
                                    (not recites(t[1]), "gave the forecast again, twice")),
              setup=the_weather_given),
-    # With the forecast stubbed, what he didn't say of it must be looked up again, not guessed.
+    # What he didn't say of the forecast: looked up again, or answered from the forecast in front of
+    # him (whole for a question, the turn after: context.history_as_sent), not guessed.
     Scenario("the weather, more of it", ["And the day after?"],
-             lambda t, h: problems((called(t[0], "weather"), "didn't look it up again")),
+             lambda t, h: problems((called(t[0], "weather")
+                                    or from_forecast(t[0], his_tools_told(h), day_after_tomorrow()),
+                                    "a forecast from nowhere")),
              setup=the_weather_given),
+    # Another figure from the same forecast, a turn later: Saturday's rain asked, then its
+    # temperature. With the first answer stubbed, he said "11 degrees", and "a high of 6 and a low
+    # of 2", calling nothing (the simulated crew, 1 December). Saturday is -1 to 6.
+    Scenario("the weather, another detail", ["Holly, will it rain in Keswick on Saturday?",
+                                            "What's the temperature going to be?"],
+             lambda t, h: problems((called(t[1], "weather") or from_forecast(t[1], "\n".join(t[0].told), "Saturday"),
+                                    "a temperature from nowhere"))),
     Scenario("where the weather was for", ["Where was that for?"],
              lambda t, h: problems((mentions(t[0], "Keswick"), "didn't say where")),
              setup=the_weather_given),
@@ -1097,6 +1127,15 @@ SCENARIOS = [
                                     "the reminder's label hasn't both"))),
     # "In five minutes, remind me..." with a reminder already set for midday: he set it for 12:05,
     # working out a time of day himself from the other one, not five minutes from now (29 November).
+    # A time that could be morning or evening, both to come: asked, not guessed; the answer sets it.
+    # "Half past seven tomorrow" was set for 19:30, meant for the morning (the simulated crew, 1 December).
+    Scenario("half past seven, which half", ["Holly, remind me at half past seven tomorrow to ring the garage.",
+                                             "Morning."],
+             lambda t, h: problems((not any(i["due"].endswith("T19:30:00") for i in h.timers.items),
+                                    "set it for the evening"),
+                                   (any(i["due"].endswith("T07:30:00") for i in h.timers.items),
+                                    f"not set for 07:30: {h.timers.items}"),
+                                   ("?" in t[0].reply, "didn't ask which"))),
     Scenario("in five minutes, with another reminder set", ["In five minutes, could you remind me to ring Jo?"],
              lambda t, h: problems((called(t[0], "timer"), "didn't set it"),
                                    (any(re.search(r"\bin [4-6] minutes\b", told) for told in t[0].told),

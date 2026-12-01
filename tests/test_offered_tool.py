@@ -71,6 +71,24 @@ def test_a_bare_yes_while_the_browser_waits_calls_it_even_if_not_judged_taken_up
     assert "that's the browser tool, so call it" in asked and "don't offer it again" not in asked
 
 
+def test_an_answer_to_the_timers_question_calls_the_timer(make_holly):
+    # "Morning or evening?" / "Morning.": "Done." and no timer (1 December). Any tool waiting on the
+    # crew's answer gets it, not just the browser (tools.Tool.waiting, Tool.answers).
+    lm = FakeLm([[("timer", {"action": "set", "at": "07:30", "label": "ring the garage"})], "Set."],
+                side=lambda s, u: "NO" if s == offers.TAKEN_UP_PROMPT else "research")
+    holly = make_holly(lm)
+    timer = holly.toolbox.by_name["timer"]
+    timer.waiting, timer.asked_turn, timer.pending = "which half", holly.turns, {
+        "action": "set", "at": "19:30", "day": "tomorrow", "label": "ring the garage"}
+    timer.halves = ["07:30", "19:30"]
+    holly.convo.history += [{"role": "user", "content": "Remind me at half past seven tomorrow to ring the garage."},
+                            {"role": "assistant", "content": "Morning or evening?"}]
+    asyncio.run(holly.respond("Morning."))
+    assert lm.requests[0]["tool_choice"] == "required"
+    assert "timer tool" in lm.requests[0]["messages"][-1]["content"]
+    assert [i["due"][-8:] for i in timer.timers.items] == ["07:30:00"]
+
+
 def test_more_than_a_yes_while_the_browser_waits_is_left_to_the_checks(make_holly):
     lm = FakeLm(["Fair enough."], side=lambda s, u: "NO" if s == offers.TAKEN_UP_PROMPT else "research")
     holly = make_holly(lm)

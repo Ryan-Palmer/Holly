@@ -104,6 +104,63 @@ def said_duration(line: str) -> str | None:
     return " ".join(words)
 
 
+# A time of day as said aloud: "half past seven", "quarter to eight", "ten past six", "at seven",
+# "at 7.30", "seven o'clock", "7pm", "19:30". Words for the hour as Whisper writes them.
+_HOUR = r"(?:1[0-2]|0?[1-9]|1[3-9]|2[0-3]|" + "|".join(
+    ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")) + r")"
+_PAST = {"half": 30, "quarter": 15, "five": 5, "ten": 10, "twenty": 20, "twenty-five": 25, "twenty five": 25}
+_SAID_TIME = re.compile(
+    r"\b(?P<rel>half|quarter|twenty[- ]five|twenty|ten|five|\d{1,2})\s+(?:minutes\s+)?(?P<dir>past|to)\s+(?P<rh>" + _HOUR + r")\b"
+    r"|\bhalf\s+(?P<hh>" + _HOUR + r")\b"  # "half six": 6:30, as said here
+    r"|\b(?P<h>" + _HOUR + r")(?:[:.](?P<m>\d{2}))\s*(?P<ap>am|pm|a\.m\.|p\.m\.)?"
+    r"|\b(?P<h2>" + _HOUR + r")\s*(?P<ap2>am|pm|a\.m\.|p\.m\.|o'clock)"
+    r"|\bat\s+(?P<h3>" + _HOUR + r")(?![:.]\d)(?:\s+(?P<mw>thirty|fifteen|forty-five|forty five|forty|twenty|ten|fifty))?\b",
+    re.IGNORECASE)
+# Which half of the day: "am" only after a time ("7am"), not "I am".
+_MORNING = re.compile(r"\b(?:morning|a\.m\.|breakfast|dawn|first thing)\b|(?<=\d)\s?am\b", re.IGNORECASE)
+_LATER = re.compile(r"\b(?:evening|tonight|p\.m\.|afternoon|night|dinner|tea ?time|supper|lunch ?time)\b|"
+                    r"(?<=\d)\s?pm\b", re.IGNORECASE)
+_NAMED = {"midday": "12:00", "noon": "12:00", "midnight": "00:00"}
+
+
+def _hour(text: str) -> int:
+    return int(text) if text.isdigit() else _WORD_NUMBERS[text.lower()]
+
+
+def said_time(line: str) -> list[str] | None:
+    """The time of day the crew said, as the tool takes it ("07:30"): one, or the two it could be
+    ("07:30", "19:30") when they said a 12-hour time with nothing to say which half of the day.
+    None if they said no time, or more than one."""
+    line = line or ""
+    named = [v for k, v in _NAMED.items() if re.search(rf"\b{k}\b", line, re.IGNORECASE)]
+    found = list(_SAID_TIME.finditer(line))
+    if len(found) + len(named) != 1:
+        return None
+    if named:
+        return named
+    m = found[0]
+    if m["rh"]:
+        hour, past = _hour(m["rh"]), (_PAST.get(m["rel"].lower().replace("-", " "), 0) if not m["rel"].isdigit()
+                                      else int(m["rel"]))
+        hour, mins = (hour, past) if m["dir"].lower() == "past" else ((hour - 1) or 12, 60 - past)
+        cue = ""
+    elif m["hh"]:
+        hour, mins, cue = _hour(m["hh"]), 30, ""
+    else:
+        hour = _hour(m["h"] or m["h2"] or m["h3"])
+        mins = int(m["m"]) if m["m"] else _WORD_NUMBERS.get((m["mw"] or "").lower().replace(" ", "-"), 0)
+        cue = (m["ap"] or m["ap2"] or "").lower().replace(".", "")
+        if hour > 12 or (m["h"] and m["h"].startswith("0")):  # the 24-hour clock: "19:30", "07:30"
+            return [f"{hour:02d}:{mins:02d}"]
+    if cue in ("am", "pm"):
+        return [f"{hour % 12 + (12 if cue == 'pm' else 0):02d}:{mins:02d}"]
+    morning, later = bool(_MORNING.search(line)), bool(_LATER.search(line))
+    halves = [f"{hour % 12:02d}:{mins:02d}", f"{hour % 12 + 12:02d}:{mins:02d}"]
+    if morning != later:
+        return [halves[1] if later else halves[0]]
+    return halves
+
+
 def parse_when(at: str, day_text: str, now: datetime.datetime) -> datetime.datetime | None:
     """A time of day ('19:30', '7:30 pm', '7pm'), on a day if given ('tomorrow',
     'Friday', '25 December'), else the next time it comes round."""
@@ -366,12 +423,42 @@ def job_tool(lm, model: str | None, label: str, tools, quiet: bool = True) -> st
 
 
 class TimerTool(Tool):
+    acts = True  # (tools.Tool.acts)
     name, schema, rules, local = "timer", TOOL, "timers", True
 
     def __init__(self, timers: Timers):
         self.timers = timers
+        self.waiting = ""  # "which half": it asked morning or evening (tools.Tool.waiting)
+        self.asked_turn: int | None = None
+        self.pending: dict | None = None  # the set it asked about, with both times it could be
+        self.halves: list[str] = []
+
+    def answers(self, said: str, turn_number: int) -> bool:
+        """Their answer to "morning or evening?", the turn after: a half of the day, or a time."""
+        return (self.waiting == "which half" and self.asked_turn is not None and turn_number - self.asked_turn == 1
+                and bool(_MORNING.search(said or "") or _LATER.search(said or "") or said_time(said)))
+
+    def _answered(self, said: str) -> dict | None:
+        """The set asked about, at the half of the day they chose; None if they didn't say."""
+        morning, later = bool(_MORNING.search(said or "")), bool(_LATER.search(said or ""))
+        if morning == later:
+            times = said_time(said) or []
+            return dict(self.pending, at=times[0]) if len(times) == 1 else None
+        return dict(self.pending, at=self.halves[1 if later else 0])
 
     async def run(self, args: dict, turn: Turn) -> str:
+        # Their answer to its "morning or evening?": the set it asked about, at the half they chose,
+        # whatever he passed (asked, "Morning." got "Done." and no timer, 1 December).
+        number = getattr(turn, "number", None)
+        if (self.waiting and self.pending and self.asked_turn is not None and number is not None
+                and number - self.asked_turn == 1):
+            chosen = self._answered(turn.user)
+            self.waiting, self.pending = "", None
+            if chosen is not None:
+                result = self.timers.handle(chosen)
+                print(f"{DIM}  (timer, answered) {result.split('. Tell the crew')[0]}{RESET}", flush=True)
+                return result
+        self.waiting, self.pending = "", None
         # Told how long ("in five minutes"), he gave a time of day he'd worked out instead, and wrong:
         # 12:05 at 10:52, from another reminder set for 12:00 (29 November). The tool's words for
         # 'duration' and 'at' (TOOL) got that to half; this, the rest: their duration, not his sum.
@@ -380,6 +467,34 @@ class TimerTool(Tool):
             print(f"{DIM}  (timer: set for {args['at']!r}, but they said 'in {said}': that used){RESET}",
                   flush=True)
             args = {k: v for k, v in args.items() if k not in ("at", "day")} | {"duration": said}
+        # A time of day: theirs, not his reading of it. "Half past seven tomorrow" was set for 19:30,
+        # where they meant the morning (the simulated crew, 1 December). Said with nothing to tell
+        # morning from evening, and both still to come, it's asked, not guessed.
+        if str(args.get("action") or "").lower() == "set" and args.get("at") and not args.get("duration"):
+            if (out := self._their_time(args, turn.user)) is not None:
+                if isinstance(out, str):  # asked which: waits on their answer
+                    self.waiting, self.asked_turn, self.pending = "which half", getattr(turn, "number", None), dict(args)
+                    self.halves = said_time(turn.user) or []
+                    return out
+                args = out
         result = self.timers.handle(args)
         print(f"{DIM}  (timer) {result.split('. Tell the crew')[0]}{RESET}", flush=True)
         return result
+
+    @staticmethod
+    def _their_time(args: dict, said: str, now: datetime.datetime | None = None) -> dict | str | None:
+        """The 'at' from their words (said_time): `args` with it, if theirs is one time; what to tell
+        him, if it's two both still to come; None if they said no time (his stands)."""
+        times = said_time(said)
+        if not times:
+            return None
+        now = now or datetime.datetime.now()
+        day = str(args.get("day") or "")
+        to_come = [t for t in times if parse_when(t, day, now)]
+        if len(to_come) == 2:
+            return (f"Not done: they said a time that could be {to_come[0]} or {to_come[1]}. Ask them which, "
+                    "morning or evening, in a few words; then set it.")
+        chosen = (to_come or times)[0]
+        if chosen != str(args["at"]).strip():
+            print(f"{DIM}  (timer: set for {args['at']!r}, but they said {chosen}: that used){RESET}", flush=True)
+        return dict(args, at=chosen)

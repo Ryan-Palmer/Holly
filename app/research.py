@@ -710,6 +710,7 @@ def for_reading(md: str) -> str:
 
 
 class ResearchTool(Tool):
+    acts = True  # (tools.Tool.acts)
     """Starting research is held unless the crew asked for a report outright, or chose one
     when he asked: then he asks them whether they'd like a quick search now or a report."""
 

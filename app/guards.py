@@ -216,7 +216,7 @@ NETS = (STRAY, COUNTED, TIMED, NO_CLOCK_SAID, PROMISED, ALONE, EMPTY, CLAIM_CUT,
 # The tools that do things; and how their answers say it didn't happen (each starts so: the
 # browser's, as browser_tool.result words them, Spotify's and the timer's "Not done:").
 SIDE_EFFECT_TOOLS = ("browser", "spotify", "timer")
-NOT_DONE_RESULT = re.compile(r"^(?:The page needs an answer|It didn't work|Not done|Stopped after|"
+NOT_DONE_RESULT = re.compile(r"^(?:The page needs an answer|It didn't work|Not done|Not started|Stopped after|"
                              r"The video's found, not playing|Before pressing play)")
 # A sentence saying it's done. Not one that says something isn't ("It's playing on the browser,
 # not Spotify"; "Nothing's playing").
@@ -244,14 +244,15 @@ ACTION_ASKED = re.compile(
     r"lower|raise|bring|exit|leave|delete|remove|add)\b", re.IGNORECASE)
 
 
-def acted(called: set[str]) -> bool:
-    """Has he called a tool that does things, this reply?"""
-    return bool(set(called) & set(SIDE_EFFECT_TOOLS))
+def acted(called: set[str], acting: set[str]) -> bool:
+    """Has he called a tool that does things (`acting`: Toolbox.acting), this reply?"""
+    return bool(set(called) & set(acting))
 
 
-def all_said_no(results: list[tuple[str, str]]) -> bool:
-    """Did every side-effect tool called this reply say it wasn't done? (name, result) pairs."""
-    side = [r for name, r in results if name in SIDE_EFFECT_TOOLS]
+def all_said_no(results: list[tuple[str, str]], acting=SIDE_EFFECT_TOOLS) -> bool:
+    """Did every tool that does things (`acting`: Toolbox.acting), called this reply, say it
+    wasn't done? (name, result) pairs."""
+    side = [r for name, r in results if name in acting]
     return bool(side) and all(NOT_DONE_RESULT.search(str(r)) for r in side)
 
 

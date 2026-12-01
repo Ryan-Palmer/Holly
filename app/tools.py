@@ -43,6 +43,16 @@ class Tool:
     rules: str | None = None  # the module whose .md has his rules for it, if it has its own
     local = False  # instant (no stock line), and not counted among the lookups a reply may make
     filler = "search"  # the stock line, by kind, that covers a slow one's wait
+    # It does things (plays, sets, opens, queues), not only finds out: a "done" after it can be
+    # true; with none of these called, it can't (guards.CLAIM_UNDONE).
+    acts = False
+    # What it last asked the crew, while it waits on their answer ("" when it isn't): the browser's
+    # "Full screen?", the timer's "Morning or evening?". Their answer is its (app/context.py).
+    waiting = ""
+
+    def answers(self, said: str, turn_number: int) -> bool:
+        """Does the crew's line answer what it's waiting on, this turn? (It asked last turn.)"""
+        return False
 
     def filler_for(self, args: dict) -> str:
         """The stock line, by kind, for this call: `filler`, unless what's asked changes it."""
@@ -82,6 +92,10 @@ class Toolbox:
 
     def __contains__(self, name: str) -> bool:
         return name in self.by_name
+
+    def acting(self) -> set[str]:
+        """The tools that do things (Tool.acts)."""
+        return {t.name for t in self.tools if t.acts}
 
     def schemas(self) -> list[dict] | None:
         return [t.schema for t in self.tools] or None
