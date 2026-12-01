@@ -14,6 +14,12 @@ day's). What's said:
 Checked in code after every fold: each lasting fact kept; each change taken in, the old fact
 not kept as current; nothing invented (no name, place or date in the notes that wasn't said
 or isn't a date the talk named); no "asked for" lines, no Red Dwarf, and within his budget.
+
+With cfg.recall.cite_notes, folded as he folds with it: each night's talk archived (in a
+throwaway archive), the notes citing the rows they came from (app/citations.py). Checked on
+the notes as he reads them (tags left out), and counted besides: how many dated "Lately"
+lines cite a row, how many labels the model gave that pointed at nothing, and whether a fold
+ran into the cap and lost its last lines.
 """
 
 from __future__ import annotations
@@ -137,32 +143,109 @@ def _common(word: str) -> bool:
     return word in _FIRST_WORDS
 
 
-async def run_once(model: str | None) -> dict:
-    """The week folded day by day: each fold's notes, and what's wrong with each."""
+# A dated "Lately" line: "Sunday 29 November 2026: ...", or "29 November: ...".
+_DATED = re.compile(r"^\W*(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?\d{1,2}(?:st|nd|rd|th)?"
+                    r"\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\b")
+
+
+def citing(notes: str) -> tuple[int, int]:
+    """(dated "Lately" lines, of them those citing a row), in notes as kept (with their tags)."""
+    from .citations import cited
+
+    lately, dated, with_rows = False, 0, 0
+    for line, rows in cited(notes):
+        if re.match(r"\W*lately:", line, re.IGNORECASE):
+            lately = True
+        elif re.match(r"\W*about the crew:", line, re.IGNORECASE):
+            lately = False
+        elif lately and _DATED.match(line):
+            dated += 1
+            with_rows += bool(rows)
+    return dated, with_rows
+
+
+def stray_labels(raw: str, archived: int, known: set[int]) -> int:
+    """Labels in the model's notes that point at nothing: past the night's `archived`
+    exchanges, or rows no earlier note cited (`known`)."""
+    from .citations import _ids
+
+    return sum(not (1 <= n <= archived if kind == "n" else n in known)
+               for line in raw.splitlines() for kind, n in _ids(line))
+
+
+class _Watched:
+    """His LM, noting whether a fold ran into the cap (memory.write_notes drops its part line)."""
+
+    def __init__(self, lm):
+        self.lm, self.cut = lm, False
+
+    async def aask(self, *a, **k):
+        text, self.cut = await self.lm.aask(*a, **k)
+        return text, self.cut
+
+
+async def fold_week(cfg, lm, model: str, archive=None) -> dict:
+    """The week folded day by day: each fold's notes, and what's wrong with each. With
+    `archive` and cfg.recall.cite_notes, the notes cite the archive's rows."""
     from unittest import mock
 
-    from . import memory
-    from .config import load_config
-    from .lmstudio import LmStudio
+    from . import citations, memory
     from .persona import Conversation, day as day_name
 
-    cfg = load_config()
-    lm = LmStudio(cfg.llm)
+    cite = bool(archive is not None and cfg.recall.cite_notes)
+    watched = _Watched(lm)
     start = week_start()
     notes, folds = "", []
     budget = cfg.persona.memory_tokens * 3 // 4
     for k in range(DAYS):
         on = start + datetime.timedelta(days=k)
-        convo = Conversation(cfg.persona, "", None, None)
+        convo = Conversation(cfg.persona, "", None, archive if cite else None)
+        convo.memory = notes
         for i, (said, reply) in enumerate(TALK[k]):
             at = datetime.datetime.combine(on, EVENING) + datetime.timedelta(minutes=5 * i)
             convo.history += [{"role": "user", "content": said, "at": at.isoformat()},
                               {"role": "assistant", "content": reply}]
+        end = len(convo.history)
         with mock.patch.object(memory, "today", lambda on=on: day_name(on)):  # folded that night
-            notes = await memory.write_notes(lm, model or cfg.llm.model, notes, convo.transcript(len(convo.history)),
-                                             cfg.persona.memory_tokens)
-        folds.append(dict(day=day_name(on), notes=notes, wrong=problems(notes, k, start, budget)))
-    return dict(folds=folds, wrong=folds[-1]["wrong"], every=sorted({w for f in folds for w in f["wrong"]}))
+            raw = await memory.write_notes(watched, model, notes, convo.transcript(end, cite),
+                                           cfg.persona.memory_tokens, cite)
+        fold = dict(day=day_name(on), cut=watched.cut)
+        if cite:
+            known = {n for _, rows in citations.cited(notes) for n in rows}
+            fold["stray_labels"] = stray_labels(raw, len(convo.exchanges(end)), known)
+            convo.apply_compaction(end, convo.history[:end], raw)  # archived, and the labels made rows
+            notes = convo.memory
+            fold["dated"], fold["cited"] = citing(notes)
+        else:
+            notes = raw
+        plain = citations.strip(notes)
+        folds.append(dict(fold, notes=notes, wrong=problems(plain, k, start, budget)))
+    return dict(folds=folds, wrong=folds[-1]["wrong"], every=sorted({w for f in folds for w in f["wrong"]}),
+                cite=cite)
+
+
+async def run_once(model: str | None) -> dict:
+    """The week folded day by day (fold_week), with holly.toml's settings: citing, with a
+    throwaway archive."""
+    import dataclasses
+    import tempfile
+    from pathlib import Path
+
+    from .archive import Archive
+    from .config import load_config
+    from .lmstudio import LmStudio
+
+    cfg = load_config()
+    lm = LmStudio(cfg.llm)
+    model = model or cfg.llm.model
+    if not cfg.recall.cite_notes:
+        return await fold_week(cfg, lm, model)
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Archive(dataclasses.replace(cfg.recall, file=Path(tmp) / "archive.db", embed_model=""), lm, model)
+        try:
+            return await fold_week(cfg, lm, model, archive)
+        finally:
+            archive.close()
 
 
 async def run_all(model: str | None, runs: int) -> list[dict]:
@@ -179,8 +262,14 @@ async def run_all(model: str | None, runs: int) -> list[dict]:
 def scores(rows: list[dict]) -> dict:
     if not rows:
         return {}
-    return dict(passed=sum(not any(f["wrong"] for f in r["folds"]) for r in rows), runs=len(rows),
-                folds_wrong=sum(bool(f["wrong"]) for r in rows for f in r["folds"]))
+    out = dict(passed=sum(not any(f["wrong"] for f in r["folds"]) for r in rows), runs=len(rows),
+               folds_wrong=sum(bool(f["wrong"]) for r in rows for f in r["folds"]),
+               folds_cut=sum(bool(f.get("cut")) for r in rows for f in r["folds"]))
+    if any(r.get("cite") for r in rows):  # the last notes of each run: the dated lines citing a row
+        out.update(dated=sum(r["folds"][-1].get("dated", 0) for r in rows),
+                   cited=sum(r["folds"][-1].get("cited", 0) for r in rows),
+                   stray_labels=sum(f.get("stray_labels", 0) for r in rows for f in r["folds"]))
+    return out
 
 
 if __name__ == "__main__":
