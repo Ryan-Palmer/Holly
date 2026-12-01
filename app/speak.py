@@ -539,7 +539,9 @@ class Holly:
                                     counting=req.counting and "timer" not in called,
                                     told=told(),
                                     said_no=guards.all_said_no([(t["name"], t["result"])
-                                                                for t in self._turn["tools"]]))
+                                                                for t in self._turn["tools"]]),
+                                    undone=(bool(guards.ACTION_ASKED.search(user)) or req.offered == "browser")
+                                    and not guards.acted(called))
                 return why if why and self.fired(why) else None
 
             while True:
@@ -601,6 +603,8 @@ class Holly:
                                                      self.convo.notes.tool_named.format(tool=tool))
                     if redo == guards.CLAIM_CUT:  # told the tool said no, and to say so
                         messages = context.with_note(messages, asked, self.convo.notes.not_done)
+                    if redo == guards.CLAIM_UNDONE:  # told nothing's been done
+                        messages = context.with_note(messages, asked, self.convo.notes.undone)
                     print(f"{stamp()}{CYAN}Holly:{RESET} ", end="", flush=True)
                     continue
                 choice = None

@@ -661,3 +661,22 @@ def test_an_honest_reply_after_the_tool_said_no_is_said(make_holly):
     holly = make_holly(lm)
     respond(holly, "Cancel the tea timer, Holly.")
     assert holly.tts.said == ["Nothing's set.", "No tea timer to cancel."] and len(lm.requests) == 2
+
+
+def test_asked_to_act_a_claim_with_no_tool_is_asked_again(make_holly):
+    """"Holly, start brewing the tea." / "Done. I've started the brew.", nothing called (the
+    simulated crew, 1 December): not said; he's told nothing's been done."""
+    from app import guards
+
+    lm = FakeLm(["Done. I've started the brew.", "I can't brew tea. I can set a timer for it, though."])
+    holly = make_holly(lm)
+    respond(holly, "Holly, start brewing the tea for six minutes.")
+    assert holly.tts.said[0].startswith("I can't brew tea") and holly.nets[guards.CLAIM_UNDONE] == 1
+    assert any("nothing has been done" in (m.get("content") or "") for m in lm.requests[1]["messages"])
+
+
+def test_a_question_answered_from_what_he_knows_isnt_a_claim(make_holly):
+    lm = FakeLm(["It's set. Six minutes."])
+    holly = make_holly(lm)
+    respond(holly, "Is the tea timer set?")
+    assert holly.tts.said == ["It's set.", "Six minutes."] and len(lm.requests) == 1

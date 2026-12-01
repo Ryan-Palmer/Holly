@@ -44,6 +44,7 @@ class Notes:
     empty: str
     alone: str
     not_done: str
+    undone: str
     last_talked: str
     notes_heading: str
     examples_heading: str

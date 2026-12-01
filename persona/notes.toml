@@ -75,6 +75,10 @@ empty = '''[Your reply came out empty: tell them, in your own words, what your t
 # "60 percent. Done.", "It's playing", each after a tool's "no" (30 November, 1 December).
 not_done = '''[The tool said it wasn't done. Tell them it didn't happen, and why, in your own words: don't say it's done.]'''
 
+# Asked again: asked to do something, he called nothing and said it was done (guards.CLAIM_UNDONE):
+# "Paused.", "Done. I've started the brew." (the simulated crew, 1 December).
+undone = '''[You haven't called a tool, so nothing has been done. Call the tool that does it; if none can, tell them you can't.]'''
+
 # Asked again: a word alone, his whole reply ("Yeah?", to "Hey Holly"): the voice garbled
 # it (guards.ALONE).
 alone = '''[A word alone doesn't come out right in your voice: say a few words.]'''

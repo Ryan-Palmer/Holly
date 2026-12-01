@@ -205,7 +205,12 @@ GUESS_MARKED = "a guessed time, marked as one in his history"
 # again, told so (notes.not_done). The commonest false claim in real use: "Up it goes", "60 percent.
 # Done.", "It's at 70" after Spotify refused; "It's playing" while the browser was still asking.
 CLAIM_CUT = "a claim after a tool said no"
-NETS = (STRAY, COUNTED, TIMED, NO_CLOCK_SAID, PROMISED, ALONE, EMPTY, CLAIM_CUT,
+# Asked to do something, he called nothing that does things and said it was done: "Paused.",
+# "Done. I've started the brew.", "Done. It's on speaker.", "I've turned it off completely" (the
+# simulated crew, 1 December). Gemma writes nothing before a tool call (0 of 138 real steps), so
+# a claim with nothing called yet is a claim with nothing called. Asked again, told so.
+CLAIM_UNDONE = "a claim with no tool called"
+NETS = (STRAY, COUNTED, TIMED, NO_CLOCK_SAID, PROMISED, ALONE, EMPTY, CLAIM_CUT, CLAIM_UNDONE,
         OFFERED, GUESS_CUT, COUNT_CUT, ASIDE_CUT, GUESS_MARKED)
 
 # The tools that do things; and how their answers say it didn't happen (each starts so: the
@@ -230,6 +235,18 @@ CLAIMS_DONE = re.compile(_LEAD + r"(?:all )?(?:done(?!\s+\w+ing)|sorted|paused|m
 NEGATED = re.compile(r"n't\b|\b(?:not|nothing|never|cannot)\b|\bno\b(?!\s+(?:problem|bother|worries)\b)",
                      re.IGNORECASE)
 CONDITION = re.compile(r"^\W*(?:once|when|if|until|as soon as|after)\b", re.IGNORECASE)
+# The crew asking for something done, now: a request, not a question about how things are ("Is
+# the timer set?" is answered from what he knows).
+ACTION_ASKED = re.compile(
+    r"^\W*(?:(?:hey\s+|ok\s+|okay\s+|right\s+|now\s+)?holly\W+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?"
+    r"(?:just\s+)?(?:play|pause|stop|resume|skip|turn|set|cancel|open|close|start|put|post|subscribe|unsubscribe|"
+    r"like|click|press|tap|scroll|go back|search|find|make|mute|unmute|switch|change|remind|queue|shuffle|"
+    r"lower|raise|bring|exit|leave|delete|remove|add)\b", re.IGNORECASE)
+
+
+def acted(called: set[str]) -> bool:
+    """Has he called a tool that does things, this reply?"""
+    return bool(set(called) & set(SIDE_EFFECT_TOOLS))
 
 
 def all_said_no(results: list[tuple[str, str]]) -> bool:
@@ -252,17 +269,21 @@ def claims_done(text: str) -> bool:
 
 def unsaid(sentence: str, user: str, *, stray: set[str], researched: bool,
            can_research: bool, answering_choice: bool, clocked: bool = False, can_clock: bool = False,
-           counting: bool = False, told: list[str] | None = None, said_no: bool = False) -> str | None:
+           counting: bool = False, told: list[str] | None = None, said_no: bool = False,
+           undone: bool = False) -> str | None:
     """Why `sentence`, from a reply to `user`, mustn't be said, if it mustn't. `researched`,
     `clocked`: he's called those tools in this reply; `can_...`: he has them;
     `answering_choice`: the crew are answering his search-or-report question; `counting`:
     a timer's set and he hasn't called the timer tool in this reply, so any count down is
     his guess; `told`: what he's been given this turn (the crew's line, tools' answers);
-    `said_no`: every tool he called to do something said it wasn't done (all_said_no)."""
+    `said_no`: every tool he called to do something said it wasn't done (all_said_no); `undone`:
+    he was asked to do something, and has called nothing that does things (ACTION_ASKED, acted)."""
     if sentence.strip().strip(".!").lower() in stray:  # Gemma's lone "thought"
         return STRAY
     if said_no and claims_done(sentence):
         return CLAIM_CUT
+    if undone and claims_done(sentence):
+        return CLAIM_UNDONE
     if counting and COUNTDOWN.search(sentence) and TIME_ASKED.search(user):
         return COUNTED  # (unasked, it isn't said: speak.py)
     if told is not None and can_clock and TIME_ASKED.search(user) and guessed_time(sentence, told):

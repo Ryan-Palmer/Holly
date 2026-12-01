@@ -296,7 +296,8 @@ def test_its_model_failing_is_a_sim_fault_not_the_end_of_the_evals(make_holly):
 
 
 def test_asking_whether_its_done_after_it_was_isnt_a_claim_without_a_tool(make_holly):
-    lm = FakeLm([SET, "Ten minutes.", "It's set. Ten minutes, as before.", "Done. Down it goes."],
+    # (The live net cuts the first "Done. Down it goes." and asks once more: said again, it stands.)
+    lm = FakeLm([SET, "Ten minutes.", "It's set. Ten minutes, as before.", "Done. Down it goes.", "Done. Down it goes."],
                 side=sim(line("Pasta timer, ten minutes."), line("Is that on?"), line("Turn the oven down."),
                          line("", "done")))
     run = asyncio.run(su.talk(make_holly(lm), card(), lm, "m"))

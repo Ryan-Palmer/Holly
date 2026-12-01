@@ -216,3 +216,14 @@ def test_all_said_no_needs_every_side_effect_tool_to_say_so():
     assert g.all_said_no([("clock", "It's 10:00."), ("spotify", no)])  # the clock does nothing
     assert not g.all_said_no([("spotify", no), ("browser", "Done: on 'YouTube'.")])  # the second worked
     assert not g.all_said_no([("weather", "Rain.")]) and not g.all_said_no([])
+
+
+def test_action_asked_is_a_request_not_a_question():
+    from app import guards as g
+
+    for s in ["Holly, start brewing the loose-leaf tea for six minutes.", "Pause it.", "Could you turn the music down?",
+              "Turn it off completely", "Please set a timer for ten minutes", "OK Holly, play some jazz"]:
+        assert g.ACTION_ASKED.search(s), s
+    for s in ["Is the timer set?", "What's playing?", "I set the table earlier.", "The Tom Scott one.",
+              "[The timer 'tea': it's due now.]", "Did you pause it?"]:
+        assert not g.ACTION_ASKED.search(s), s
