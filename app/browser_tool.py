@@ -54,47 +54,18 @@ NEW_TASK = re.compile(r"\b(search|find|look for|open|go to|play|watch|put on|clo
 STEPS_IN = re.compile(r"^That's (\d+) steps in|^That's taking a lot of steps")
 
 
-class CannedBrowser:
-    """The browser for the evals: each site opens as a page of its own name with nothing on it,
-    and a video plays once Play is clicked. Records what was done."""
+# The evals' browser: the saved pages (app/canned_browser.py).
+from .canned_browser import CannedBrowser  # noqa: E402,F401
 
-    def __init__(self):
-        self.at, self.log, self.playing = "about:blank", [], False
 
-    def read(self):
-        return []
+THE_ONE_ASKED_ABOUT = re.compile(r"\b(?:play|watch|put on|start|open)\s+(?:it|that|this)(?: one)?\b", re.I)
 
-    def title(self):
-        return urlparse(self.at).hostname or ""
 
-    def url(self):
-        return self.at
-
-    def go(self, url):
-        self.log.append(("go", url))
-        self.at = url
-
-    def click(self, el):
-        self.log.append(("click", el.get("name")))
-        self.playing = self.playing or str(el.get("name", "")).lower().startswith("play")
-
-    def type(self, el, words, enter):
-        self.log.append(("type", words))
-
-    def scroll(self, down, end=False):
-        self.log.append(("scroll", down) + (("end",) if end else ()))
-
-    def screenshot(self, pairs):
-        return b""
-
-    def media(self):
-        return {"found": self.playing, "playing": self.playing}
-
-    def show_media(self):
-        pass
-
-    def command(self, name, url=""):
-        self.log.append(("command", name, url))
+def something_else(heard: str) -> bool:
+    """Do the crew's own words ask for something new, beside their yes or no? "Play it" is the
+    one he asked about; "search for the news instead" is something else."""
+    bare = THE_ONE_ASKED_ABOUT.sub("", HIS_NAME.sub("", heard))
+    return bool(NEW_TASK.search(bare) or re.search(r"\binstead\b", bare, re.I))
 
 
 def yes_or_no(*texts: str) -> bool | None:
@@ -141,6 +112,24 @@ def plain_command(said: str) -> bool:
     return bool(PLAIN_COMMAND.match(said))
 
 
+# What's on: answered from the page's title and the video's state, no model. Asked, he once named
+# a video's subject from nothing (the "what am I watching" scenario, 1 December).
+ON_SCREEN_ASKED = re.compile(r"\b(?:what(?:'s| is| am I| are we)|which)\b[^.?!]{0,25}\b(?:watching|on (?:the )?screen|"
+                             r"this (?:video|one|programme|show|page)|playing on (?:the )?(?:screen|telly|tv|browser))\b",
+                             re.I)
+# Money, posting, the account (browser_steps.REFUSED), about something on the page: the tool says
+# it's theirs to do. Asked to post a comment, he called nothing and said "I've posted it", twice.
+PAGE_THING = re.compile(r"\b(?:comment|video|channel|page|site|website|membership|subscription|playlist|tab|link|"
+                        r"button|basket|this|that)\b", re.I)
+
+
+def needs_the_browser(said: str) -> bool:
+    """Said with the browser in use, must his reply call a tool (app/context.py)? A plain command,
+    a question about what's on, or something the browser refuses about what's on the page."""
+    return (plain_command(said) or bool(ON_SCREEN_ASKED.search(said))
+            or (bs.refused(said) and bool(PAGE_THING.search(said))))
+
+
 class BrowserTool(Tool):
     name, schema, rules, filler = "browser", TOOL, "browser", "search"
 
@@ -184,8 +173,16 @@ class BrowserTool(Tool):
         """What goes back to the model for this request (`said`), or this answer. `heard`: the
         crew's own words, which settle a yes or no first: he passes "Yes, full screen please" on as
         "make it full screen", a new request by its words."""
+        # Their own words, a yes or a no, are the answer however he passed it on: "I just don't want
+        # you to put it full screen", passed on as "open iPlayer and play...", was taken for
+        # something new by its words, and the question dropped (1 December).
+        # Unless their words ask for something else too: "No, search for the news instead".
+        if ON_SCREEN_ASKED.search(heard or said):
+            return self.on_screen()
+        theirs = yes_or_no(heard) if heard else None
         if self.waiting and (self.asked_turn is not None and self.turn_number is not None
-                             and self.turn_number - self.asked_turn > 1 or self.new_task(said)):
+                             and self.turn_number - self.asked_turn > 1
+                             or (self.new_task(said) if theirs is None else something_else(heard))):
             # Not the answer to his question: asked turns ago (they talked of other things since),
             # or something else asked for in its own words. "Go on then", two turns after "Full
             # screen?" about the wrong video, played that video (30 November).
@@ -220,6 +217,9 @@ class BrowserTool(Tool):
             self.waiting = "carry on"
             return (f"Stopped after a few steps, on {self.where()}, not finished yet. Ask the crew whether to "
                     "carry on, in a few words; their answer goes back to this tool.")
+        if out == bs.CANT:
+            return ("Not done: anything with money, their account, sending, posting or deleting is the crew's "
+                    "to click, not yours. Tell them so, in a few words.")
         if out.startswith("I couldn't:"):
             return f"It didn't work: {out[len('I couldn' + chr(39) + 't:'):].strip()} Tell the crew, in a few words."
         if out == "Done.":
@@ -228,6 +228,16 @@ class BrowserTool(Tool):
             return f"{out} ({self.where()}). Tell the crew in a few words; they're watching."
         return (f"The page needs an answer before going on: {out} Ask the crew that, in your own words; their "
                 "answer goes back to this tool.")
+
+    def on_screen(self) -> str:
+        try:
+            media = self.backend.media()
+        except Exception as e:
+            return f"It didn't work: {getattr(e, 'reason', None) or e}. Tell the crew, in a few words."
+        state = (" A video on it is playing." if media.get("playing") else " A video on it is paused."
+                 if media.get("found") else "")
+        return (f"On screen: {self.where()}.{state} Tell the crew what it is from that, in a few words; "
+                "don't add to it.")
 
     def where(self) -> str:
         try:

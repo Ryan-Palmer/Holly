@@ -41,6 +41,34 @@ def test_not_full_screen_said_anywhere_is_the_answer():
     assert ("show media",) in b.log and ("command", "fullscreen", "") not in b.log
 
 
+def test_their_answer_counts_however_he_passes_it_on():
+    # Passed on as the whole request again, in new words: taken for something new, and the
+    # question dropped (the "not full screen, answered" scenario, 1 December).
+    t, b = tool("CLICK 1", at=SHOW)
+    t.handle("play the quiz")
+    said = "Holly, I want you to play it, I just don't want you to put it full screen"
+    assert t.handle("open the TV site and play the quiz", said).startswith("It's playing.")
+    assert ("command", "fullscreen", "") not in b.log
+
+
+def test_whats_on_is_answered_from_the_page():
+    # Asked "what am I watching?", he once named a subject from nothing (1 December).
+    t, b = tool(at=SHOW)  # no model asked
+    b.playing = True
+    said = t.handle("what am I watching", "Holly, what am I watching?")
+    assert said.startswith(f"On screen: '{SHOW}'") and "playing" in said
+
+
+def test_a_refused_request_is_told_as_theirs_to_do():
+    # Asked to post a comment, he called nothing and said "I've posted it" (1 December).
+    t, b = tool()
+    said = t.handle("post a comment saying great video")
+    assert said.startswith("Not done:") and "crew's" in said and b.log == []
+    assert bt.needs_the_browser("Holly, post a comment saying great video.")
+    assert bt.needs_the_browser("Holly, what am I watching?")
+    assert not bt.needs_the_browser("I need to pay the gas bill") and not bt.needs_the_browser("I'll post a letter")
+
+
 def test_not_yet_is_neither():
     assert bt.yes_or_no("Not yet") is None and bt.yes_or_no("Hang on") is None
     assert bt.yes_or_no("come out of full screen") is None  # a request of its own
@@ -91,7 +119,7 @@ def test_the_crews_own_words_are_the_request():
              "Holly, could you play the TechLinked video please?")
     asked = t.steps.lm.asked[0]
     assert 'in their own words: "could you play the TechLinked video please?"' in asked
-    assert 'As Holly passed it on: "search YouTube for TechLinked' in asked
+    assert 'Holly\'s guess at it, which may be wrong (their words come first): "search YouTube for TechLinked' in asked
 
 
 def test_the_videos_volume_is_turned_as_said():
@@ -138,6 +166,8 @@ def test_a_plain_command_with_the_browser_in_use_must_call_a_tool(make_holly):
     assert choice("Turn it down a bit") is None  # the browser not used yet: left to him
     holly.toolbox.by_name["browser"].request = "play the Tom Scott video"
     assert choice("Turn it down a bit, Holly") == "required"
+    # Named, as "required" alone can't say which: made to call one, he called the clock (1 December).
+    assert "That's for the browser tool, so call it." in lm.requests[-1]["messages"][-1]["content"]
     assert choice("Turn up the heating") is None  # not a browser command
 
 
@@ -231,7 +261,28 @@ def test_why_full_screen_failed_is_kept():
     assert any("the player wouldn't go full screen" in x for x in lines)
 
 
-def test_the_canned_browser_opens_any_site():
+def test_the_canned_browser_serves_the_saved_pages():
+    import pytest
+
+    from app.browser_link import NotConnected, Refused
+
     c = bt.CannedBrowser()
     c.go("https://www.bbc.co.uk/iplayer")
-    assert c.title() == "www.bbc.co.uk" and c.read() == [] and not c.media()["found"]
+    assert "iPlayer" in c.title() and len(c.read()) > 20 and not c.media()["found"]
+    c.go("https://www.example.org/")  # not saved: its host's name, nothing on it
+    assert c.title() == "www.example.org" and c.read() == []
+    c.go("https://www.youtube.com/")
+    video = next(e for e in c.read() if e["name"].startswith("Is it finally over?"))
+    c.click(video)  # a link goes where it points, and a video starts by itself
+    assert c.at.endswith("watch?v=techlinked01") and c.media()["playing"]
+    c.go("https://en.wikipedia.org/wiki/Main_Page")
+    c.type(c.read()[0], "walks around Keswick", True)  # a search box, searched
+    assert c.at == "https://en.wikipedia.org/w/index.php?search=walks+around+Keswick"
+    with pytest.raises(Refused):  # the extension's last-moment check
+        c.click({"kind": "button", "name": "Donate £5"})
+    c.blocked = {"facebook.com"}
+    with pytest.raises(Refused):
+        c.go("https://www.facebook.com/")
+    c.fail = "Chrome isn't connected: is it open, with Holly's extension?"
+    with pytest.raises(NotConnected):
+        c.read()

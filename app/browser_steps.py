@@ -153,8 +153,11 @@ class Action:
 def step_input(request: str, done: list[str], title: str, url: str, items: list[dict], heard: str = "") -> str:
     """`heard`: the crew's own words, when Holly passed them on in his: theirs are the request. On
     YouTube's home page, "play the TechLinked video" came as "search YouTube for TechLinked and
-    play the first video", and it searched, with the one they meant on the screen (1 December)."""
-    asked = (f"Their request, in their own words: \"{heard}\"\nAs Holly passed it on: \"{request}\""
+    play the first video", and it searched, with the one they meant on the screen (1 December).
+    His version labelled a guess: as "As Holly passed it on", his "play the latest TechLinked"
+    still searched 5 times in 5; as a guess that may be wrong, it clicked the video 5 in 5."""
+    asked = (f"Their request, in their own words: \"{heard}\"\nHolly's guess at it, which may be wrong (their "
+             f"words come first): \"{request}\""
              if heard and heard.strip().lower() != request.strip().lower() else f"Their request: \"{request}\"")
     return (asked + "\n\nDone so far: " + ("; ".join(done) or "nothing yet")
             + f"\n\nYou're on: {title or '(a blank page)'} ({url})\n\nOn the page:\n"
