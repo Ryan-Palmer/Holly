@@ -123,16 +123,6 @@ def state(cfg) -> dict:
                         questions=len(j.get("questions") or []),
                         done=sum(bool(q.get("done")) for q in j.get("questions") or []),
                         finished=j.get("finished")) for j in got if isinstance(j, dict)]
-        if key == "timers":  # with when the page shows each as nearly due
-            from .timers import warn_from
-
-            def warned(i: dict) -> dict:
-                try:
-                    return dict(i, warn=warn_from(i))
-                except (KeyError, TypeError, ValueError):
-                    return dict(i, warn=None)  # unreadable: shown, without the warning
-
-            got = [warned(i) for i in got if isinstance(i, dict)]
         out[key] = got
     return out
 

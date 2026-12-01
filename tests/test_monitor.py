@@ -190,13 +190,8 @@ def test_the_waiting_ship_is_served_and_the_page_does_without_it(make_holly, cfg
     assert got.status_code == 200 and got.text == ""  # no ship: the plain "AWAITING SIGNAL"
 
 
-def test_his_timers_come_with_when_the_page_warns_they_are_nearly_due(make_holly, cfg):
-    holly = talked(make_holly)
-    cfg.timers.file.parent.mkdir(parents=True, exist_ok=True)
-    cfg.timers.file.write_text(json.dumps([
-        {"label": "pasta", "due": "2026-11-22T12:20:00", "kind": "timer", "set": "2026-11-22T12:00:00"},
-        {"label": "ring Jo", "due": "2026-11-22T19:30:00", "kind": "reminder"},  # before "set" was kept
-        {"label": "garbled", "due": "half seven", "kind": "reminder"}]), encoding="utf-8")
-    got = TestClient(monitor.app(holly.events.folder, cfg)).get("/state").json()["timers"]
-    assert [(i["label"], i["warn"]) for i in got] == [
-        ("pasta", "2026-11-22T12:18:00"), ("ring Jo", "2026-11-22T19:29:00"), ("garbled", None)]
+def test_timers_show_amber_while_pending_and_red_once_due():
+    page = monitor.PAGE.read_text(encoding="utf-8")
+    assert ".timers li, .timers li .left, .timers li .when { color: var(--warn); }" in page
+    assert ".timers li.due, .timers li.due .left, .timers li.due .when { color: var(--bad); }" in page
+    assert 'li.classList.toggle("due", ms <= 0);' in page  # due or overdue, and still on the list
