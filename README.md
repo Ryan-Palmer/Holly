@@ -94,6 +94,10 @@ you've finished. If it's sure you have, he answers after 200 ms. If not
 rest. With Holly closed, `python -m app.turn` tries it on your voice and
 shows what it makes of each pause. Settings: `[listen]` in `holly.toml`.
 
+You can talk to him over a video: echo cancellation takes what the PC plays
+out of the mic (`echo_cancel`). When you say his name, the video in Chrome
+and Spotify pause, and they carry on when he nods off (`pause_media`).
+
 | Option | |
 |---|---|
 | `--no-face` | start without his face (it's on by default, if installed) |
@@ -154,7 +158,7 @@ covering his face on the phone.
   `[status]` in `holly.toml`.
 - **Timers and reminders.** "Set a timer for 20 minutes", "remind me at half
   seven tomorrow to ring Mum". He speaks up when one is due, even after a
-  restart.
+  restart. If a time could be morning or evening, he asks which.
 - **Spotify.** Play, pause, skip, volume, what's playing. Needs Spotify
   Premium. Create an app at
   [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard)
@@ -181,6 +185,16 @@ covering his face on the phone.
   from it, or open it. He finds it from your words or its day, and if more
   than one might be meant, he asks which. No setup. Limits are under
   `[research]` in `holly.toml`.
+- **The browser.** "Open YouTube and play the latest TechLinked", "make it
+  full screen", "turn it down", "close the YouTube tab". He works one tab of
+  your own Chrome through his extension, a few steps at a time, and checks
+  each action on the page before he says it's done. He never presses
+  anything that pays, orders, sends, submits, saves or deletes, and he asks
+  you before he posts a comment. To set it up, load `extension/` unpacked
+  in Chrome (`chrome://extensions`, developer mode), then paste
+  `data/browser_link.token` into its options once. Holly writes the token
+  at his first start. The options page also has a list of sites he must
+  leave alone. Settings are under `[browser]` in `holly.toml`.
 - **His face.** Ditto animates the still from his voice, in a window that
   scales to any size (F11 or a double-click for full screen), on an old
   monitor if you like (see `face/README.md`). It dozes off when he does. If
@@ -197,7 +211,12 @@ character is in `persona/`: `system_prompt.md`, example exchanges in
 in character, an offer passed over, the tool to call), each with why. Each
 tool's rules for when and how he uses it sit beside its code in `app/`, as a
 `.md` with the same name (`search.md` for `search.py`). Everything about what
-he's sent is built in `app/context.py`.
+he's sent is built in `app/context.py`. What the browser may never press is
+in `extension/filter.json`, read by Holly and the extension alike.
+
+`[recall]` has three trial flags, `hybrid`, `quote_turns` and `cite_notes`.
+Each was measured and left off: none helped, quoting turns made recall worse,
+and citing notes lost a fact from them.
 
 ## Evals
 
@@ -207,7 +226,18 @@ To check a change to his character, or another model, score him:
 .venv\Scripts\python -m app.evals                      # on holly.toml's model
 .venv\Scripts\python -m app.evals --model KEY --label try-31b
 .venv\Scripts\python -m app.evals --compare            # every scorecard so far
+.venv\Scripts\python -m app.evals --only browser       # the browser scenarios
+.venv\Scripts\python -m app.evals --set recall.hybrid=true --label hybrid
+.venv\Scripts\python -m app.evals --paired runs\BEFORE.json runs\AFTER.json
 ```
+
+`--set SECTION.KEY=VALUE` changes a `holly.toml` setting for that run only.
+`--scenario NAME` (with `--only scenarios`) runs only the scenarios named.
+Each scenario's pass rate comes with a Wilson interval, and the scorecard
+gives pass^k, the chance that k runs in a row all pass (`app/stats.py`).
+`--more-if-split N` gives a scenario that both passed and failed N more
+runs. `--paired` compares two scorecards scenario by scenario. It warns
+when the model, the web, LM Studio's runtime or the settings differ.
 
 A full run takes a couple of hours, and puts him through these, with a
 silent voice and his memory in a temporary folder:
@@ -306,19 +336,21 @@ the evals or in real talk, can come out.
 
 The evals' Holly gets a canned web (`app/canned_web.py`): fixed answers for
 his searches, a fixed week of weather and a made-up newsroom, so runs compare
-and spend no search credit. `--live-web` uses the real one; the search
+and spend no search credit. It also gets a canned browser (saved real pages
+and made-up YouTube ones, `app/canned_browser.py`) and a stand-in Spotify. `--live-web` uses the real one; the search
 pipeline itself is measured live by `--only search`.
 
 A scorecard goes to `runs/`: Markdown with every reply and transcript, and
 JSON for `--compare`. `--only` runs one part: `persona`, `scenarios`,
 `conversations`, `honesty`, `long`, `folds`, `reports`, `memory`, `status`,
-`voice` (the latest scorecard's replies, said and heard), or, on demand
+`browser`, `voice` (the latest scorecard's replies, said and heard), or, on demand
 only, `search` (58 labelled questions, where each answer came from; it
 spends Brave searches), `turns` (below) and `sim`. `sim` has a small
 second model play a crew member from a goal card in `app/sim_user.py`: who
 they are, what they want done, a turn limit, and the checks that decide
-whether it got done. That model is `[evals] sim_user_model`. It is loaded
-beside his model, so it must be small and not Gemma. `--session` asks
+whether it got done. That model is `[evals] sim_user_model`, Qwen3.5 4B. It
+is loaded beside his model, so it must be small. His own model also works,
+as a baseline with nothing to download. `--session` asks
 the persona prompts as one conversation, which shows ruts. Run it with LM
 Studio up and no Holly running. A new model also wants its quirks in a
 `[models]` table in `holly.toml`, including, for one that can't stop
@@ -379,8 +411,10 @@ from real use have Spotify's rules in his prompt, so they won't match.
 
 The fast tests stand in for the model, the web and the speakers: dates and
 timers, recall, the reports and research, his history, weather places, the
-clock, the ship's records, the wake word, the face going away, and his reply
-loop with its safety nets. The `lmstudio` ones use the real model: the
+clock, the ship's records, the wake word, the face going away, the browser's
+link and steps, and his reply loop with its safety nets. One test runs the
+extension's filter under Node to check it agrees with Python's. Without Node
+it's skipped. The `lmstudio` ones use the real model: the
 scenarios through his real reply loop (`app/scenarios.py`), with made-up
 memories in a temporary folder, the memory check's labelled lines, and the
 notes he writes. They need LM Studio, and no Holly running. Gemma varies, so
