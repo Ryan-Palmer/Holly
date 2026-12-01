@@ -30,10 +30,12 @@ import re
 import sqlite3
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 
+from . import citations
 from .config import RecallConfig
 from .console import DIM, RESET
 from .decisions import Decision, numbered, register, starts
@@ -107,6 +109,13 @@ If the entries mention who or what was asked about but don't answer it exactly,
 say what they do say about them.
 NOTHING: only if none of the entries mentions who or what was asked about."""
 
+# With cfg.recall.quote_turns: the entries are the exchanges word for word (quoted).
+QUOTE_PROMPT = """
+Each line of a past conversation starts with when it was said, in square brackets,
+then who said it: "[Tue 24 Nov 14:02] Crew: ..." is the crew, "Holly: ..." Holly.
+Those brackets say only when a line was said. Where who said something, or when,
+matters to the question, say so, and keep to the crew's own words for what they said."""
+
 # Words that match everything, so they're left out of the keyword search.
 STOPWORDS = set("""
 a an and are as at be been but by can could did do does for from had has have he her him his how i if in
@@ -146,14 +155,16 @@ EMBED_RETRY_S = 60.0  # after the embedding model failed (LM Studio restarting, 
 
 class Archive:
     def __init__(self, cfg: RecallConfig, lm: LmStudio, model: str, file: Path | None = None,
-                 records: Archive | None = None, talk: bool = True):
+                 records: Archive | None = None, talk: bool = True, reranker: Reranker | None = None):
         """His conversations' archive (`cfg.file`), or another store of entries
         with `file` (the ship's records, app/records.py: `talk` False). `records`,
-        if given, is searched by recall too."""
+        if given, is searched by recall too. `reranker`: scores the fused hits again
+        (cfg.hybrid only); none is built yet, so it's for the tests and a trial."""
         self.cfg = cfg
         self.lm = lm
         self.model = model
         self.records = records
+        self.reranker = reranker
         self.stopwords = TALK_STOPWORDS if talk else STOPWORDS
         file = file or cfg.file
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -176,13 +187,24 @@ class Archive:
 
     # Keeping --------------------------------------------------------------
 
-    def add(self, exchanges: list[tuple[str | None, str]]) -> None:
-        """Store exchanges: (when it was said, ISO, or None; the exchange as text)."""
+    def add(self, exchanges: list[tuple[str | None, str]]) -> list[int]:
+        """Store exchanges: (when it was said, ISO, or None; the exchange as text).
+        Returns their rowids, in order (for his notes to cite: app/citations.py)."""
         if not exchanges:
-            return
+            return []
         with self.lock:
-            self.db.executemany("INSERT INTO entries (at, text) VALUES (?, ?)", exchanges)
+            ids = [self.db.execute("INSERT INTO entries (at, text) VALUES (?, ?)", e).lastrowid for e in exchanges]
             self.db.commit()
+        return ids
+
+    def rows(self, ids: list[int]) -> dict[int, tuple[str | None, str]]:
+        """Entries by rowid: {rowid: (at, text)}; those not there are left out."""
+        if not ids:
+            return {}
+        with self.lock:
+            rows = self.db.execute(f"SELECT rowid, at, text FROM entries WHERE rowid IN ({','.join('?' * len(ids))})",
+                                   list(ids)).fetchall()
+        return {r[0]: (r[1], r[2]) for r in rows}
 
     def entry(self, n: int) -> str | None:
         """The nth entry's text (for picking one at random)."""
@@ -261,9 +283,9 @@ class Archive:
                 np.stack([np.frombuffer(r[1], np.float32) for r in rows]) if rows
                 else np.zeros((0, dims), np.float32))
 
-    def _by_meaning(self, texts: list[str], among: set[int] | None = None) -> list[int]:
-        """Rowids of the entries closest in meaning to any of `texts`, best first; only
-        those in `among`, if given (a day's entries)."""
+    def _by_meaning(self, texts: list[str], among: set[int] | None = None, n: int | None = None) -> list[int]:
+        """Rowids of the entries closest in meaning to any of `texts`, best first, at most
+        `n` (cfg.meaning_entries); only those in `among`, if given (a day's entries)."""
         model = self.cfg.embed_model
         if not model or time.monotonic() < self._embed_retry_at:
             return []
@@ -285,7 +307,7 @@ class Archive:
         sims = (mat @ queries.T).max(axis=1)
         if among is not None:
             sims = np.where(np.isin(ids, np.fromiter(among, np.int64, len(among))), sims, -1.0)
-        best = np.argsort(-sims)[: self.cfg.meaning_entries]
+        best = np.argsort(-sims)[: self.cfg.meaning_entries if n is None else n]
         return [int(ids[i]) for i in best if sims[i] >= self.cfg.min_similarity]
 
     def _page_index(self) -> list[tuple[str, re.Pattern, list[str]]]:
@@ -421,8 +443,13 @@ class Archive:
     def search(self, query: str, on: datetime.date | None = None,
                question: str = "") -> list[tuple[str | None, str]]:
         """Entries from days `query` or `question` (what was asked) names, matching
-        `query`'s key words, and closest in meaning to either. `on` is today, for
-        working out the days."""
+        `query`'s key words, and closest in meaning to either, as (at, text). `on` is
+        today, for working out the days."""
+        return list(self.search_rows(query, on, question).values())
+
+    def search_rows(self, query: str, on: datetime.date | None = None,
+                    question: str = "") -> dict[int, tuple[str | None, str]]:
+        """search, by rowid."""
         on = on or datetime.date.today()
         key_words = self._key_words
         words = key_words(query)
@@ -472,7 +499,7 @@ class Archive:
         if found:
             # A day was asked about, and he talked then: that day is the answer. Close
             # matches from other days made the judge answer "yesterday" with Thursday.
-            return list(found.values())
+            return found
         texts = [t for t in (query, question) if t]
         if titles := self._named(texts):
             # The pages named, first: their opening, and their parts that fit the rest.
@@ -481,22 +508,44 @@ class Archive:
             for title in titles:
                 for r in self._page_entries(title, rest):
                     found.setdefault(r[0], (r[1], r[2]))
+        cfg = self.cfg
+        rows = []
         with self.lock:
             if words:
                 # Each word, and for longer ones any word starting the same, less its last
                 # letter: "lasagna" finds "lasagne", "colour" finds "colours".
                 match = " OR ".join(f'"{w}"' + (f' OR "{w[:-1]}"*' if len(w) >= 5 else "") for w in words)
                 rows = self.db.execute("SELECT rowid, at, text FROM entries WHERE entries MATCH ? "
-                                       "ORDER BY bm25(entries) LIMIT ?", (match, self.cfg.max_entries)).fetchall()
-                for r in rows:
-                    found.setdefault(r[0], (r[1], r[2]))
+                                       "ORDER BY bm25(entries) LIMIT ?",
+                                       (match, cfg.fusion_pool if cfg.hybrid else cfg.max_entries)).fetchall()
+        if cfg.hybrid:
+            # Both searches ranked deeper, fused by rank, and only the best kept: before, every
+            # keyword match and every close one went to the judge, however weak.
+            fused = [i for i in rrf([[r[0] for r in rows], self._by_meaning(texts, n=cfg.fusion_pool)], cfg.rrf_k)
+                     if i not in found]
+            if self.reranker and fused:
+                fused = self._reranked(f"{query} {question}".strip(), fused)
+            kept = fused[:cfg.fused_entries]
+            by_id = self.rows(kept)
+            found |= {i: by_id[i] for i in kept if i in by_id}
+            return found
+        for r in rows:
+            found.setdefault(r[0], (r[1], r[2]))
         if close := [i for i in self._by_meaning(texts) if i not in found]:
-            with self.lock:
-                marks = ",".join("?" * len(close))
-                rows = self.db.execute(f"SELECT rowid, at, text FROM entries WHERE rowid IN ({marks})",
-                                       close).fetchall()
-            found |= {r[0]: (r[1], r[2]) for r in rows}
-        return list(found.values())
+            found |= self.rows(close)
+        return found
+
+    def _reranked(self, query: str, ids: list[int]) -> list[int]:
+        """The first cfg.rerank_pool of `ids` in the reranker's order, best first, then the rest."""
+        pool, rest = ids[:self.cfg.rerank_pool], ids[self.cfg.rerank_pool:]
+        texts = self.rows(pool)
+        pool = [i for i in pool if i in texts]
+        scores = list(self.reranker(query, [texts[i][1][:ENTRY_CHARS] for i in pool]))
+        if len(scores) != len(pool):  # a reranker gone wrong: the fused order stands
+            print(f"  (the reranker gave {len(scores)} scores for {len(pool)} entries: not reranked)", flush=True)
+            return ids
+        order = sorted(range(len(pool)), key=lambda k: -scores[k])  # stable: ties keep the fused order
+        return [pool[k] for k in order] + rest
 
     def recall(self, query: str, question: str, said: str = "", asked: str = "", notes: str = "") -> Lookup:
         """Look `query` up, and answer `question` (what Holly asks, or failing that
@@ -558,13 +607,23 @@ class Archive:
                notes: str = "") -> tuple[list[tuple[str | None, str]], str, str, str]:
         """What a search finds, and how the judge is shown it: (the hits, the entries
         as text, which days it's about, and the question with its days as dates)."""
-        hits = self.search(query, question=question)
+        rows = self.search_rows(query, question=question)
         days = sorted(days_in(f"{query} {question}", datetime.date.today()))
+        if notes and self.cfg.quote_turns:  # the crew's own words behind the notes asked about
+            # A day asked about, only that day's: search keeps other days out on purpose.
+            on = {d.isoformat() for d in days}
+            for i, r in self.cited_turns(notes, f"{query} {question}").items():
+                if not on or (r[0] or "")[:10] in on:
+                    rows.setdefault(i, r)
+        hits = list(rows.values())
+        notes = citations.strip(notes)
         if self.records and not days:  # a day asked about is about a conversation
             hits += self.records.search(query, question=question)
         if said:
             hits.insert(0, (None, f"(Said in this conversation, by the crew:)\n{said}"))
-        entries = "\n\n".join(text[:ENTRY_CHARS] for _, text in sorted(hits, key=lambda h: h[0] or ""))
+        # Cut, then stamped: the stamps shouldn't cost a long entry its text.
+        show = quoted if self.cfg.quote_turns else lambda at, text: text
+        entries = "\n\n".join(show(at, text[:ENTRY_CHARS]) for at, text in sorted(hits, key=lambda h: h[0] or ""))
         if notes:  # first, and whole: they're short, and kept to a budget
             entries = f"(His notes on earlier conversations:)\n{notes}" + (f"\n\n{entries}" if entries else "")
         about = f"\n(The question is about {', '.join(day(d) for d in days)}.)" if days else ""
@@ -579,8 +638,26 @@ class Archive:
 
         return hits, entries, about, _DAY_WORDS.sub(on, question) if days else question
 
+    def cited_turns(self, notes: str, asked: str) -> dict[int, tuple[str | None, str]]:
+        """The archive's exchanges behind the lines of `notes` that share a key word with
+        `asked` (app/citations.py), those sharing most first, cfg.cited_turns at most:
+        {rowid: (at, text)}. "Friday: the boiler man's coming [r12]" is a paraphrase;
+        row 12 has what the crew said, and when."""
+        words = self._key_words(asked)
+
+        def shared(line: str) -> int:
+            # As search does: a longer word matches one starting the same, less its last letter.
+            have = self._key_words(line)
+            return sum(any(h == w or len(w) >= 5 and h.startswith(w[:-1]) for h in have) for w in words)
+
+        lines = sorted(((n, ids) for line, ids in citations.cited(notes) if ids and (n := shared(line))),
+                       key=lambda x: -x[0])
+        ids = list(dict.fromkeys(i for _, row in lines for i in row))[:self.cfg.cited_turns]
+        found = self.rows(ids)
+        return {i: found[i] for i in ids if i in found}
+
     def _judge(self, entries: str, question: str, query: str, about: str) -> str:
-        return self.lm.ask(JUDGE_PROMPT.format(today=today()),
+        return self.lm.ask(JUDGE_PROMPT.format(today=today()) + (QUOTE_PROMPT if self.cfg.quote_turns else ""),
                            f"{entries}\n\nQuestion: {question}\n(Searched for: {query}){about}",
                            self.model, self.cfg.summary_max_tokens)
 
@@ -593,6 +670,47 @@ class Archive:
         return Lookup(query, f"{why} If this conversation or your notes say, answer from them. If not, "
                              "tell the crew you don't remember, in your own words. Don't make up what was "
                              "said, or when.", 0, search_s * 1000, judge_s * 1000, [query])
+
+
+# A reranker: given the search and the texts found, a score for each, higher better. A small
+# cross-encoder would fit here; none is built (it would be a download).
+Reranker = Callable[[str, list[str]], list[float]]
+
+
+def rrf(rankings: list[list[int]], k: int = 60) -> list[int]:
+    """Reciprocal Rank Fusion: ids from several rankings, best first, each scored
+    sum(1 / (k + rank)) over the rankings it's in, rank counting from 1. An id in one
+    ranking only still scores. Ties keep the order the ids were first met in."""
+    score = rrf_scores(rankings, k)
+    return sorted(score, key=lambda i: -score[i])  # sorted is stable: first met, first
+
+
+def rrf_scores(rankings: list[list[int]], k: int = 60) -> dict[int, float]:
+    """rrf's scores, by id, in the order the ids were first met."""
+    score: dict[int, float] = {}
+    for ranking in rankings:
+        for rank, i in enumerate(dict.fromkeys(ranking), 1):  # an id twice in one ranking counts once
+            score[i] = score.get(i, 0.0) + 1.0 / (k + rank)
+    return score
+
+
+def quoted(at: str | None, text: str, on: datetime.date | None = None) -> str:
+    """An archived exchange as quoted lines, each with when and who: "[Tue 24 Nov 14:02]
+    Crew: ...", "[Tue 24 Nov 14:02] Holly: ...", with the year if it isn't this year (`on`
+    is today): "[Mon 24 Nov 2025 14:02]". Only the crew's line carries a time, so his reply
+    has the exchange's. Its "(said on ...)" line goes (the stamps say it); tool lines stay
+    as they are. Anything else (the ship's records, an entry with no time, what's been said
+    in this conversation) comes back as it is."""
+    if not at or text.startswith(RECORD):
+        return text
+    try:
+        t = datetime.datetime.fromisoformat(at)
+    except ValueError:
+        return text
+    year = f" {t.year}" if t.year != (on or datetime.date.today()).year else ""
+    stamp = f"[{WEEKDAYS[t.weekday()][:3].title()} {t.day} {MONTHS[t.month - 1][:3].title()}{year} {t:%H:%M}]"
+    return "\n".join(f"{stamp} {line}" if line.startswith(("Crew: ", "Holly: ")) else line
+                     for line in text.splitlines() if not line.startswith("(said on "))
 
 
 def _unit(v) -> np.ndarray:

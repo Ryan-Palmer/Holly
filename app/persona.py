@@ -10,7 +10,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from . import guards
+from . import citations, guards
 from .config import PersonaConfig
 
 CHARS_PER_TOKEN = 4  # roughly, for English
@@ -310,20 +310,27 @@ class Conversation:
             return 0
         return self.compaction_split(self.resume_chars)
 
-    def transcript(self, end: int) -> str:
+    @property
+    def cites(self) -> bool:
+        """Do his notes cite the archive rows they came from (cfg.recall.cite_notes)?"""
+        return bool(self.archive and getattr(self.archive.cfg, "cite_notes", False))
+
+    def transcript(self, end: int, labelled: bool = False) -> str:
         """history[:end] as plain text, for writing notes on, with the day
         and time each exchange began. Of an exchange where he recalled, only
         what the crew said: the answers are already kept (the archive, the
         ship's records), and given them, the notes filled with Red Dwarf
         ("About the crew: Lister, Cat..."). The crew's line stays: "Remember
-        Jo? She's coming on Friday now" is news."""
-        return "\n".join(text for _, text in self.exchanges(end, recalled=False))
+        Jo? She's coming on Friday now" is news. `labelled`: each exchange
+        starts with its label, for the notes to cite (app/citations.py)."""
+        return "\n".join(text for _, text in self.exchanges(end, recalled=False, labelled=labelled))
 
-    def exchanges(self, end: int, recalled: bool = True) -> list[tuple[str | None, str]]:
+    def exchanges(self, end: int, recalled: bool = True, labelled: bool = False) -> list[tuple[str | None, str]]:
         """history[:end] as one plain-text entry per exchange, each with when
         it was said (ISO, or None for history from before that was kept).
         Without `recalled`, an exchange where he used recall is cut down to
-        what the crew said."""
+        what the crew said. `labelled`: each starts with its label (citations.label),
+        numbered as in the whole list, as archived, whatever's left out."""
         out: list[tuple[str | None, list[str], list[str]]] = []  # (when, its lines, the crew's own)
         skip: set[int] = set()
         for m in self.history[:end]:
@@ -349,7 +356,8 @@ class Conversation:
                     lines.append(f"Holly: {text}")
             elif m["role"] == "tool":
                 lines.append(f"(It told him: {' '.join(text.split())[:TOOL_RESULT_CHARS]})")
-        return [(at, "\n".join(lines if recalled or i not in skip else crew))
+        return [(at, (f"{citations.label(i)} " if labelled else "")
+                 + "\n".join(lines if recalled or i not in skip else crew))
                 for i, (at, lines, crew) in enumerate(out) if recalled or i not in skip or crew]
 
     def last_about_the_crew(self) -> bool:
@@ -372,23 +380,27 @@ class Conversation:
                 lines.append(f"- {said}{' '.join(text.split())[:chars]}")
         return "\n".join(lines[-n:])
 
-    def _archive(self, end: int) -> None:
-        """Keep history[:end] in the archive, as it leaves the history. A
-        failure is reported, not raised: losing the archive's copy is better
-        than losing the turn."""
+    def _archive(self, end: int) -> list[int]:
+        """Keep history[:end] in the archive, as it leaves the history; returns the
+        rowids, one an exchange. A failure is reported, not raised (and none are
+        returned): losing the archive's copy is better than losing the turn."""
         if not self.archive or not end:
-            return
+            return []
         try:
-            self.archive.add(self.exchanges(end))
+            return self.archive.add(self.exchanges(end)) or []
         except Exception as e:  # a locked or broken database file
             print(f"Couldn't add to Holly's archive: {e!r}", flush=True)
+            return []
 
     def apply_compaction(self, end: int, dropped: list[dict], notes: str) -> bool:
         """Replace history[:end] with `notes`, if the history still starts
-        with the messages that were summarised (`dropped`)."""
+        with the messages that were summarised (`dropped`). Citing (`cites`), the
+        notes' labels are made the rows the exchanges were archived as."""
         if len(self.history) < end or any(a is not b for a, b in zip(self.history[:end], dropped)):
             return False
-        self._archive(end)
+        rows = self._archive(end)
+        if self.cites:  # unarchived, no rows: the labels go, rather than point at nothing
+            notes = citations.resolve(notes, rows, self.memory)
         del self.history[:end]
         self.memory = notes.strip()
         self.save()

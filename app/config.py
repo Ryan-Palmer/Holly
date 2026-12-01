@@ -182,6 +182,21 @@ class RecallConfig:
     offer_memories: bool = True
     offer_every: int = 3
     offer_ms: int = 400
+    # Hybrid retrieval (app/archive.py, Archive.search): the keyword and meaning searches each
+    # ranked fusion_pool deep, fused by Reciprocal Rank Fusion (rrf_k), and the best
+    # fused_entries kept. Off: every keyword match (max_entries) and every close one
+    # (meaning_entries), as before. Covers the ship's records too (they share these settings).
+    hybrid: bool = False
+    rrf_k: int = 60
+    fusion_pool: int = 30
+    fused_entries: int = 16
+    rerank_pool: int = 30  # of the fused, scored again by a reranker, if one is given (none is built)
+    # The past in the crew's own words: the archive's exchanges shown to the judge as quoted lines,
+    # "[Tue 24 Nov 14:02] Crew: ...", and the turns behind the notes the question touches.
+    quote_turns: bool = False
+    cited_turns: int = 8  # turns fetched for the notes matched, at most
+    # The nightly fold's notes cite the archive rows they came from ("... [r12 r15]"), hidden from him.
+    cite_notes: bool = False
 
 
 @dataclass(frozen=True)
