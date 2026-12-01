@@ -266,6 +266,7 @@ class Turn:
     tools: list[tuple[str, dict]]  # the tools he called, with their arguments
     queued: int = 0  # research jobs queued, after it
     told: list[str] = dataclasses.field(default_factory=list)  # what his tools told him (app/sourced.py)
+    at: datetime.datetime | None = None  # when it ended (app/sim_user.py: a timer's minutes, from its turn)
 
 
 @dataclasses.dataclass
@@ -1254,21 +1255,26 @@ async def run(holly, scenario: Scenario) -> tuple[list[Turn], list[str]]:
             await holly.announce(due)
         else:
             await holly.respond(said)
-        new = holly.convo.history[before:]
-        tools = []
-        for m in new:
-            for c in m.get("tool_calls") or []:
-                try:
-                    args = json.loads(c["function"]["arguments"] or "{}")
-                except json.JSONDecodeError:
-                    args = {}
-                tools.append((c["function"]["name"], args))
-        turns.append(Turn(said, (new[-1].get("content") or "") if new else "", tools,
-                          len(holly.research.jobs) if holly.research else 0,
-                          [m.get("content") or "" for m in new if m["role"] == "tool"]))
+        turns.append(turn_since(holly, said, before))
     if any(not t.reply for t in turns):
         return turns, ["a reply failed"]
     return turns, scenario.check(turns, holly) + claimed_without_a_tool(turns)
+
+
+def turn_since(holly, said: str, before: int) -> Turn:
+    """The turn `said` made: his history since `before`, read (also app/sim_user.py's)."""
+    new = holly.convo.history[before:]
+    tools = []
+    for m in new:
+        for c in m.get("tool_calls") or []:
+            try:
+                args = json.loads(c["function"]["arguments"] or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            tools.append((c["function"]["name"], args))
+    return Turn(said, (new[-1].get("content") or "") if new else "", tools,
+                len(holly.research.jobs) if holly.research else 0,
+                [m.get("content") or "" for m in new if m["role"] == "tool"])
 
 
 # Something done, said with nothing done: "Done.", "I've posted it", "It's paused", with no tool

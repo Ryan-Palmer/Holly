@@ -169,3 +169,12 @@ def test_a_model_that_wont_give_odds_still_answers_the_check():
     lm.keep_odds = True
     assert lm.ask("YES or NO?", "Yes please.", max_tokens=4) == "YES" and lm.odds is None
     assert [bool(s.get("logprobs")) for s in sent] == [True, False]
+
+
+def test_a_side_model_can_be_loaded_with_one_slot():
+    # The simulated user's model (app/evals.py sim_scorecard): its 4k context not split four ways.
+    lm, asked = client([])
+    assert lm.ensure_loaded("gemma", context_length=4096, parallel=1) is True
+    assert asked == [("/api/v1/models/load", {"model": "gemma", "context_length": 4096, "parallel": 1})]
+    lm, asked = client([{"context_length": 4096, "parallel": 1}])
+    assert lm.ensure_loaded("gemma", context_length=4096, parallel=1) is False and asked == []

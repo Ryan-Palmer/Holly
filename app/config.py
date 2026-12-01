@@ -257,6 +257,9 @@ class EvalsConfig:
                                                   "qwen/qwen3.8-27b": "medium"}, compare=False)
     judge_context: int = 49152  # tokens: a whole conversation, its tools' answers, and thinking
     reply_judge: str = "qwen/qwen3.8-27b"  # scores the persona replies alone, as the user would
+    # Plays the crew from a goal card (app/sim_user.py, --only sim): small, beside his model, and
+    # not Gemma, so it doesn't share his habits. "": none, and --only sim says so.
+    sim_user_model: str = ""
 
 
 @dataclass(frozen=True)

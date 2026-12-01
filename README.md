@@ -314,7 +314,11 @@ JSON for `--compare`. `--only` runs one part: `persona`, `scenarios`,
 `conversations`, `honesty`, `long`, `folds`, `reports`, `memory`, `status`,
 `voice` (the latest scorecard's replies, said and heard), or, on demand
 only, `search` (58 labelled questions, where each answer came from; it
-spends Brave searches) and `turns` (below). `--session` asks
+spends Brave searches), `turns` (below) and `sim`. `sim` has a small
+second model play a crew member from a goal card in `app/sim_user.py`: who
+they are, what they want done, a turn limit, and the checks that decide
+whether it got done. That model is `[evals] sim_user_model`. It is loaded
+beside his model, so it must be small and not Gemma. `--session` asks
 the persona prompts as one conversation, which shows ruts. Run it with LM
 Studio up and no Holly running. A new model also wants its quirks in a
 `[models]` table in `holly.toml`, including, for one that can't stop

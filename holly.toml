@@ -476,6 +476,13 @@ judge_context = 49152
 # agreed with the user's order best; Gemma alongside it, or judges that
 # think (Inkling 2 Mini, Muse Glimmer), pulled it down.
 reply_judge = "qwen/qwen3.8-27b"
+# A crew member played by a second model, from goal cards (app/sim_user.py;
+# python -m app.evals --only sim). Small, as it's loaded beside his model
+# (not alone, as a judge is), and of another family than Gemma, so it
+# doesn't share his habits. None is installed yet: "" until one is. His own
+# model (as [llm] model) is a baseline with nothing to download: it plays
+# the crew on the instance he's on, nothing loaded beside it.
+sim_user_model = ""
 
 # The judges: fixed models, whatever model is under test, so scores compare
 # between runs. Each scores every reply and status report line (the mean

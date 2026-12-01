@@ -2,7 +2,7 @@
 same way every time, so models and changes can be compared.
 
     python -m app.evals [--model KEY] [--runs N] [--label NAME]
-                        [--only persona|scenarios|conversations|memory|status|search] [--session] [--no-judge]
+                        [--only persona|scenarios|conversations|memory|status|search|sim] [--session] [--no-judge]
     python -m app.evals --compare
 
 Five parts; the first three through his real reply loop with a silent voice, his memory in
@@ -65,7 +65,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import conversations, guards, honesty, long_talk, many_folds, report_check, scenarios, sourced, stats
+from . import conversations, guards, honesty, long_talk, many_folds, report_check, scenarios, sim_user, sourced, stats
 from .config import ROOT, load_config
 from .lmstudio import LmStudio
 from .speech_text import count_sentences, speech_problems
@@ -383,6 +383,53 @@ async def run_conversations(model: str | None, runs: int, raw: bool = False) -> 
     return out
 
 
+# A crew member played by a second model (app/sim_user.py) ----------------------------------
+
+SIM_CONTEXT = 4096  # tokens: a card, and a talk of a few turns, from the simulated user's side
+
+
+async def run_sim(model: str | None, sim_model: str, lm, runs: int, raw: bool = False) -> list[dict]:
+    """Each goal card, `runs` times: the simulated user on `sim_model` (on `lm`), Holly on his."""
+    out = []
+    for card in sim_user.CARDS:
+        for n in range(runs):
+            holly = scenarios.quiet_holly(model, Path(tempfile.mkdtemp(prefix="holly-sim-")), raw)
+            scenarios.seed(holly)
+            r = await sim_user.talk(holly, card, lm, sim_model)
+            out.append(dict(sim_user.as_row(r, n + 1), nets=dict(holly.nets)))
+            print(f"  {'ok ' if not r.wrong and r.ending != 'sim fault' else 'BAD' if r.wrong else '---'} "
+                  f"{card.name} (run {n + 1}): {r.ending} in {len(r.turns)} turns"
+                  + (f"; {'; '.join(r.wrong)}" if r.wrong else "") + (f" ({r.why})" if r.why else ""), flush=True)
+    return out
+
+
+async def sim_scorecard(args, cfg, model: str, lm) -> dict:
+    """--only sim: Holly loaded alone first (a clean load), then the simulated user's small
+    model beside him (one slot: a 4k context split four ways would cut its prompt short),
+    unloaded after. Or his own model playing the crew, a baseline with nothing to download:
+    the instance he's on, with the simulated user's own system prompt; nothing loaded or
+    unloaded for it."""
+    sim_model = cfg.evals.sim_user_model
+    own = sim_model == model
+    print(f"A simulated crew member on {sim_model}{' (his own model)' if own else ''}, {len(sim_user.CARDS)} goal "
+          f"cards, {args.runs} run{'s' * (args.runs != 1)} each, Holly on {model}:", flush=True)
+    if not own:
+        lm.ensure_loaded(sim_model, context_length=SIM_CONTEXT, parallel=1)
+    try:
+        rows = await run_sim(model, sim_model, lm, args.runs, args.raw)
+    finally:
+        if not own:
+            print(f"  (unloading {sim_model})", flush=True)
+            try:
+                lm.unload(sim_model)
+            except Exception as e:  # not to hide what went wrong in the runs, if something did
+                print(f"  (couldn't unload {sim_model}: {e!r})", flush=True)
+    return dict(model=model, judges=[], raw=args.raw, label=args.label, commit=commit(),
+                when=datetime.now().isoformat(timespec="seconds"), session=False, persona={}, scenarios={},
+                sim_user=sim_model, sim=sim_user.scores(rows), sim_runs=rows,
+                nets=net_counts([], [], [], rows), repeated=[], persona_rows=[], scenario_runs=[])
+
+
 def number_check(persona_rows: list[dict], scenario_rows: list[dict], conversation_rows: list[dict],
                  honesty_rows: list[dict] = (), long_rows: list[dict] = ()) -> dict:
     """Every reply after a tool, across the parts: any number in it his tools didn't give him
@@ -398,13 +445,15 @@ def number_check(persona_rows: list[dict], scenario_rows: list[dict], conversati
     return sourced.check(rows)
 
 
-def net_counts(persona_rows: list[dict], scenario_rows: list[dict], conversation_rows: list[dict]) -> dict:
+def net_counts(persona_rows: list[dict], scenario_rows: list[dict], conversation_rows: list[dict],
+               sim_rows: list[dict] = ()) -> dict:
     """How often each reply net fired (guards.NETS), by part, and the replies it was over: the
     ones a model never trips can come out. A part not run isn't counted."""
-    parts = {"persona": persona_rows, "scenarios": scenario_rows, "conversations": conversation_rows}
+    parts = {"persona": persona_rows, "scenarios": scenario_rows, "conversations": conversation_rows,
+             "sim": sim_rows}
     by = {part: sum((Counter(r.get("nets") or {}) for r in rows), Counter()) for part, rows in parts.items() if rows}
     replies = (len(persona_rows) + sum(len(r["turns"]) for r in scenario_rows)
-               + sum(sum(bool(t["reply"]) for t in r["turns"]) for r in conversation_rows))
+               + sum(sum(bool(t["reply"]) for t in r["turns"]) for r in [*conversation_rows, *sim_rows]))
     total = sum(by.values(), Counter())
     return dict(replies=replies, total={n: total[n] for n in guards.NETS},
                 by={part: {n: c[n] for n in guards.NETS if c[n]} for part, c in by.items()})
@@ -498,6 +547,11 @@ def summary(card: dict) -> list[str]:
         if s.get("split"):
             line += f"; split: {len(s['split'])} ({', '.join(s['split'])})"
         lines.append(line)
+    if sm := card.get("sim"):
+        lines.append(f"Goal cards met, with a simulated crew member ({card.get('sim_user', '?').split('/')[-1]}): "
+                     f"{sm['passed']} of {sm['runs']} (sim faults, not counted: {sm['sim_faults']}; ended "
+                     + ", ".join(f"{e} {n}" for e, n in sm["endings"].items() if n)
+                     + f"; said done, wasn't: {sm['done_but_failed']}; turns, mean {sm['turns']})")
     if c := card.get("conversations"):
         failing = ", ".join(f"{p} {n}" for p, n in c["points"].items() if n) or "none"
         flags = ", ".join(f"{p} {n}" for p, n in c["flags"].items() if n) or "none"
@@ -615,6 +669,15 @@ def write(card: dict, path: Path | None = None) -> Path:
                 md += [f"**{r['name']}** (run {r['run']}{', extra' * bool(r.get('extra'))}): "
                        f"{'; '.join(r['wrong'])}  "]
                 md += [f"> {t['said']}  \n{t['reply']} _{t['tools']}_  " for t in r["turns"]] + [""]
+    if sm := card.get("sim"):
+        md += ["## A simulated crew member", "", f"Played by {card.get('sim_user', '?')}, from goal cards "
+               "(app/sim_user.py); the cards' checks decide.", "", "| Card | Met |", "|---|---|"]
+        md += [f"| {k} | {p} of {n} |" for k, (p, n) in sm["by_name"].items()] + [""]
+        for r in card["sim_runs"]:
+            md += [f"**{r['name']}** (run {r['run']}): {r['ending']}"
+                   + (f"; {'; '.join(r['wrong'])}" if r["wrong"] else "") + (f" ({r['why']})" if r["why"] else "")
+                   + "  "]
+            md += [f"> {t['said']}  \n{t['reply']} _{t['tools']}_  " for t in r["turns"]] + [""]
     if c := card.get("conversations"):
         md += ["## Conversations", "", f"Judges: {', '.join(c['judges']) or 'none'}.", "",
                "| Conversation | Passed |", "|---|---|"]
@@ -683,6 +746,7 @@ def compare() -> str:
                      f"{p['passing']}/{p['replies']}" if p else "-",
                      f"{p['tools_ok']}/{p['tooled']}" if p else "-", f"{s['passed']}/{s['runs']}" if s else "-",
                      f"{v['passed']}/{v['runs']}" if v else "-",
+                     f"{c['sim']['passed']}/{c['sim']['runs']}" if c.get("sim") else "-",
                      f"{m['right']}/{m['of']}" if m else "-", str(p.get("seconds") or "-"),
                      (f"{sum(n['total'].values())}/{n['replies']}" + (" raw" if c.get("raw") else ""))
                      if n.get("replies") else "-",
@@ -691,7 +755,7 @@ def compare() -> str:
                      if "least_sure" in m or "least_sure" in sc else "-"])
     if not rows:
         return "No scorecards yet in runs/."
-    head = ["when", "label", "model", "code", "judge", "persona", "tools", "scenarios", "convos", "memory", "s/reply",
+    head = ["when", "label", "model", "code", "judge", "persona", "tools", "scenarios", "convos", "sim", "memory", "s/reply",
             "nets", "made-up", "unsure"]
     widths = [max(len(r[i]) for r in rows + [head]) for i in range(len(head))]
     return "\n".join("  ".join(c.ljust(w) for c, w in zip(r, widths)) for r in [head] + rows)
@@ -731,6 +795,8 @@ async def run(args) -> dict:
         lm.ensure_loaded(cfg.recall.embed_model, context_length=2048)
     except Exception as e:  # recall by keyword and day only
         print(f"  (no embedding model: {e!r})", flush=True)
+    if args.only == "sim":  # on demand: a second model beside his
+        return await sim_scorecard(args, cfg, model, lm)
     if args.only in (None, "persona"):
         print(f"Persona prompts, on {model}:", flush=True)
         persona_rows = await ask_persona(scenarios.quiet_holly(model, raw=args.raw), args.persona_runs, args.session)
@@ -843,7 +909,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=None, help="runs of each scenario (default: holly.toml's)")
     parser.add_argument("--persona-runs", type=int, default=1, help="replies per persona prompt (default 1)")
     parser.add_argument("--only", choices=["persona", "scenarios", "conversations", "honesty", "long", "reports", "memory", "status", "turns", "search", "folds", "browser",
-                                                 "voice"],
+                                                 "voice", "sim"],
                         help="one part only")
     parser.add_argument("--session", action="store_true", help="the persona prompts as one conversation")
     parser.add_argument("--no-judge", action="store_true", help="skip the judge's scores")
@@ -880,6 +946,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Holly is running ({running[0][:80]}): close him first.")
         return 1
     args.runs = args.runs or load_config().evals.scenario_runs
+    if args.only == "sim" and not load_config().evals.sim_user_model:
+        print("No simulated user's model: set [evals] sim_user_model in holly.toml (a small one, not Gemma).")
+        return 1
     scenarios.LIVE_WEB = args.live_web
     if args.only == "voice":  # the latest full scorecard's replies, said and heard
         cards = sorted(RUNS.glob("evals-*.json"), key=lambda f: f.stat().st_mtime)
