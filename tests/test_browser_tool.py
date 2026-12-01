@@ -115,6 +115,64 @@ def test_a_refusal_is_for_telling():
     assert said.startswith("It didn't work: Chrome isn't connected") and said.endswith("in a few words.")
 
 
+def test_an_old_question_isnt_answered_turns_later():
+    """Asked "Full screen?" about the wrong video, they talked of other things for two turns, then
+    "Go on then": the wrong video was played (30 November). Turns later, it's a new request."""
+    t, b = tool("CLICK 1", "CLICK 1", at=SHOW)
+    t.turn_number = 4
+    assert "full screen" in t.handle("play the quiz")
+    t.turn_number = 7
+    again = t.handle("play the quiz", "Go on then")
+    assert "full screen" in again and ("click", "Play") not in b.log  # asked afresh, not played
+
+
+def test_the_next_turns_answer_still_counts():
+    t, b = tool("CLICK 1", at=SHOW)
+    t.turn_number = 4
+    t.handle("play the quiz")
+    t.turn_number = 5
+    assert t.handle("play the quiz", "Go on then").startswith("It's playing, full screen.")
+
+
+def test_something_new_asked_for_isnt_taken_as_the_answer():
+    """'No, search for the news instead': the model passes on a new request; the "no" in the crew's
+    words mustn't play the held-back video, not full screen."""
+    t, b = tool("CLICK 1", "DONE", at=SHOW)
+    t.handle("play the quiz")
+    out = t.handle("search the TV site for the news", "No, search for the news instead")
+    assert out.startswith("Done") and ("click", "Play") not in b.log and t.steps.pending is None
+
+
+def test_closing_the_tab_is_done_as_said():
+    """No model: "close the iPlayer tab" came back DONE with the tab still open (30 November)."""
+    from app import browser_steps as bs
+
+    t, b = tool(at=SHOW)  # no answers scripted: the model isn't asked
+    assert t.handle("close the iPlayer tab").startswith("Done")
+    assert ("command", "close_tab", "") in b.log
+    for said in ("close tab", "Close this tab please", "Holly, could you close the YouTube tab?",
+                 "close that tab"):
+        assert bs.close_tab_said(said), said
+    for said in ("don't close the tab", "close the other tabs", "close the cookie banner",
+                 "open a new tab", "close all the tabs"):
+        assert not bs.close_tab_said(said), said
+
+
+def test_why_full_screen_failed_is_kept():
+    from app import browser_steps as bs
+
+    class Stubborn(type(tool()[1])):
+        def command(self, name, url=""):
+            if name == "fullscreen":
+                raise RuntimeError("the player wouldn't go full screen")
+            super().command(name, url)
+    lines = []
+    s = bs.Steps(Stubborn(PAGES), None, None, say=lines.append)
+    s.full = True
+    assert s.shown() == "It's playing, but it wouldn't go full screen."
+    assert any("the player wouldn't go full screen" in x for x in lines)
+
+
 def test_the_canned_browser_opens_any_site():
     c = bt.CannedBrowser()
     c.go("https://www.bbc.co.uk/iplayer")

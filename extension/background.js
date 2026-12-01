@@ -10,6 +10,8 @@ const LINK = 'ws://127.0.0.1:8766';
 const PING_MS = 20000;          // keeps Chrome's background worker awake while connected
 const LOAD_TIMEOUT_MS = 15000;  // for a page to load
 const SETTLE_MS = 800;          // after it's loaded, for scripts to draw it
+const SEARCH_MOVE_MS = 5000;    // after a search box's Enter, for the address to change (movedOn)
+const LINK_MOVE_MS = 3000;      // after a link's click: one that stays on the page costs this
 const SHOT_MAX_WIDTH = 1600;    // pixels sent to Holly: wider windows are cropped, then scaled
 
 let ws = null;
@@ -163,6 +165,19 @@ async function loaded(tabId) {
   await new Promise(r => setTimeout(r, SETTLE_MS));
 }
 
+// After something that may take the page elsewhere: a site that redraws itself in place (YouTube's
+// search, its videos) never stops being "complete", so loaded() alone returned at once, and the next
+// read was the old page: a video from YouTube's home page was clicked for a Gamers Nexus search
+// (30 November). Waits up to `ms` for the address to change, then for the load and the settle.
+async function movedOn(tabId, before, ms) {
+  const start = Date.now();
+  while (Date.now() - start < ms) {
+    if ((await chrome.tabs.get(tabId)).url !== before) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  await loaded(tabId);
+}
+
 // page.js's functions, run in his tab.
 async function inPage(tabId, name, args = []) {
   await chrome.scripting.executeScript({target: {tabId}, files: ['page.js']});
@@ -205,6 +220,20 @@ async function crop(dataUrl, marks) {
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(text);
 }
+
+// Run in the page's own world, through the debugger, with a person's gesture: the video page.js's
+// media() marked (data-holly-video), or the page's first, and the box around it that's the
+// player's (its controls come too), put full screen. As page.js's fullscreen() does.
+const PLAYER_FULL_SCREEN = `(() => {
+  const v = document.querySelector('[data-holly-video]') || document.querySelector('video');
+  if (!v) return false;
+  let box = v;
+  for (let p = v.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) {
+    const r = p.getBoundingClientRect(), rv = v.getBoundingClientRect();
+    if (Math.abs(r.width - rv.width) < 40 && Math.abs(r.height - rv.height) < 120) box = p;
+  }
+  return box.requestFullscreen().then(() => true, () => false);
+})()`;
 
 // Real mouse input, through the debugger (attached by the caller).
 function mouse(target, type, {x, y}, extra = {}) {
@@ -254,9 +283,9 @@ const OPS = {
 
   async click({n}) {
     const tab = await needTab();
-    await guardElement(tab.id, n);
+    const el = await guardElement(tab.id, n);
     await inPage(tab.id, 'click', [n]);
-    await loaded(tab.id);
+    await movedOn(tab.id, tab.url, el.kind === 'link' ? LINK_MOVE_MS : 0);
   },
 
   async type({n, words, enter}) {
@@ -265,19 +294,22 @@ const OPS = {
     if (!el.kind.endsWith('box')) throw new Error(`"${el.name.slice(0, 40)}" isn't a box to type in`);
     enter = !!enter && el.kind === 'search box';  // in a form, Enter is submitting it
     await inPage(tab.id, 'type', [n, words, enter]);
-    if (enter) await loaded(tab.id);
+    if (enter) await movedOn(tab.id, tab.url, SEARCH_MOVE_MS);
   },
 
   // Full screen, as a person does it: the mouse moved over the player (its controls show), then a
   // real click on its own full screen button, both through Chrome's debugger, which sends real
   // input: a script's click can't start full screen. Chrome shows its "started debugging" bar
   // only while attached, for this one step.
+  // If there's no such button to be seen, or clicking it didn't do it: the player's own box is put
+  // full screen from the page, with the person's gesture the debugger lends (Runtime.evaluate,
+  // userGesture). YouTube's button went unseen three times on 30 November.
   async fullscreen() {
     const tab = await needTab();
     await chrome.tabs.update(tab.id, {active: true});
     const target = {tabId: tab.id};
     await chrome.debugger.attach(target, '1.3');
-    let clicked;
+    let how = {};
     try {
       // Chrome's "started debugging" bar comes in after attaching and pushes the page down:
       // measured before it settles, the click lands short.
@@ -288,21 +320,28 @@ const OPS = {
       await new Promise(r => setTimeout(r, 500));
       const items = await inPage(tab.id, 'read', [150]);
       const button = items.find(e => /^(enter |go )?full ?screen\b/i.test(e.name) && e.kind !== 'link');
-      if (!button) throw new Error("the player has no full screen button I can see");
-      await guardElement(tab.id, button.n);
-      const at = await inPage(tab.id, 'where', [button.n]);
-      await new Promise(r => setTimeout(r, 150));
-      await clickAt(target, at);
-      clicked = {button: button.name, at};
+      if (button) {
+        await guardElement(tab.id, button.n);
+        const at = await inPage(tab.id, 'where', [button.n]);
+        await new Promise(r => setTimeout(r, 150));
+        await clickAt(target, at);
+        how = {button: button.name, at};
+        await new Promise(r => setTimeout(r, 1000));
+      }
+      if (!(await inPage(tab.id, 'media')).fullscreen) {  // media() marks the player's box for it
+        await chrome.debugger.sendCommand(target, 'Runtime.evaluate',
+          {expression: PLAYER_FULL_SCREEN, userGesture: true, awaitPromise: true});
+        how = {...how, box: true};
+        await new Promise(r => setTimeout(r, 700));
+      }
     } finally {
       await chrome.debugger.detach(target).catch(() => {});
     }
-    await new Promise(r => setTimeout(r, 1000));
     if (!(await inPage(tab.id, 'media')).fullscreen) {
-      throw new Error(`clicked "${clicked.button}" at ${Math.round(clicked.at.x)},${Math.round(clicked.at.y)}, `
-        + "but it didn't go full screen");
+      throw new Error(how.button ? `clicked "${how.button}", and tried the player itself, but it didn't go full screen`
+        : "the player wouldn't go full screen");
     }
-    return clicked;
+    return how;
   },
 
   // A real click (through the debugger) on something Holly picked: for what a script's click won't do.

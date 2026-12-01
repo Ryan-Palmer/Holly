@@ -48,6 +48,9 @@ NOT_YET = re.compile(r"^\W*(not yet|wait|hang on|hold on|just a (sec|second|minu
 LEAVE_FULL = re.compile(r"\b(exit|leave|come out of|get out of|out of|close)\b.{0,10}full ?screen", re.I)
 HIS_NAME = re.compile(r"^\W*(hey\s+)?holly\b\W*", re.I)
 CARRY_ON = re.compile(r"\b(carry on|keep going|go on|continue|yes|yeah|yep|go ahead|please do)\b", re.I)
+# A request of its own: what the model passes on when the crew ask for something else.
+NEW_TASK = re.compile(r"\b(search|find|look for|open|go to|play|watch|put on|close|scroll|back|new tab|switch)\b",
+                      re.I)
 STEPS_IN = re.compile(r"^That's (\d+) steps in|^That's taking a lot of steps")
 
 
@@ -126,6 +129,7 @@ class BrowserTool(Tool):
         self.since = 0.0
         self.request, self.done = "", []
         self.waiting = ""  # "fullscreen" or "carry on": what he last asked the crew
+        self.asked_turn: int | None = None  # the turn he asked it in
 
     async def run(self, args: dict, turn: Turn) -> str:
         said = str(args.get("request") or turn.user).strip()
@@ -155,6 +159,12 @@ class BrowserTool(Tool):
         """What goes back to the model for this request (`said`), or this answer. `heard`: the
         crew's own words, which settle a yes or no first: he passes "Yes, full screen please" on as
         "make it full screen", a new request by its words."""
+        if self.waiting and (self.asked_turn is not None and self.turn_number is not None
+                             and self.turn_number - self.asked_turn > 1 or self.new_task(said)):
+            # Not the answer to his question: asked turns ago (they talked of other things since),
+            # or something else asked for in its own words. "Go on then", two turns after "Full
+            # screen?" about the wrong video, played that video (30 November).
+            self.waiting, self.steps.pending = "", None
         answer = yes_or_no(heard, said)
         if self.waiting == "fullscreen" and self.steps.pending and answer is not None:
             out = self.steps.answer(answer)
@@ -165,9 +175,18 @@ class BrowserTool(Tool):
             out = self.steps.do(said, self.done, self.max_steps)
         return self.result(out)
 
+    def new_task(self, said: str) -> bool:
+        """Is `said`, the request the model passed on, something to do of its own (search, open,
+        play...), not an answer to his question? The request he's asking about, sent again, is
+        the answer's carrier."""
+        bare = HIS_NAME.sub("", said)
+        return (said.strip().lower() != self.request.strip().lower() and yes_or_no(bare) is None
+                and not CARRY_ON.search(bare) and bool(NEW_TASK.search(bare)))
+
     def result(self, out: str) -> str:
         """Steps' outcome, put to him as what to do next."""
         self.waiting = ""
+        self.asked_turn = self.turn_number
         if out == bs.FULLSCREEN_ASK:
             self.waiting = "fullscreen"
             return ("The video's found, not playing: ask the crew whether they want it full screen, in a few "

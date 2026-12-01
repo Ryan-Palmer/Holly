@@ -183,6 +183,17 @@ def scroll_said(request: str) -> tuple[bool, bool] | None:
     return None
 
 
+# Closing his tab, said outright ("close the iPlayer tab", "close this tab"): done as the command, no
+# model. Left to the model, "close the iPlayer tab" came back DONE with the tab still open, and he
+# told the crew "Tab's gone" (30 November).
+CLOSE_TAB = re.compile(r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?close\b"
+                       r"(?:\s+(?:the|this|that|my|your|his|holly's)?\s*[\w.'-]*){0,3}?\s+tab\b", re.I)
+
+
+def close_tab_said(request: str) -> bool:
+    return bool(CLOSE_TAB.match(request)) and not re.search(r"\b(don't|do not|not|other|all)\b", request, re.I)
+
+
 # A player's own full screen button: a script's click can't start full screen, so it's done as the
 # command, with a gesture lent (asked "make it full screen", Gemma clicked YouTube's "Full screen (f)").
 FULLSCREEN_BUTTON = re.compile(r"^(exit |leave )?full ?screen\b", re.I)
@@ -373,6 +384,11 @@ class Steps:
                 done.append(f"scrolled {'to the ' + ('bottom' if down else 'top') if end else ('down' if down else 'up')}")
                 self.say(f"  [said] scrolled {'down' if down else 'up'}{' to the end' if end else ''}")
                 return "Done."
+            if close_tab_said(request):
+                self.b.command("close_tab")
+                done.append("close tab")
+                self.say("  [said] BROWSER close_tab")
+                return "Done."
         for _ in range(max_actions + 2):  # a scroll or two doesn't count towards the limit
             items = self.read()
             c = choose(self.lm, self.model, request, done, self.b.title(), self.b.url(), items, self.mode,
@@ -472,7 +488,8 @@ class Steps:
             try:
                 self.b.command("fullscreen")
                 return "It's playing, full screen."
-            except Exception:
+            except Exception as e:  # why, kept in his event log: on 30 November it wasn't, three times
+                self.say(f"  [full screen failed] {getattr(e, 'reason', None) or e}")
                 self.b.show_media()
                 return "It's playing, but it wouldn't go full screen."
         self.b.show_media()

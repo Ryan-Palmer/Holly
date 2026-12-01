@@ -11,7 +11,10 @@ globalThis.holly = (() => {
     let n = el.getAttribute('aria-label') || '';
     const by = el.getAttribute('aria-labelledby');
     if (!n && by) n = by.split(' ').map(id => document.getElementById(id)?.innerText || '').join(' ');
-    if (!n) n = el.innerText || el.getAttribute('title') || el.getAttribute('placeholder') || el.value || '';
+    // YouTube's player buttons have no label, only a title, which it moves into data-title-no-tooltip
+    // while the mouse is over the player: just when the full screen button is looked for.
+    if (!n) n = el.innerText || el.getAttribute('title') || el.getAttribute('data-title-no-tooltip')
+      || el.getAttribute('data-tooltip-title') || el.getAttribute('placeholder') || el.value || '';
     if (!n) { const img = el.querySelector('img[alt]'); if (img) n = img.alt; }
     return n.replace(/\s+/g, ' ').trim().slice(0, 140);
   };
