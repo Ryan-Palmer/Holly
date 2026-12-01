@@ -132,6 +132,9 @@ aside li { padding: 4px 0; border-bottom: 1px dotted var(--line); }
   padding: 5px 8px; margin: 2px 0 6px; }
 .filter:focus { outline: none; border-color: var(--fg); box-shadow: 0 0 6px var(--glow); }
 .reports { max-height: 45vh; overflow-y: auto; }
+/* His notes and history scroll in their own boxes, as the reports do: open, a long history ran
+   off the bottom of the panel (the user, 1 December). */
+.scrolls { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
 .reports li { padding: 6px 0; }
 .reports a { color: var(--bright); text-decoration: none; }
 .reports a:hover { color: var(--you); text-decoration: underline; }
@@ -449,7 +452,8 @@ function setLink(ok) {
 const sections = {};
 for (const [key, open] of [["status", true], ["research", true], ["timers", true], ["reports", false],
                            ["notes", false], ["history", false]]) {
-  const s = el("section"), d = el("details"), sum = el("summary"), h = el("h2"), body = el("div");
+  const s = el("section"), d = el("details"), sum = el("summary"), h = el("h2"),
+        body = el("div", key === "notes" || key === "history" ? "scrolls" : "");
   d.open = open;
   sum.append(h);
   d.append(sum, body);

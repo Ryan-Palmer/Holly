@@ -195,3 +195,10 @@ def test_timers_show_amber_while_pending_and_red_once_due():
     assert ".timers li, .timers li .left, .timers li .when { color: var(--warn); }" in page
     assert ".timers li.due, .timers li.due .left, .timers li.due .when { color: var(--bad); }" in page
     assert 'li.classList.toggle("due", ms <= 0);' in page  # due or overdue, and still on the list
+
+
+def test_his_notes_and_history_scroll_in_their_own_boxes():
+    # Open, a long history ran off the bottom of the side panel (the user, 1 December).
+    page = monitor.PAGE.read_text(encoding="utf-8")
+    assert ".scrolls { max-height: 60vh; overflow-y: auto;" in page
+    assert 'key === "notes" || key === "history" ? "scrolls" : ""' in page
