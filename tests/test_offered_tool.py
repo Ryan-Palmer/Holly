@@ -56,6 +56,31 @@ def test_a_yes_while_the_browser_waits_is_the_browsers(make_holly):
     assert not any(r["system"] == offers.OFFERED_TOOL_PROMPT for r in lm.side_requests)
 
 
+def test_a_bare_yes_while_the_browser_waits_calls_it_even_if_not_judged_taken_up(make_holly):
+    # "Shall I post it?" / "Yes.": the take-up check said no, nothing was required, and he said
+    # "Done. It's out there now." with no tool called (1 in 10, 1 December).
+    lm = FakeLm([[("browser", {"request": "yes"})], "Posted."],
+                side=lambda s, u: "NO" if s == offers.TAKEN_UP_PROMPT else "research")
+    holly = make_holly(lm)
+    holly.toolbox.by_name["browser"].waiting = "confirm"
+    holly.convo.history += [{"role": "user", "content": "Post a comment saying great video."},
+                            {"role": "assistant", "content": "Shall I post \"great video\"?"}]
+    asyncio.run(holly.respond("Yes."))
+    assert lm.requests[0]["tool_choice"] == "required"
+    asked = lm.requests[0]["messages"][-1]["content"]
+    assert "that's the browser tool, so call it" in asked and "don't offer it again" not in asked
+
+
+def test_more_than_a_yes_while_the_browser_waits_is_left_to_the_checks(make_holly):
+    lm = FakeLm(["Fair enough."], side=lambda s, u: "NO" if s == offers.TAKEN_UP_PROMPT else "research")
+    holly = make_holly(lm)
+    holly.toolbox.by_name["browser"].waiting = "confirm"
+    holly.convo.history += [{"role": "user", "content": "Post a comment saying great video."},
+                            {"role": "assistant", "content": "Shall I post \"great video\"?"}]
+    asyncio.run(holly.respond("Actually, tell me about the weather first."))
+    assert lm.requests[0].get("tool_choice") != "required"
+
+
 def test_not_taken_up_names_nothing(make_holly):
     lm = FakeLm(["Fair enough."], side=lambda s, u: "NO" if s == offers.TAKEN_UP_PROMPT else "search")
     holly = make_holly(lm)

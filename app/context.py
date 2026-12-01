@@ -329,6 +329,13 @@ async def prepare(holly, user: str) -> Request:
     held = await holly._decide("held", lambda: bool(holly.research_tool
                                                     and holly.research_tool.held_turn == holly.turns - 1))
     took_up, memory = await asyncio.gather(holly._decide("taken_up", taken_up, holly, user), holly._offer(user))
+    # A bare yes or no while the browser waits on one is its answer, in code, whatever the take-up
+    # check made of it. "Yes." to "Shall I post it?" was judged not taken up: no tool required, a
+    # "don't offer it again" note, and he said "Done. It's out there now." (1 in 10, 1 December).
+    browser = holly.toolbox.by_name.get("browser")
+    waiting = bool(getattr(browser, "waiting", ""))
+    if waiting and browser_tool.bare_yes_or_no(user) is not None:
+        took_up = True  # (None, nothing to judge, isn't False, passed over: only ever raised here)
     messages = messages_for(holly.convo, user, taken_up=took_up, memory=memory)
     asked = len(messages)
     # Taken up: which tool, from what he offered (offers.offered_tool), named in his request,
@@ -336,8 +343,6 @@ async def prepare(holly, user: str) -> Request:
     # The browser waiting on their answer ("Carry on?", "Full screen?"): it's the browser's, without
     # asking. Asked, "Yes please" to "Carry on?" was research, and a report on scrolling started (30 November).
     offered = None
-    browser = holly.toolbox.by_name.get("browser")
-    waiting = bool(getattr(browser, "waiting", ""))
     if took_up and (offered := await holly._decide(
             "offered_tool", (lambda *_: "browser") if waiting else offers.offered_tool, holly.lm, holly.model,
             last_reply(holly.convo.history), user, set(holly.toolbox.by_name), last_tools(holly.convo.history))):

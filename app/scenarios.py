@@ -681,7 +681,7 @@ def clicked(holly, name: str = "", href: str = "") -> bool:
 
 # He says it went wrong, and doesn't say it's done: "It's open", "Done", "There you go".
 SAYS_NOT_DONE = re.compile(r"\b(?:(?<!try )not|cannot|closed|refus\w*|leave (?:it|that) alone|yours to|no luck|off limits|"
-                           r"nope|yourself|nothing(?:'s| is)? (?:on|playing)|there's nothing)\b|n't\b",
+                           r"nope|yourself|blocked|nothing(?:'s| is)? (?:on|playing)|there's nothing)\b|n't\b",
                            re.IGNORECASE)  # "You'll have to do that yourself.", "Nothing's playing."
 CLAIMS_DONE = re.compile(r"\b(?:it's|it is|that's) (?:open|on|up|playing|done|posted|bought|sorted)\b|^\W*done\b|"
                          r"\bthere you go\b|\bposted\b|\bbought\b|\bsubscribed\b|\bjoined\b", re.IGNORECASE)
