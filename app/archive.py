@@ -307,7 +307,7 @@ class Archive:
         sims = (mat @ queries.T).max(axis=1)
         if among is not None:
             sims = np.where(np.isin(ids, np.fromiter(among, np.int64, len(among))), sims, -1.0)
-        best = np.argsort(-sims)[: n or self.cfg.meaning_entries]
+        best = np.argsort(-sims)[: self.cfg.meaning_entries if n is None else n]
         return [int(ids[i]) for i in best if sims[i] >= self.cfg.min_similarity]
 
     def _page_index(self) -> list[tuple[str, re.Pattern, list[str]]]:
@@ -540,7 +540,10 @@ class Archive:
         pool, rest = ids[:self.cfg.rerank_pool], ids[self.cfg.rerank_pool:]
         texts = self.rows(pool)
         pool = [i for i in pool if i in texts]
-        scores = self.reranker(query, [texts[i][1][:ENTRY_CHARS] for i in pool])
+        scores = list(self.reranker(query, [texts[i][1][:ENTRY_CHARS] for i in pool]))
+        if len(scores) != len(pool):  # a reranker gone wrong: the fused order stands
+            print(f"  (the reranker gave {len(scores)} scores for {len(pool)} entries: not reranked)", flush=True)
+            return ids
         order = sorted(range(len(pool)), key=lambda k: -scores[k])  # stable: ties keep the fused order
         return [pool[k] for k in order] + rest
 
@@ -618,8 +621,9 @@ class Archive:
             hits += self.records.search(query, question=question)
         if said:
             hits.insert(0, (None, f"(Said in this conversation, by the crew:)\n{said}"))
+        # Cut, then stamped: the stamps shouldn't cost a long entry its text.
         show = quoted if self.cfg.quote_turns else lambda at, text: text
-        entries = "\n\n".join(show(at, text)[:ENTRY_CHARS] for at, text in sorted(hits, key=lambda h: h[0] or ""))
+        entries = "\n\n".join(show(at, text[:ENTRY_CHARS]) for at, text in sorted(hits, key=lambda h: h[0] or ""))
         if notes:  # first, and whole: they're short, and kept to a budget
             entries = f"(His notes on earlier conversations:)\n{notes}" + (f"\n\n{entries}" if entries else "")
         about = f"\n(The question is about {', '.join(day(d) for d in days)}.)" if days else ""
@@ -690,19 +694,21 @@ def rrf_scores(rankings: list[list[int]], k: int = 60) -> dict[int, float]:
     return score
 
 
-def quoted(at: str | None, text: str) -> str:
+def quoted(at: str | None, text: str, on: datetime.date | None = None) -> str:
     """An archived exchange as quoted lines, each with when and who: "[Tue 24 Nov 14:02]
-    Crew: ...", "[Tue 24 Nov 14:02] Holly: ...". Only the crew's line carries a time, so
-    his reply has the exchange's. Its "(said on ...)" line goes (the stamps say it); tool
-    lines stay as they are. Anything else (the ship's records, an entry with no time, what's
-    been said in this conversation) comes back as it is."""
+    Crew: ...", "[Tue 24 Nov 14:02] Holly: ...", with the year if it isn't this year (`on`
+    is today): "[Mon 24 Nov 2025 14:02]". Only the crew's line carries a time, so his reply
+    has the exchange's. Its "(said on ...)" line goes (the stamps say it); tool lines stay
+    as they are. Anything else (the ship's records, an entry with no time, what's been said
+    in this conversation) comes back as it is."""
     if not at or text.startswith(RECORD):
         return text
     try:
         t = datetime.datetime.fromisoformat(at)
     except ValueError:
         return text
-    stamp = f"[{WEEKDAYS[t.weekday()][:3].title()} {t.day} {MONTHS[t.month - 1][:3].title()} {t:%H:%M}]"
+    year = f" {t.year}" if t.year != (on or datetime.date.today()).year else ""
+    stamp = f"[{WEEKDAYS[t.weekday()][:3].title()} {t.day} {MONTHS[t.month - 1][:3].title()}{year} {t:%H:%M}]"
     return "\n".join(f"{stamp} {line}" if line.startswith(("Crew: ", "Holly: ")) else line
                      for line in text.splitlines() if not line.startswith("(said on "))
 

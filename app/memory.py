@@ -79,6 +79,17 @@ note from his notes so far keeps the labels it has ([r120 r121]), with any \
 new ones added after them. Labels go only at the end of a note, never anywhere \
 else, and never on the two headings."""
 
+# A tag ("[r1204 r1207]") is ~6-8 tokens a line, beyond the words: citing, the cap is raised by
+# that much for as many lines as the notes can have, so the tags don't cut off the last lines.
+TAG_TOKENS = 8
+WORDS_A_LINE = 8  # the shortest a note line runs, about: so the most lines his budget holds
+
+
+def cap(max_tokens: int, cite: bool = False) -> int:
+    """The fold's hard token cap: a little over the notes' budget, and with room for the tags."""
+    return max_tokens + max_tokens // 4 + (TAG_TOKENS * (max_tokens * 3 // 4) // WORDS_A_LINE if cite else 0)
+
+
 FULL = 0.8  # of his budget: past it, he's told how full they are, and to make room
 async def write_notes(lm: LmStudio, model: str, earlier: str, transcript: str, max_tokens: int,
                       cite: bool = False) -> str:
@@ -105,5 +116,5 @@ async def write_notes(lm: LmStudio, model: str, earlier: str, transcript: str, m
     # Temperature 0: at 0.3, one run in two dropped the cat from a fold. A little over
     # the budget, so a note isn't cut off mid-line; any part line is dropped.
     notes, cut = await lm.aask(NOTES_PROMPT.format(words=words, today=today()) + (CITE_PROMPT if cite else ""),
-                               user, model, max_tokens + max_tokens // 4, temperature=0.0)
+                               user, model, cap(max_tokens, cite), temperature=0.0)
     return notes.rsplit("\n", 1)[0].strip() if cut else notes

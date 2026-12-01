@@ -17,9 +17,15 @@ from __future__ import annotations
 
 import re
 
-# A tag at a note's end, or anywhere: "[r12 r15]", "[n3, n7]". Not "[Sunday 22 November 2026]".
-TAG = re.compile(r"[ \t]*\[\s*((?:[rn]\d+)(?:[\s,]+[rn]\d+)*)\s*\]")
-_ID = re.compile(r"([rn])(\d+)")
+# A tag at a note's end, or anywhere: "[r12 r15]", "[n3, n7]", and as the model may slip,
+# "(n3)", "[N3 and n7]", "[n 3; n7]". Not "[Sunday 22 November 2026]": only labels inside.
+_LABEL = r"[rn]\s?\d+"
+_SEP = r"(?:\s*[,;&/]\s*|\s+and\s+|\s+)"
+TAG = re.compile(rf"[ \t]*[\[(]\s*((?:{_LABEL})(?:{_SEP}{_LABEL})*)\s*[\])]", re.IGNORECASE)
+# A label left bare at a line's end ("Jo rang n2", "Jo rang, n2 n5."): dropped. Only there, and
+# only lower case, so "R2-D2", "an N64" and "the n2 bus to town" are left alone.
+STRAY = re.compile(r"(?:[ \t,;]+|^)(?:[rn]\d+(?:[ \t,;&]+|$|(?=[.!?]\s*$)))+(?=[.!?]?\s*$)", re.MULTILINE)
+_ID = re.compile(r"([rn])\s?(\d+)", re.IGNORECASE)
 
 
 def label(i: int) -> str:
@@ -27,22 +33,33 @@ def label(i: int) -> str:
     return f"[n{i + 1}]"
 
 
+def _strip_line(line: str) -> str:
+    return STRAY.sub("", TAG.sub("", line))
+
+
 def strip(notes: str) -> str:
-    """The notes without their tags: as Holly, and recall's judge, read them."""
-    return TAG.sub("", notes) if "[" in notes else notes
+    """The notes without their tags or stray labels: as Holly, and recall's judge, read them.
+    A line that was only a tag goes too, rather than leave a gap."""
+    out = []
+    for line in notes.splitlines():
+        bare = _strip_line(line)
+        if bare.strip() or not line.strip():
+            out.append(bare.rstrip() if bare != line else line)
+    return "\n".join(out) + ("\n" if notes.endswith("\n") and out else "")
 
 
 def _ids(line: str) -> list[tuple[str, int]]:
-    return [(kind, int(n)) for m in TAG.finditer(line) for kind, n in _ID.findall(m.group(1))]
+    return [(kind.lower(), int(n)) for m in TAG.finditer(line) for kind, n in _ID.findall(m.group(1))]
 
 
 def cited(notes: str) -> list[tuple[str, list[int]]]:
     """Each line of the notes, without its tags, and the archive rows it cites."""
-    return [(strip(line), [n for kind, n in _ids(line) if kind == "r"]) for line in notes.splitlines()]
+    return [(_strip_line(line).rstrip(), [n for kind, n in _ids(line) if kind == "r"])
+            for line in notes.splitlines()]
 
 
 def _key(line: str) -> str:
-    return " ".join(strip(line).lower().split())
+    return " ".join(_strip_line(line).lower().split())
 
 
 def resolve(notes: str, rowids: list[int], earlier: str = "") -> str:
@@ -62,7 +79,9 @@ def resolve(notes: str, rowids: list[int], earlier: str = "") -> str:
             row = (rowids[n - 1] if 1 <= n <= len(rowids) else None) if kind == "n" else (n if n in known else None)
             if row is not None and row not in ids:
                 ids.append(row)
-        text = strip(line).rstrip()
+        text = _strip_line(line).rstrip()
+        if line.strip() and not text.strip():
+            continue  # only a tag: no note to cite
         ids += [n for n in before.get(_key(line), []) if n not in ids]
         out.append(f"{text} [{' '.join(f'r{n}' for n in ids)}]" if ids and text.strip() else text)
     return "\n".join(out)

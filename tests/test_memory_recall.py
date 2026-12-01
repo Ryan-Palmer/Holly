@@ -56,8 +56,11 @@ def test_rrf_with_one_ranking_keeps_its_order():
 
 def test_hybrid_off_is_the_old_union(cfg):
     a = Archive(recall_cfg(cfg, max_entries=2), FakeLm(), "m")
-    a.add([entry(dt.datetime(2026, 11, k, 9), f"The boiler made a noise, day {k}.") for k in range(1, 6)])
-    assert len(a.search("boiler", on=dt.date(2026, 11, 20))) == 2  # max_entries keyword matches
+    # Day 1 says "boiler" most, so ranks first by keyword; day 5 least.
+    rows = a.add([entry(dt.datetime(2026, 11, k, 9), "boiler " * (6 - k) + f"noise, day {k}.") for k in range(1, 6)])
+    a._by_meaning = lambda texts, among=None, n=None: [rows[4]]  # and close in meaning: day 5
+    # max_entries keyword matches, best first, then the close ones: all of each, none cut.
+    assert list(a.search_rows("boiler", on=dt.date(2026, 11, 20))) == [rows[0], rows[1], rows[4]]
 
 
 def test_hybrid_cuts_to_the_best_fused(cfg):
@@ -98,6 +101,26 @@ def test_reranker_slot_reorders_the_fused(cfg):
     assert seen == [("tea What did we have for tea?", 2)]
 
 
+def test_a_reranker_with_the_wrong_number_of_scores_is_ignored(cfg):
+    a = Archive(recall_cfg(cfg, hybrid=True, fused_entries=1), FakeLm(), "m",
+                reranker=lambda q, texts: [1.0] * (len(texts) + 1))
+    rows = a.add([entry(dt.datetime(2026, 11, 1, 9), "Tea tea tea tonight."),
+                  entry(dt.datetime(2026, 11, 2, 9), "Lasagne for tea.")])
+    assert list(a.search_rows("tea", on=dt.date(2026, 11, 20))) == [rows[0]]  # the fused order stands
+
+
+def test_hybrid_with_the_ships_records(cfg, tmp_path):
+    """The records share the flag: the page named still comes first, whole opening and all;
+    the rest of what's found is fused and cut."""
+    records = Archive(recall_cfg(cfg, hybrid=True, fused_entries=1), FakeLm(), "m", tmp_path / "rec.db", talk=False)
+    page = records.add([(None, f"(Ship's records: Kryten) Kryten part {k}, a mechanoid.") for k in range(3)])
+    others = records.add([(None, f"(Ship's records: Starbug {k}) Starbug, flown by Kryten, mechanoid pilot.")
+                          for k in range(4)])
+    found = records.search_rows("Kryten mechanoid", question="Who is Kryten?")
+    assert list(found)[:3] == page
+    assert len([i for i in found if i in others]) == 1  # fused_entries of the rest
+
+
 def test_no_reranker_without_hybrid(cfg):
     a = Archive(recall_cfg(cfg), FakeLm(), "m", reranker=lambda q, t: 1 / 0)
     a.add([entry(dt.datetime(2026, 11, 1, 9), "Tea.")])
@@ -114,6 +137,23 @@ def test_quoted_turn_format():
     assert quoted(at, text) == ("[Tue 24 Nov 14:02] Crew: The boiler's making that noise again.\n"
                                 '(Holly used the search tool: {"q": "boiler"})\n'
                                 "[Tue 24 Nov 14:02] Holly: Bang it, then.")
+
+
+def test_quoted_has_the_year_when_it_isnt_this_year():
+    text = "Crew: Boiler's gone.\nHolly: Again."
+    assert quoted("2025-11-24T14:02:00", text, on=dt.date(2026, 12, 1)) == (
+        "[Mon 24 Nov 2025 14:02] Crew: Boiler's gone.\n[Mon 24 Nov 2025 14:02] Holly: Again.")
+    assert quoted("2026-11-24T14:02:00", text, on=dt.date(2026, 12, 1)).startswith("[Tue 24 Nov 14:02] Crew:")
+
+
+def test_a_long_entry_is_cut_before_its_stamps(cfg):
+    from app.archive import ENTRY_CHARS
+    asked = []
+    a = Archive(recall_cfg(cfg, quote_turns=True), FakeLm(side=lambda s, u: asked.append(u) or "ANSWER: Yes."), "m")
+    line = "Crew: lasagne " + "x" * (ENTRY_CHARS - len("Crew: lasagne END"))
+    a.add([(dt.datetime(2026, 11, 24, 18, 5).isoformat(), line + "END")])
+    a.recall("lasagne", "What about lasagne?")
+    assert "xEND" in asked[0]  # all ENTRY_CHARS of its text, the stamp on top
 
 
 def test_quoted_leaves_the_rest_alone():
@@ -157,6 +197,40 @@ def test_resolve_labels_to_rows():
     assert citations.resolve("Made up [r77]", [1]) == "Made up"  # a row nobody cited before
     assert citations.strip("Jo is coming [Sunday 22 November 2026] [r4 r5]") == "Jo is coming [Sunday 22 November 2026]"
     assert citations.cited("A [r1 r2]\nB") == [("A", [1, 2]), ("B", [])]
+
+
+def test_sloppy_tags_never_reach_him():
+    notes = "Lately:\nJo rang [n3 and n7]\nboiler (N2)\ncat fed [n 3; n7]\n[r4]\nfish pie, n2\n\nAbout the crew:"
+    assert citations.strip(notes) == "Lately:\nJo rang\nboiler\ncat fed\nfish pie\n\nAbout the crew:"
+    # Left alone: brackets that aren't labels, and names that look like one.
+    keep = "Jo [Sunday 22 November 2026]\nR2-D2 and an N64\nthe n2 bus to town"
+    assert citations.strip(keep) == keep
+    assert citations.resolve("Jo rang [N1 and n2]\n[n1]", [10, 11]) == "Jo rang [r10 r11]"  # a tag alone: no line
+
+
+def test_citing_raises_the_cap_by_the_tags_cost():
+    seen = []
+
+    class Lm(FakeLm):
+        async def aask(self, system, user, model=None, max_tokens=800, temperature=0.2, reasoning="none"):
+            seen.append(max_tokens)
+            return "Lately:\nnews [n1]", False
+
+    # Notes near full: 1,000 of the 1,125 words, each line a tag.
+    earlier = "\n".join(f"Lately: line number {k} of the old notes here [r{k}]" for k in range(125))
+    asyncio.run(memory.write_notes(Lm(), "m", earlier, "[n1] Crew: hi", 1500, cite=False))
+    asyncio.run(memory.write_notes(Lm(), "m", earlier, "[n1] Crew: hi", 1500, cite=True))
+    assert seen[0] == 1500 + 375  # as before
+    assert seen[1] - seen[0] >= 125 * memory.TAG_TOKENS  # room for every line's tag
+    assert memory.cap(1500, True) == 1875 + memory.TAG_TOKENS * 1125 // memory.WORDS_A_LINE
+
+
+def test_the_monitor_shows_the_notes_without_their_tags(cfg):
+    import json
+    from app import monitor
+    cfg.persona.memory_file.write_text(json.dumps({"memory": "Lately:\nboiler [r3 r4]", "history": []}),
+                                       encoding="utf-8")
+    assert monitor.state(cfg)["notes"] == "Lately:\nboiler"
 
 
 def fold_convo(cfg, tmp_path, cite=True):

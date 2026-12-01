@@ -34,7 +34,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
-from . import context, events as ev
+from . import citations, context, events as ev
 from .config import load_config
 
 PAGE = Path(__file__).with_name("monitor.html")
@@ -107,7 +107,8 @@ def state(cfg) -> dict:
         try:
             saved = json.loads(memory.read_text(encoding="utf-8"))
             notes = context.load_notes(cfg.persona.notes)
-            out.update(notes=saved.get("memory") or "", history=saved.get("history") or [],
+            # His notes as he reads them: without the archive rows they cite (app/citations.py).
+            out.update(notes=citations.strip(saved.get("memory") or ""), history=saved.get("history") or [],
                        last_spoke=saved.get("last_spoke"))
             out["sent"] = context.history_as_sent(out["history"], True, notes)
         except (ValueError, OSError):
