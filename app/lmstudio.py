@@ -84,7 +84,7 @@ class LmStudio:
 
     def ensure_loaded(
         self, model: str | None = None, context_length: int | None = None, fresh: bool = False,
-        check_timeout: float | None = None,
+        check_timeout: float | None = None, parallel: int | None = None,
     ) -> bool:
         """Load the model with our settings unless it already is.
 
@@ -102,12 +102,15 @@ class LmStudio:
         (640 against 3,700 tokens/s), with settings that looked identical.
         Returns True if a load happened. `check_timeout`: how long to wait for LM Studio to
         say what's loaded (CHECK_TIMEOUT_S for the checks before a reply and after a failure).
+        `parallel`: slots, for a model loaded with a context_length (a chat model gets [llm]'s).
         """
         chat = context_length is None
         model = model or self.cfg.model
         want = {"context_length": context_length or self.cfg.context_length}
         if chat:
             want |= {"parallel": self.cfg.parallel, "eval_batch_size": self.cfg.eval_batch_size}
+        elif parallel:
+            want["parallel"] = parallel
         with self._loading:
             instances = self.loaded_instances(model, check_timeout)
             if not fresh and any(all(i["config"].get(k) == v for k, v in want.items()) for i in instances):

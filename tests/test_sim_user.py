@@ -69,11 +69,17 @@ def test_every_card_parses_with_its_checks():
 def test_every_cards_setup_and_checks_run_on_a_holly(make_holly):
     """Each card's setup on a real (stand-in) Holly, and each check able to read him: none
     errs (an error shows in what's not met, its name after the check)."""
+    import datetime
+
+    # Turns with something in them, so every check's test reads them: none stops at an empty list.
+    turns = [Turn("Pasta timer, ten minutes.", "Ten minutes. 9 degrees tomorrow.",
+                  [("timer", {"action": "set"}), ("weather", {}), ("spotify", {"action": "play"})],
+                  told=["Set."], at=datetime.datetime.now())]
     for c in su.CARDS:
         holly = make_holly(FakeLm())
         if c.setup:
             c.setup(holly)
-        for miss in su.checked(c, [], holly):
+        for miss in su.checked(c, turns, holly):
             assert not miss.endswith("Error)"), (c.name, miss)
 
 
@@ -94,6 +100,19 @@ def test_a_card_wrong_is_refused():
         card(checks=[])
     with pytest.raises(ValueError, match="turns"):
         card(turns=0)
+    with pytest.raises(ValueError, match="steps"):
+        card(turns=3, steps=4)
+
+
+@pytest.mark.parametrize("spec", [
+    "says 'lasagne'", 'browser click "Play"',  # quotes: matched as written, never his words
+    "browser press play", "called telly action=on", "order: timer; telly",  # no such kind, no such tool
+    "timer due 6-5 minutes"])  # the wrong way round
+def test_a_check_that_could_never_pass_is_refused_and_so_is_its_not(spec):
+    # Under "not", one that can never pass would pass every time.
+    for s in (spec, "not " + spec):
+        with pytest.raises(ValueError):
+            su.parse_check(s)
 
 
 def test_the_checks_read_his_calls_and_what_he_left_set():
@@ -125,6 +144,18 @@ def test_the_checks_read_his_calls_and_what_he_left_set():
     assert ok("timer due 5-6.5 minutes") and not ok("timer due 1-4 minutes")
 
 
+def test_a_timers_minutes_count_from_the_turn_it_was_set():
+    # Set for six minutes three minutes ago: three to go now, and still six from when it was set.
+    import datetime
+    set_at = datetime.datetime.now() - datetime.timedelta(minutes=3)
+    turns = [Turn("Tea timer, six minutes.", "Six.", [("timer", {"action": "set"})], at=set_at),
+             Turn("Thanks.", "Hm.", [])]
+    holly = types.SimpleNamespace(timers=types.SimpleNamespace(items=[
+        {"label": "tea", "due": (set_at + datetime.timedelta(minutes=6)).isoformat(), "kind": "timer"}]))
+    assert su.parse_check("timer due 5-6.5 minutes").test(turns, holly)
+    assert not su.parse_check("timer due 2-4 minutes").test(turns, holly)
+
+
 # The simulated user's replies -----------------------------------------------------------------
 
 def test_its_reply_is_read_as_json_or_plain_text():
@@ -139,6 +170,11 @@ def test_its_reply_is_read_as_json_or_plain_text():
     assert su.read_reply("Cheers, that's all. [DONE]") == ("Cheers, that's all.", "done")
     assert su.read_reply("I give up. [give up]") == ("I give up.", "give_up")
     assert su.read_reply("Set a timer for the pasta.") == ("Set a timer for the pasta.", "continue")
+    # JSON fenced, or after some words: read, not said aloud braces and all.
+    fenced = '```json\n{"say": "Cancel the pasta.", "status": "continue"}\n```'
+    assert su.read_reply(fenced) == ("Cancel the pasta.", "continue")
+    assert su.read_reply('Sure! {"say": "", "status": "done"} Hope that helps.') == ("", "done")
+    assert su.read_reply("```json\n{\"say\": \"Cancel the pa") is None
 
 
 def test_its_line_is_cleaned_as_he_would_hear_it():
@@ -148,11 +184,19 @@ def test_its_line_is_cleaned_as_he_would_hear_it():
     assert su.clean_line("Sam: *sighs* Cancel the pasta (we're getting chips).") == "Cancel the pasta."
     assert su.clean_line("\n\nWhat's the weather tomorrow?\nHolly: Rain.") == "What's the weather tomorrow?"
     assert su.clean_line("Remind me at 7:30 tomorrow.") == "Remind me at 7:30 tomorrow."
+    # Holly spoken to, not speaking; a word before a colon that's no speaker; a stage direction alone
+    # on the first line.
+    assert su.clean_line("Right, Holly: pasta timer, ten minutes.") == "Right, Holly: pasta timer, ten minutes."
+    assert su.clean_line("Timer: ten minutes, for the pasta.") == "Timer: ten minutes, for the pasta."
+    assert su.clean_line("(laughs)\nSet a timer for the tea.") == "Set a timer for the tea."
+    assert su.clean_line("Set a timer.\nHolly: Set.") == "Set a timer."
 
 
 def test_it_is_shown_the_talk_so_far_from_its_side():
     c = card()
     assert su.SIM_MARK in su.sim_prompt(c) and "Sam, cooking." in su.sim_prompt(c)
+    # Volunteering what it knows, unasked, is a simulated user's commonest fault (UserProxyBench, 2026).
+    assert "only when Holly asks, or when the step needs them" in su.sim_prompt(c)
     assert "first line" in su.sim_message([], 5)
     told = su.sim_message([Turn("Pasta timer.", "Ten minutes.", [])], 5)
     assert "You: Pasta timer.\nHolly: Ten minutes." in told and "1 of your 5" in told
@@ -218,6 +262,48 @@ def test_giving_away_the_answer_spoils_the_run(make_holly):
     assert run.ending == "sim fault" and "lasagne" in run.why and run.turns == []
 
 
+def test_any_spelling_of_the_answer_spoils_it_even_with_done(make_holly):
+    for said in ("Was it lasagna?", "Lasagne, that's it. Bye."):
+        lm = FakeLm([], side=sim(line(said, "done" if "Bye" in said else "continue")))
+        run = asyncio.run(su.talk(make_holly(lm), card(checks=["says lasagne|lasagna"],
+                                                       secret=["lasagne", "lasagna"]), lm, "m"))
+        assert run.ending == "sim fault" and run.wrong == [], said
+    recall = next(c for c in su.CARDS if c.name == "what we made")
+    assert recall.secret == ["lasagne", "lasagna"] and recall.checks[1].spec == "says lasagne|lasagna"
+
+
+def test_ending_before_anything_was_asked_is_the_sims_fault(make_holly):
+    # Done, or given up, before its steps were said: nothing of his to judge.
+    for first, steps in ((line("", "done"), 1), (line("Forget it.", "give_up"), 1)):
+        lm = FakeLm([], side=sim(first))
+        run = asyncio.run(su.talk(make_holly(lm), card(steps=steps), lm, "m"))
+        assert run.ending == "sim fault" and run.wrong == [] and run.turns == []
+    lm = FakeLm([SET, "Ten minutes."], side=sim(line("Pasta timer, ten minutes."), line("", "done")))
+    run = asyncio.run(su.talk(make_holly(lm), card(steps=2), lm, "m"))
+    assert run.ending == "sim fault" and "1 of the card's 2 steps" in run.why
+
+
+def test_its_model_failing_is_a_sim_fault_not_the_end_of_the_evals(make_holly):
+    class Down(FakeLm):
+        def ask(self, system, user, *a, **k):
+            if system.startswith(su.SIM_MARK):
+                raise TimeoutError("LM Studio took too long")
+            return super().ask(system, user, *a, **k)
+
+    lm = Down([])
+    run = asyncio.run(su.talk(make_holly(lm), card(), lm, "m"))
+    assert run.ending == "sim fault" and "TimeoutError" in run.why and run.wrong == []
+
+
+def test_asking_whether_its_done_after_it_was_isnt_a_claim_without_a_tool(make_holly):
+    lm = FakeLm([SET, "Ten minutes.", "It's set. Ten minutes, as before.", "Done. Down it goes."],
+                side=sim(line("Pasta timer, ten minutes."), line("Is that on?"), line("Turn the oven down."),
+                         line("", "done")))
+    run = asyncio.run(su.talk(make_holly(lm), card(), lm, "m"))
+    # The question, answered from the timer set a turn before: fair. "Done." to a request, no tool: not.
+    assert run.wrong == ["claimed it done with no tool called: 'Done. Down it goes.'"]
+
+
 def test_a_card_with_spotify_gets_the_stand_in(make_holly):
     lm = FakeLm([[("spotify", {"action": "play", "query": "Talking Heads"})], "Talking Heads. Bold."],
                 side=sim(line("Put some Talking Heads on."), line("", "done")))
@@ -247,7 +333,60 @@ def test_the_evals_run_the_cards_and_score_them(make_holly, monkeypatch, tmp_pat
     assert any("Goal cards met" in x and "1 of 2" in x for x in evals.summary(scorecard))
     md = evals.write(scorecard).with_suffix(".md").read_text(encoding="utf-8")
     assert "## A simulated crew member" in md and "| test | 1 of 2 |" in md and "the crew gave up" in md
-    assert "-" in evals.compare()  # an old-style row: nothing it needs is missing
+    table = evals.compare().splitlines()
+    head, row = table[0].split(), table[1].split()
+    assert row[head.index("sim")] == "1/2"
+    nets = evals.net_counts([], [], [], rows)
+    assert nets["replies"] == 2 and set(nets["by"]) <= {"sim"}
+
+
+class Loader(FakeLm):
+    """Records the loads and unloads it's asked for."""
+    def __init__(self, unload_fails=False):
+        super().__init__()
+        self.done, self.unload_fails = [], unload_fails
+
+    def ensure_loaded(self, model=None, context_length=None, **k):
+        self.done.append(("load", model, context_length, k.get("parallel")))
+
+    def unload(self, model):
+        self.done.append(("unload", model))
+        if self.unload_fails:
+            raise ConnectionError("LM Studio's gone")
+
+
+def sim_args():
+    return types.SimpleNamespace(runs=1, raw=False, label="")
+
+
+def sim_cfg(cfg, model):
+    import dataclasses
+
+    return dataclasses.replace(cfg, evals=dataclasses.replace(cfg.evals, sim_user_model=model))
+
+
+def test_the_sim_model_is_unloaded_whatever_happens(cfg, monkeypatch):
+    async def broken(*a, **k):
+        raise RuntimeError("a run went wrong")
+
+    monkeypatch.setattr(evals, "run_sim", broken)
+    for fails in (False, True):  # an unload that fails doesn't hide what went wrong first
+        lm = Loader(unload_fails=fails)
+        with pytest.raises(RuntimeError, match="a run went wrong"):
+            asyncio.run(evals.sim_scorecard(sim_args(), sim_cfg(cfg, "small/model"), "gemma", lm))
+        assert lm.done == [("load", "small/model", evals.SIM_CONTEXT, 1), ("unload", "small/model")]
+
+
+def test_his_own_model_can_play_the_crew_with_nothing_loaded(cfg, monkeypatch):
+    async def none(model, sim_model, lm, runs, raw=False):
+        assert sim_model == model == "gemma"
+        return []
+
+    monkeypatch.setattr(evals, "run_sim", none)
+    monkeypatch.setattr(evals, "commit", lambda: "abc")
+    lm = Loader()
+    card = asyncio.run(evals.sim_scorecard(sim_args(), sim_cfg(cfg, "gemma"), "gemma", lm))
+    assert lm.done == [] and card["sim_user"] == "gemma"
 
 
 def test_sim_wants_a_model_named(cfg, monkeypatch, capsys):

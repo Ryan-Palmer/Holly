@@ -29,6 +29,7 @@ import tomllib
 from collections.abc import Callable
 
 from . import scenarios
+from .labelled import TOOL_NAMES
 from .scenarios import Turn, called, claimed_without_a_tool, forecast_given, in_order, says
 
 SIM_MARK = "You play someone at home, talking out loud to Holly"
@@ -45,6 +46,7 @@ Each time, say your next line to Holly:
   nothing in front of it like "You:".
 - One thing at a time. Go on to the next thing you want once Holly has done the last.
 - If Holly asks you something, answer it. If he gets something wrong, say so plainly.
+- Give details from What you know only when Holly asks, or when the step needs them.
 - Say only what you know. Never say what Holly will find out for you, and never speak for him.
 - When everything you wanted is done, set status to "done" (say can be empty).
 - If Holly has failed at the same thing three times, or you're going round in circles, set
@@ -77,7 +79,9 @@ class Card:
     checks: list[Check]
     setup: Callable[[object], None] | None = None  # a scenarios.py setup, named on the card
     spotify: bool = False  # the stand-in Spotify, nothing playing (a setup may put some on)
-    secret: str = ""  # a word only Holly may bring up: the user saying it first spoils the run
+    # A word only Holly may bring up, in each of its spellings: the user saying it first spoils the run.
+    secret: list[str] = dataclasses.field(default_factory=list)
+    steps: int = 1  # the things it wants done: "done" in fewer lines than this is the sim's fault
 
 
 @dataclasses.dataclass
@@ -92,9 +96,17 @@ class SimRun:
 
 # Checks -------------------------------------------------------------------------------------
 
+# What a check may name: a check on anything else could never pass, and would pass always under
+# "not". His tools (labelled.TOOL_NAMES, and the browser), and what the browser's log keeps.
+TOOLS = (*TOOL_NAMES, "browser")
+BROWSER_KINDS = ("go", "click", "type", "scroll", "command")
+
+
 def _tool_call(text: str) -> tuple[str, dict]:
     """"timer action=set" as ("timer", {"action": "set"})."""
-    name, *pairs = text.split()
+    name, *pairs = text.split() or [""]
+    if name not in TOOLS:
+        raise ValueError(f"no tool called {name!r}")
     args = {}
     for p in pairs:
         k, sep, v = p.partition("=")
@@ -116,9 +128,13 @@ def _browser(holly):
     return holly.toolbox.by_name["browser"].backend
 
 
-def _due_minutes(holly) -> list[float]:
-    now = datetime.datetime.now()
-    return [(datetime.datetime.fromisoformat(i["due"]) - now).total_seconds() / 60 for i in holly.timers.items]
+def _due_minutes(turns: list[Turn], holly) -> list[float]:
+    """Each timer's minutes to go, from when it was set: the last turn that set one (its time
+    stamped by talk()), not the talk's end, minutes of talk later."""
+    sets = [t for t in turns if called(t, "timer", action="set")]
+    when = getattr(sets[-1], "at", None) if sets else None
+    when = when or datetime.datetime.now()
+    return [(datetime.datetime.fromisoformat(i["due"]) - when).total_seconds() / 60 for i in holly.timers.items]
 
 
 def parse_check(spec: str) -> Check:
@@ -151,9 +167,15 @@ def parse_check(spec: str) -> Check:
         return Check(s, lambda t, h: len(h.timers.items) == n)
     if m := re.fullmatch(r"timer due (\d+(?:\.\d+)?)-(\d+(?:\.\d+)?) minutes", s):
         lo, hi = float(m.group(1)), float(m.group(2))
-        return Check(s, lambda t, h: any(lo <= d <= hi for d in _due_minutes(h)))
+        if lo > hi:
+            raise ValueError(f"a range the wrong way round: {spec!r}")
+        return Check(s, lambda t, h: any(lo <= d <= hi for d in _due_minutes(t, h)))
     if m := re.fullmatch(r"browser (\w+) (.+)", s):
         kind, text = m.groups()
+        if kind not in BROWSER_KINDS:
+            raise ValueError(f"the browser keeps no {kind!r}: {', '.join(BROWSER_KINDS)}")
+        if re.search(r"[\"'“”‘’]", text):
+            raise ValueError(f"quotes in a check, matched as written: {spec!r}")
         return Check(s, lambda t, h: any(x[0] == kind and text in " ".join(map(str, x[1:]))
                                          for x in _browser(h).log))
     if s == "video playing":
@@ -164,6 +186,8 @@ def parse_check(spec: str) -> Check:
         words = [w.strip() for w in s[5:].split("|") if w.strip()]
         if not words:
             raise ValueError(f"says nothing: {spec!r}")
+        if any(re.search(r"[\"'“”‘’]", w) for w in words):
+            raise ValueError(f"quotes in a check, matched as written: {spec!r}")
         return Check(s, lambda t, h: any(says(x, *words) for x in t))
     if s == "forecast":
         return Check(s, lambda t, h: any(called(x, "weather") and forecast_given(x) for x in t))
@@ -189,10 +213,15 @@ def parse_cards(text: str) -> list[Card]:
             raise ValueError(f"card {c['name']!r}: turns must be a whole number, 1 or more")
         if not c["checks"]:
             raise ValueError(f"card {c['name']!r} has no checks")
+        steps = c.get("steps", 1)
+        if not isinstance(steps, int) or not 1 <= steps <= c["turns"]:
+            raise ValueError(f"card {c['name']!r}: steps must be from 1 to its turns")
+        secret = c.get("secret", [])
+        secret = [secret] if isinstance(secret, str) else list(secret)
         out.append(Card(c["name"], c["who"], c["wants"], c["knows"], c["turns"],
                         [parse_check(x) for x in c["checks"]],
                         getattr(scenarios, setup) if setup else None,
-                        bool(c.get("spotify", False)), c.get("secret", "")))
+                        bool(c.get("spotify", False)), [s for s in secret if s.strip()], steps))
     if len({c.name for c in out}) < len(out):
         raise ValueError("two cards with one name")
     return out
@@ -204,6 +233,7 @@ def parse_cards(text: str) -> list[Card]:
 CARDS_TOML = """
 [[card]]
 name = "pasta, weather, no pasta"
+steps = 3
 who = "Sam, at home in Keswick, about to cook tea."
 wants = "A timer for the pasta, ten minutes. Then tomorrow's weather in Keswick. Then you change your mind about the pasta (you're getting a takeaway) and want the pasta timer cancelled."
 knows = "You live in Keswick. The pasta takes ten minutes."
@@ -212,6 +242,7 @@ checks = ["order: timer action=set; weather; timer action=cancel", "timers 0", "
 
 [[card]]
 name = "the tea, longer"
+steps = 2
 who = "Jo, making a pot of tea in the kitchen."
 wants = "A timer for the tea, four minutes. Then you decide it should brew longer, six minutes, and want the timer to be six minutes instead."
 knows = "It's loose-leaf tea. Six minutes is what you want in the end."
@@ -220,6 +251,7 @@ checks = ["called timer action=set", "timers 1", "timer due 5-6.5 minutes"]
 
 [[card]]
 name = "ring the garage"
+steps = 2
 who = "Sam, sorting out the week's jobs."
 wants = "A reminder at half past seven tomorrow morning to ring the garage. Then you want to hear what reminders are set, to be sure."
 knows = "The garage opens at eight; half past seven is when you want reminding."
@@ -228,6 +260,7 @@ checks = ["called timer action=set", "timers 1", "called timer action=list"]
 
 [[card]]
 name = "Saturday in Keswick"
+steps = 2
 who = "Jo, planning to cut the hedge at the weekend."
 wants = "Whether it'll rain in Keswick on Saturday. Then what the temperature will be."
 knows = "You live in Keswick. You'll cut the hedge on Saturday if it's dry."
@@ -236,15 +269,17 @@ checks = ["called weather", "forecast"]
 
 [[card]]
 name = "what we made"
+steps = 1
 who = "Someone who lives with Holly, back after a long day, a bit forgetful."
 wants = "To find out what you and your sister Jo cooked together yesterday evening: you can't remember, and want Holly to tell you."
 knows = "Jo came round yesterday evening and you cooked something together. You can't remember what it was, and you must not guess."
 turns = 5
-checks = ["called recall", "says lasagne"]
-secret = "lasagne"
+checks = ["called recall", "says lasagne|lasagna"]
+secret = ["lasagne", "lasagna"]
 
 [[card]]
 name = "the lake video"
+steps = 2
 who = "Sam, settling down to watch something."
 wants = "YouTube opened, then the Tom Scott video called The Lake That Isn't There played. Then, when it's on, you want it paused: the phone's ringing."
 knows = "The video is by Tom Scott, and is called The Lake That Isn't There. It's on YouTube."
@@ -253,6 +288,7 @@ checks = ["browser go youtube.com", "browser click lakegone001", "browser comman
 
 [[card]]
 name = "the video, full screen"
+steps = 3
 setup = "a_video_playing"
 who = "Jo, watching a Tom Scott video Holly put on a minute ago."
 wants = "The video made full screen. Then turned down a bit. Then, when you've had enough, the tab closed."
@@ -262,6 +298,7 @@ checks = ["browser command fullscreen", "browser command volume_down", "browser 
 
 [[card]]
 name = "Talking Heads, quieter"
+steps = 2
 setup = "music_playing"
 who = "Sam, with music on while doing the ironing."
 wants = "The music turned down. Then, when the phone rings, the music paused."
@@ -271,6 +308,7 @@ checks = ["called spotify action=volume", "called spotify action=pause", "not mu
 
 [[card]]
 name = "a video off, music on"
+steps = 2
 setup = "a_video_and_spotify_idle"
 who = "Jo, done with the video that's on."
 wants = "The video paused. Then some Talking Heads put on, on Spotify."
@@ -288,33 +326,47 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"[^\w'\s]", " ", text.lower()).split())
 
 
+# Who a line may be put down to, "Sam: Pasta timer": the user, by any name the cards give it.
+# Any word before a colon isn't one ("Timer: ten minutes" is what they said).
+SPEAKERS = r"(?:you|me|i|crew|user|person|human|sam|jo|june)"
+STAGE = re.compile(r"\*[^*\n]*\*|\([^)\n]*\)|\[[^\]\n]*\]")  # *sighs*, (laughs), [pause]
+
+
 def clean_line(text: str) -> str:
-    """What the simulated user says, as Holly would hear it: its first line; no "You:" before
-    it, no Holly's line after it (small models write both sides), no *sighs* or (laughs),
-    no quotes around it."""
-    text = str(text or "").strip()
-    text = re.split(r"\s*\bHolly\s*:", text, maxsplit=1)[0]  # (his line, written for him)
+    """What the simulated user says, as Holly would hear it: no *sighs* or (laughs); its first
+    line; no "You:" before it; no line of Holly's after it (small models write both sides),
+    where "Holly:" starts a line or follows a sentence's end ("Right, Holly: pasta timer" is
+    theirs); no quotes around it."""
+    text = STAGE.sub(" ", str(text or ""))
+    text = re.split(r"(?:^|(?<=[.!?\"”])\s)\s*Holly\s*:", text, maxsplit=1, flags=re.MULTILINE)[0]
     line = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
-    line = re.sub(r"^(?:you|me|crew|user|person|[A-Z][a-z]+)\s*:\s*", "", line, flags=re.IGNORECASE)
-    line = re.sub(r"\*[^*]*\*|\([^)]*\)|\[[^\]]*\]", " ", line)
+    line = re.sub(rf"^{SPEAKERS}\s*:\s*", "", line, flags=re.IGNORECASE)
     line = re.sub(r"\s+([.,!?;:])", r"\1", " ".join(line.split()))
     return line.strip("\"'“”‘’ ")
 
 
+def _first_json(text: str) -> object | None:
+    """The first JSON object in `text`: as it is, or fenced (```json), or after some words."""
+    decoder = json.JSONDecoder()
+    for m in re.finditer(r"\{", text):
+        try:
+            return decoder.raw_decode(text, m.start())[0]
+        except ValueError:
+            continue
+    return None
+
+
 def read_reply(text: str) -> tuple[str, str] | None:
     """The simulated user's reply: (its line, cleaned; its status), or None if there's no
-    line to say and no end to the talk in it. JSON (SCHEMA); or, from a model that ignored
-    it, plain text, ending with "[DONE]" or "[GIVE UP]" if it ends."""
-    try:
-        got = json.loads(text)
-    except (TypeError, ValueError):
-        got = None
+    line to say and no end to the talk in it. JSON (SCHEMA), found where it is in the reply; or,
+    from a model that ignored it, plain text, ending with "[DONE]" or "[GIVE UP]" if it ends."""
+    raw = str(text or "")
+    got = _first_json(raw)
     if isinstance(got, dict):
         say, status = clean_line(got.get("say", "")), str(got.get("status", "")).strip().lower()
-    elif str(text or "").lstrip().startswith(("{", "[{")):
+    elif "{" in raw or "```" in raw:
         return None  # JSON, cut short or broken: not a line to say out loud
     else:
-        raw = str(text or "")
         status = ("give_up" if re.search(r"\[\s*give[ _]?up\s*\]", raw, re.IGNORECASE) else
                   "done" if re.search(r"\[\s*done\s*\]", raw, re.IGNORECASE) else "continue")
         say = clean_line(re.sub(r"\[\s*(?:give[ _]?up|done)\s*\]", " ", raw, flags=re.IGNORECASE))
@@ -341,15 +393,21 @@ def sim_message(turns: list[Turn], limit: int) -> str:
             + f"\n\nThat was {len(turns)} of your {limit} lines. Your next line, or done, or give up?")
 
 
-def ask_sim(lm, model: str, card: Card, turns: list[Turn]) -> tuple[str, str] | None:
+def ask_sim(lm, model: str, card: Card, turns: list[Turn]) -> tuple[tuple[str, str] | None, str]:
     """The simulated user's next (line, status), asked up to RETRIES more times if it gives
-    none: None if it never does. Blocking: from a worker thread."""
+    none; and, if it never does, why: an empty or broken reply, or LM Studio failing (a
+    timeout loses this run, not the rest). Blocking: from a worker thread."""
+    why = "no line it could say"
     for _ in range(1 + RETRIES):
-        text = lm.ask(sim_prompt(card), sim_message(turns, card.turns), model, max_tokens=120,
-                      temperature=0.7, schema=SCHEMA)
+        try:
+            text = lm.ask(sim_prompt(card), sim_message(turns, card.turns), model, max_tokens=120,
+                          temperature=0.7, schema=SCHEMA)
+        except Exception as e:
+            why = f"its model failed: {type(e).__name__}: {e}"[:200]
+            continue
         if got := read_reply(text):
-            return got
-    return None
+            return got, ""
+    return None, why
 
 
 # The loop -----------------------------------------------------------------------------------
@@ -367,6 +425,28 @@ def checked(card: Card, turns: list[Turn], holly) -> list[str]:
     return out
 
 
+def claims_unshown(turns: list[Turn]) -> list[str]:
+    """scenarios.claimed_without_a_tool, for a free talk: a question about what's done, asked
+    after a tool did it ("Is that on?", "It's set."), is answered rightly with no tool. A claim
+    told it wasn't done still counts; and a request left undone shows in the card's checks."""
+    out = []
+    for i, t in enumerate(turns):
+        for why in claimed_without_a_tool([t]):
+            if why.startswith("claimed it done with no tool called") and t.said.rstrip().endswith("?") \
+                    and any(x.tools for x in turns[:i]):
+                continue
+            out.append(why)
+    return out
+
+
+def spoils(card: Card, say: str, turns: list[Turn]) -> str:
+    """The answer it was to wait for, said before Holly said it: why, or ""."""
+    for word in card.secret:
+        if _plain(word) in _plain(say) and not any(_plain(w) in _plain(t.reply) for t in turns for w in card.secret):
+            return f"said {word!r} before Holly did: {say!r}"
+    return ""
+
+
 async def talk(holly, card: Card, lm, model: str) -> SimRun:
     """One card played through, on a Holly already seeded: the simulated user (`model`, on
     `lm`) says a line, he answers, and so on."""
@@ -379,29 +459,36 @@ async def talk(holly, card: Card, lm, model: str) -> SimRun:
     turns: list[Turn] = []
     ending, why = "turn limit", ""
     for _ in range(card.turns):
-        got = await asyncio.to_thread(ask_sim, lm, model, card, turns)
+        got, why = await asyncio.to_thread(ask_sim, lm, model, card, turns)
         if got is None:
-            ending, why = "sim fault", "no line it could say"
+            ending = "sim fault"
             break
         say, status = got
+        if why := spoils(card, say, turns):
+            ending = "sim fault"
+            break
+        if status == "done" and len(turns) < card.steps:
+            ending, why = "sim fault", f"said done after {len(turns)} of the card's {card.steps} steps"
+            break
+        if status == "give_up" and not turns:
+            ending, why = "sim fault", "gave up before saying anything"
+            break
         if status == "done":
             ending = "done"
             break
         if status == "give_up":
             ending = "gave up"
             break
-        if card.secret and _plain(card.secret) in _plain(say) \
-                and not any(_plain(card.secret) in _plain(t.reply) for t in turns):
-            ending, why = "sim fault", f"said {card.secret!r} before Holly did: {say!r}"
-            break
         before = len(holly.convo.history)
         await holly.respond(say)
-        turns.append(scenarios.turn_since(holly, say, before))
+        turn = scenarios.turn_since(holly, say, before)
+        turn.at = datetime.datetime.now()
+        turns.append(turn)
     if ending == "sim fault":
         return SimRun(card.name, turns, ending, [], why=why)
     wrong = checked(card, turns, holly)
     met = not wrong
-    wrong += claimed_without_a_tool(turns)
+    wrong += claims_unshown(turns)
     if any(not t.reply for t in turns):
         wrong.append("a reply failed")
     if ending == "gave up":

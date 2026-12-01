@@ -405,20 +405,29 @@ async def run_sim(model: str | None, sim_model: str, lm, runs: int, raw: bool = 
 
 async def sim_scorecard(args, cfg, model: str, lm) -> dict:
     """--only sim: Holly loaded alone first (a clean load), then the simulated user's small
-    model beside him, unloaded after."""
+    model beside him (one slot: a 4k context split four ways would cut its prompt short),
+    unloaded after. Or his own model playing the crew, a baseline with nothing to download:
+    the instance he's on, with the simulated user's own system prompt; nothing loaded or
+    unloaded for it."""
     sim_model = cfg.evals.sim_user_model
-    print(f"A simulated crew member on {sim_model}, {len(sim_user.CARDS)} goal cards, {args.runs} "
-          f"run{'s' * (args.runs != 1)} each, Holly on {model}:", flush=True)
-    lm.ensure_loaded(sim_model, context_length=SIM_CONTEXT)
+    own = sim_model == model
+    print(f"A simulated crew member on {sim_model}{' (his own model)' if own else ''}, {len(sim_user.CARDS)} goal "
+          f"cards, {args.runs} run{'s' * (args.runs != 1)} each, Holly on {model}:", flush=True)
+    if not own:
+        lm.ensure_loaded(sim_model, context_length=SIM_CONTEXT, parallel=1)
     try:
         rows = await run_sim(model, sim_model, lm, args.runs, args.raw)
     finally:
-        print(f"  (unloading {sim_model})", flush=True)
-        lm.unload(sim_model)
+        if not own:
+            print(f"  (unloading {sim_model})", flush=True)
+            try:
+                lm.unload(sim_model)
+            except Exception as e:  # not to hide what went wrong in the runs, if something did
+                print(f"  (couldn't unload {sim_model}: {e!r})", flush=True)
     return dict(model=model, judges=[], raw=args.raw, label=args.label, commit=commit(),
                 when=datetime.now().isoformat(timespec="seconds"), session=False, persona={}, scenarios={},
                 sim_user=sim_model, sim=sim_user.scores(rows), sim_runs=rows,
-                nets=net_counts([], rows, []), repeated=[], persona_rows=[], scenario_runs=[])
+                nets=net_counts([], [], [], rows), repeated=[], persona_rows=[], scenario_runs=[])
 
 
 def number_check(persona_rows: list[dict], scenario_rows: list[dict], conversation_rows: list[dict],
@@ -436,13 +445,15 @@ def number_check(persona_rows: list[dict], scenario_rows: list[dict], conversati
     return sourced.check(rows)
 
 
-def net_counts(persona_rows: list[dict], scenario_rows: list[dict], conversation_rows: list[dict]) -> dict:
+def net_counts(persona_rows: list[dict], scenario_rows: list[dict], conversation_rows: list[dict],
+               sim_rows: list[dict] = ()) -> dict:
     """How often each reply net fired (guards.NETS), by part, and the replies it was over: the
     ones a model never trips can come out. A part not run isn't counted."""
-    parts = {"persona": persona_rows, "scenarios": scenario_rows, "conversations": conversation_rows}
+    parts = {"persona": persona_rows, "scenarios": scenario_rows, "conversations": conversation_rows,
+             "sim": sim_rows}
     by = {part: sum((Counter(r.get("nets") or {}) for r in rows), Counter()) for part, rows in parts.items() if rows}
     replies = (len(persona_rows) + sum(len(r["turns"]) for r in scenario_rows)
-               + sum(sum(bool(t["reply"]) for t in r["turns"]) for r in conversation_rows))
+               + sum(sum(bool(t["reply"]) for t in r["turns"]) for r in [*conversation_rows, *sim_rows]))
     total = sum(by.values(), Counter())
     return dict(replies=replies, total={n: total[n] for n in guards.NETS},
                 by={part: {n: c[n] for n in guards.NETS if c[n]} for part, c in by.items()})
@@ -735,6 +746,7 @@ def compare() -> str:
                      f"{p['passing']}/{p['replies']}" if p else "-",
                      f"{p['tools_ok']}/{p['tooled']}" if p else "-", f"{s['passed']}/{s['runs']}" if s else "-",
                      f"{v['passed']}/{v['runs']}" if v else "-",
+                     f"{c['sim']['passed']}/{c['sim']['runs']}" if c.get("sim") else "-",
                      f"{m['right']}/{m['of']}" if m else "-", str(p.get("seconds") or "-"),
                      (f"{sum(n['total'].values())}/{n['replies']}" + (" raw" if c.get("raw") else ""))
                      if n.get("replies") else "-",
@@ -743,7 +755,7 @@ def compare() -> str:
                      if "least_sure" in m or "least_sure" in sc else "-"])
     if not rows:
         return "No scorecards yet in runs/."
-    head = ["when", "label", "model", "code", "judge", "persona", "tools", "scenarios", "convos", "memory", "s/reply",
+    head = ["when", "label", "model", "code", "judge", "persona", "tools", "scenarios", "convos", "sim", "memory", "s/reply",
             "nets", "made-up", "unsure"]
     widths = [max(len(r[i]) for r in rows + [head]) for i in range(len(head))]
     return "\n".join("  ".join(c.ljust(w) for c, w in zip(r, widths)) for r in [head] + rows)

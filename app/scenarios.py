@@ -266,6 +266,7 @@ class Turn:
     tools: list[tuple[str, dict]]  # the tools he called, with their arguments
     queued: int = 0  # research jobs queued, after it
     told: list[str] = dataclasses.field(default_factory=list)  # what his tools told him (app/sourced.py)
+    at: datetime.datetime | None = None  # when it ended (app/sim_user.py: a timer's minutes, from its turn)
 
 
 @dataclasses.dataclass
