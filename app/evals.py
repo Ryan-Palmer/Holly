@@ -522,7 +522,8 @@ def runtime() -> str:
 def summary(card: dict) -> list[str]:
     judges = ", ".join(j.split("/")[-1] for j in card.get("judges") or []) or "off"
     lines = [f"Model {card['model']}, judges {judges}, code {card['commit']}"
-             + (f", runtime {card['runtime']}" if card.get("runtime") else "")]
+             + (f", runtime {card['runtime']}" if card.get("runtime") else "")
+             + (f", with {', '.join(card['settings'])}" if card.get("settings") else "")]
     if p := card["persona"]:
         lines += [
             f"Reply judge (scored as you would, 1-5): {p['judge'] if p['judge'] is not None else 'off'}"
@@ -804,7 +805,7 @@ async def run(args) -> dict:
         which = "The browser's scenarios" if args.only == "browser" else "Scenarios"
         print(f"{which}, {args.runs} run{'s' * (args.runs != 1)} each, on {model}:", flush=True)
         scenario_rows = await run_scenarios(model, args.runs, args.raw,
-                                            scenarios.BROWSER if args.only == "browser" else None,
+                                            args.scenario or (scenarios.BROWSER if args.only == "browser" else None),
                                             more_if_split=args.more_if_split)
     conversation_rows = []
     if args.only in (None, "conversations"):
@@ -922,11 +923,24 @@ def main(argv: list[str] | None = None) -> int:
                         help="N more runs of a scenario that passed some runs and failed others")
     parser.add_argument("--paired", nargs=2, metavar=("BEFORE", "AFTER"),
                         help="two scorecards' scenarios compared by name (app/stats.py), and stop")
+    parser.add_argument("--set", action="append", default=[], metavar="SECTION.KEY=VALUE",
+                        help="a holly.toml setting changed for this run only, e.g. recall.hybrid=true (again for more)")
+    parser.add_argument("--scenario", action="append", default=[], metavar="NAME",
+                        help="only this scenario (again for more), with --only scenarios")
     parser.add_argument("--compare", action="store_true", help="tabulate the scorecards so far, and stop")
     parser.add_argument("--nets", action="store_true",
                         help="the reply nets' counts from real use (app/nets.py), and stop")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    from . import config
+
+    for spec in args.set:
+        config.override(spec)
+    if args.set:
+        load_config()  # a bad section fails here, before anything runs
+    if unknown := [n for n in args.scenario if n not in {s.name for s in scenarios.SCENARIOS}]:
+        print(f"No scenario called: {', '.join(unknown)}")
+        return 1
     if args.compare:
         print(compare())
         return 0
@@ -963,6 +977,7 @@ def main(argv: list[str] | None = None) -> int:
 
     card["web"] = "live" if args.live_web else "canned"
     card["runtime"] = runtime()
+    card["settings"] = args.set  # changed for this run only (--set)
     card["canned_misses"] = sorted(set(MISSES))
     path = write(card)
     print("\n".join(summary(card)) + f"\n-> {path.with_suffix('.md').relative_to(ROOT)}")

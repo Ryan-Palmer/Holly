@@ -295,9 +295,42 @@ class Config:
     cpu: CpuConfig = CpuConfig()
 
 
+# Settings over holly.toml's for this process only, {"recall": {"hybrid": True}}: an eval run
+# with one setting changed, the file left alone (app/evals.py --set).
+OVERRIDES: dict[str, dict] = {}
+
+
+def override(spec: str) -> None:
+    """Add "section.key=value" to OVERRIDES, the value read as TOML ("true", "3", '"text"');
+    a bare word that isn't TOML is taken as text."""
+    name, sep, value = spec.partition("=")
+    section, dot, key = name.strip().rpartition(".")
+    if not sep or not dot or not section or not key:
+        raise ValueError(f"not section.key=value: {spec!r}")
+    try:
+        parsed = tomllib.loads(f"v = {value.strip()}")["v"]
+    except tomllib.TOMLDecodeError:
+        parsed = value.strip()
+    OVERRIDES.setdefault(section, {})[key] = parsed
+
+
+def _apply_overrides(raw: dict) -> None:
+    for section, values in OVERRIDES.items():
+        node = raw
+        for part in section.split("."):
+            if not isinstance(node.get(part), dict):
+                raise KeyError(f"no [{section}] in holly.toml")
+            node = node[part]
+        for key in values:
+            if key not in node:  # a setting left to its default, or a typo: said, not refused
+                print(f"  (--set: [{section}] {key} isn't in holly.toml; set anyway)", flush=True)
+        node.update(values)
+
+
 def load_config(path: Path = DEFAULT_CONFIG) -> Config:
     with open(path, "rb") as f:
         raw = tomllib.load(f)
+    _apply_overrides(raw)
     base = path.parent
     p = raw["persona"]
     t = raw["tts"]

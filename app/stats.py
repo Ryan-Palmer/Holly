@@ -83,8 +83,10 @@ def paired(before: dict, after: dict) -> dict:
     better = [r for r in rows if r["change"] > 0]
     worse = [r for r in rows if r["change"] < 0]
     warn = [f"{what} differs: {before.get(key)!r} vs {after.get(key)!r}"
-            for what, key in (("model", "model"), ("web", "web"), ("raw", "raw"), ("LM Studio runtime", "runtime"))
-            if before.get(key) != after.get(key) and (key != "runtime" or (before.get(key) and after.get(key)))]
+            for what, key in (("model", "model"), ("web", "web"), ("raw", "raw"), ("LM Studio runtime", "runtime"),
+                              ("settings changed (--set)", "settings"))
+            if (before.get(key) or None) != (after.get(key) or None)
+            and (key != "runtime" or (before.get(key) and after.get(key)))]
     only = sorted(set(b) ^ set(a))
     return dict(rows=rows, better=better, worse=worse, same=len(rows) - len(better) - len(worse),
                 p=sign_test(len(better), len(worse)), warnings=warn, unpaired=only)
