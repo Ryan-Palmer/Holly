@@ -71,6 +71,10 @@ when_it_goes_off = '''[What they want done when it goes off is for then, not now
 # Asked again: nothing said after a tool's answer (guards.EMPTY).
 empty = '''[Your reply came out empty: tell them, in your own words, what your tools found.]'''
 
+# Asked again: he said it was done after the tool said it wasn't (guards.CLAIM_CUT): "Up it goes",
+# "60 percent. Done.", "It's playing", each after a tool's "no" (30 November, 1 December).
+not_done = '''[The tool said it wasn't done. Tell them it didn't happen, and why, in your own words: don't say it's done.]'''
+
 # Asked again: a word alone, his whole reply ("Yeah?", to "Hey Holly"): the voice garbled
 # it (guards.ALONE).
 alone = '''[A word alone doesn't come out right in your voice: say a few words.]'''

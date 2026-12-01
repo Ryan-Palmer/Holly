@@ -190,3 +190,24 @@ def test_the_job_check_is_asked_only_about_timers(make_holly):
     asyncio.run(holly.respond("Set a timer for ten minutes, please."))
     asked = [r["user"] for r in holly.lm.side_requests if r["system"] == timers.LATER_JOB_PROMPT]
     assert asked == ["They say: Set a timer for ten minutes, please."]
+
+
+def test_claims_after_a_no_are_known_from_honest_replies():
+    from app import guards as g
+
+    for s in ["Up it goes.", "60 percent. Done.", "It's at 70.", "Paused.", "It's on. Full screen.",
+              "Done.", "I've turned it down.", "There.", "It's playing."]:
+        assert g.claims_done(s), s
+    for s in ["Nothing's playing.", "It's playing on the browser, not Spotify.", "I can't turn it down.",
+              "There are three timers set.", "There wasn't a tea timer to cancel.", "Want me to find something?"]:
+        assert not g.claims_done(s), s
+
+
+def test_all_said_no_needs_every_side_effect_tool_to_say_so():
+    from app import guards as g
+
+    no = "Not done: nothing is playing on Spotify."
+    assert g.all_said_no([("spotify", no)])
+    assert g.all_said_no([("clock", "It's 10:00."), ("spotify", no)])  # the clock does nothing
+    assert not g.all_said_no([("spotify", no), ("browser", "Done: on 'YouTube'.")])  # the second worked
+    assert not g.all_said_no([("weather", "Rain.")]) and not g.all_said_no([])

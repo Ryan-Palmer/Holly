@@ -640,3 +640,24 @@ def test_a_report_with_nothing_to_report_on_is_his_to_ask_about(make_holly):
     holly = make_holly(lm)
     respond(holly, "Could you write me a report?")
     assert lm.requests[0]["tool_choice"] is None and not holly.research.jobs
+
+
+def test_a_claim_after_the_tool_said_no_is_asked_again(make_holly):
+    """"Up it goes", "60 percent. Done.", after Spotify refused (30 November): a claim, after every
+    tool that would do it said it wasn't done, isn't said; he's told so and asked again (Adopt 2)."""
+    from app import guards
+
+    lm = FakeLm([[("timer", {"action": "cancel", "label": "the tea"})], "Done. Cancelled.",
+                 "There wasn't a tea timer to cancel."])
+    holly = make_holly(lm)
+    respond(holly, "Cancel the tea timer, Holly.")
+    assert holly.tts.said == ["There wasn't a tea timer to cancel."] and holly.nets[guards.CLAIM_CUT] == 1
+    assert any("The tool said it wasn't done" in (m.get("content") or "") for m in lm.requests[2]["messages"])
+    assert not any("The tool said it wasn't done" in (m.get("content") or "") for m in lm.requests[1]["messages"])
+
+
+def test_an_honest_reply_after_the_tool_said_no_is_said(make_holly):
+    lm = FakeLm([[("timer", {"action": "cancel", "label": "the tea"})], "Nothing's set. No tea timer to cancel."])
+    holly = make_holly(lm)
+    respond(holly, "Cancel the tea timer, Holly.")
+    assert holly.tts.said == ["Nothing's set.", "No tea timer to cancel."] and len(lm.requests) == 2

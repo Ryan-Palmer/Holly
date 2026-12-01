@@ -537,7 +537,9 @@ class Holly:
                                     answering_choice=turn.answering_choice, clocked="clock" in called,
                                     can_clock="clock" in self.toolbox,
                                     counting=req.counting and "timer" not in called,
-                                    told=told())
+                                    told=told(),
+                                    said_no=guards.all_said_no([(t["name"], t["result"])
+                                                                for t in self._turn["tools"]]))
                 return why if why and self.fired(why) else None
 
             while True:
@@ -597,6 +599,8 @@ class Holly:
                     if tool and tool in self.toolbox:  # named, as "required" alone can't say which
                         messages = context.with_note(messages, asked,
                                                      self.convo.notes.tool_named.format(tool=tool))
+                    if redo == guards.CLAIM_CUT:  # told the tool said no, and to say so
+                        messages = context.with_note(messages, asked, self.convo.notes.not_done)
                     print(f"{stamp()}{CYAN}Holly:{RESET} ", end="", flush=True)
                     continue
                 choice = None

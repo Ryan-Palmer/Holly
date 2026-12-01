@@ -43,6 +43,7 @@ class Notes:
     when_it_goes_off: str
     empty: str
     alone: str
+    not_done: str
     last_talked: str
     notes_heading: str
     examples_heading: str

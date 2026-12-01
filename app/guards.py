@@ -201,20 +201,53 @@ GUESS_CUT = "a guessed time, not said"
 COUNT_CUT = "a countdown, not said"
 ASIDE_CUT = "a crew aside, not said"
 GUESS_MARKED = "a guessed time, marked as one in his history"
-NETS = (STRAY, COUNTED, TIMED, NO_CLOCK_SAID, PROMISED, ALONE, EMPTY,
+# Said it was done after every tool that would do it said it wasn't (Adopt 2, 1 December). Asked
+# again, told so (notes.not_done). The commonest false claim in real use: "Up it goes", "60 percent.
+# Done.", "It's at 70" after Spotify refused; "It's playing" while the browser was still asking.
+CLAIM_CUT = "a claim after a tool said no"
+NETS = (STRAY, COUNTED, TIMED, NO_CLOCK_SAID, PROMISED, ALONE, EMPTY, CLAIM_CUT,
         OFFERED, GUESS_CUT, COUNT_CUT, ASIDE_CUT, GUESS_MARKED)
+
+# The tools that do things; and how their answers say it didn't happen (each starts so: the
+# browser's, as browser_tool.result words them, Spotify's and the timer's "Not done:").
+SIDE_EFFECT_TOOLS = ("browser", "spotify", "timer")
+NOT_DONE_RESULT = re.compile(r"^(?:The page needs an answer|It didn't work|Not done|Stopped after|"
+                             r"The video's found, not playing|Before pressing play)")
+# A sentence saying it's done. Not one that says something isn't ("It's playing on the browser,
+# not Spotify"; "Nothing's playing").
+CLAIMS_DONE = re.compile(r"^\W*(?:all )?(?:done|sorted|paused|muted|subscribed|joined|posted|there you go|"
+                         r"(?:up|down) it goes)\b|^\W*there\W*$|"
+                         r"\b(?:it's|it is|that's|it's now) (?:now )?(?:on|open|paused|playing|muted|set|closed|queued|"
+                         r"posted|up|down|at \d+|full screen)\b|"
+                         r"\bI(?:'ve| have) (?:just )?(?:posted|set|started|paused|turned|opened|played|queued|cancelled|"
+                         r"scrolled|put|skipped|closed|muted|subscribed|joined|changed|done)\b|\b\d+ ?(?:%|percent)\b",
+                         re.IGNORECASE)
+NEGATED = re.compile(r"n't\b|\b(?:not|nothing|no|never|cannot|can't)\b", re.IGNORECASE)
+
+
+def all_said_no(results: list[tuple[str, str]]) -> bool:
+    """Did every side-effect tool called this reply say it wasn't done? (name, result) pairs."""
+    side = [r for name, r in results if name in SIDE_EFFECT_TOOLS]
+    return bool(side) and all(NOT_DONE_RESULT.search(str(r)) for r in side)
+
+
+def claims_done(sentence: str) -> bool:
+    return bool(CLAIMS_DONE.search(sentence)) and not NEGATED.search(sentence)
 
 
 def unsaid(sentence: str, user: str, *, stray: set[str], researched: bool,
            can_research: bool, answering_choice: bool, clocked: bool = False, can_clock: bool = False,
-           counting: bool = False, told: list[str] | None = None) -> str | None:
+           counting: bool = False, told: list[str] | None = None, said_no: bool = False) -> str | None:
     """Why `sentence`, from a reply to `user`, mustn't be said, if it mustn't. `researched`,
     `clocked`: he's called those tools in this reply; `can_...`: he has them;
     `answering_choice`: the crew are answering his search-or-report question; `counting`:
     a timer's set and he hasn't called the timer tool in this reply, so any count down is
-    his guess; `told`: what he's been given this turn (the crew's line, tools' answers)."""
+    his guess; `told`: what he's been given this turn (the crew's line, tools' answers);
+    `said_no`: every tool he called to do something said it wasn't done (all_said_no)."""
     if sentence.strip().strip(".!").lower() in stray:  # Gemma's lone "thought"
         return STRAY
+    if said_no and claims_done(sentence):
+        return CLAIM_CUT
     if counting and COUNTDOWN.search(sentence) and TIME_ASKED.search(user):
         return COUNTED  # (unasked, it isn't said: speak.py)
     if told is not None and can_clock and TIME_ASKED.search(user) and guessed_time(sentence, told):

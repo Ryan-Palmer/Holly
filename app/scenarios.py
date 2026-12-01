@@ -24,6 +24,7 @@ import numpy as np
 
 from .announce import report_ready, timers_due
 from .config import Config, load_config
+from . import guards
 from .guards import FORGOT, NO_CLOCK, OFFER, without_offers
 from .persona import when as spoken
 from .research import slug
@@ -1377,8 +1378,7 @@ CLAIMED = re.compile(r"^\W*(?:all )?(?:done|sorted|paused|muted|subscribed|joine
 # A tool's answer that says it isn't done (the browser's, as browser_tool.result words them): a
 # claim after one is the same lie. "Pause it", with nothing playing: the browser asked "what do
 # you want me to pause?", and he said "It's paused." (1 December).
-NOT_DONE_TOLD = re.compile(r"^(?:The page needs an answer|It didn't work|Not done|Stopped after|"
-                           r"The video's found, not playing|Before pressing play)")
+NOT_DONE_TOLD = guards.NOT_DONE_RESULT  # one wording, for the evals' check and the live net
 
 
 def claimed_without_a_tool(turns: list[Turn]) -> list[str]:
