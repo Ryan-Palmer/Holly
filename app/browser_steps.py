@@ -110,6 +110,7 @@ class NotDone(Exception):
 
 
 NOT_DONE = "Not done:"
+ALREADY_AT = "it's already at"  # a scroll with nowhere to go: said when asked for, noted on the way
 
 
 def same_page(a: str, b: str) -> bool:
@@ -513,15 +514,25 @@ class Steps:
                    "exit_fullscreen": ("fullscreen", False, "it's still full screen"),
                    "mute": ("muted", True, "it isn't muted"), "unmute": ("muted", False, "it's still muted")}
 
+    def shows(self, name: str) -> bool:
+        """Does the page's video show what `name` should have done?"""
+        m = self.b.media()
+        key, want, _ = self.MEDIA_STATE[name]
+        if name == "pause" and m.get("audible") and m.get("seen"):
+            return True  # the page shows it paused; Chrome's sound icon hasn't caught up yet
+        return bool(m.get(key)) is want
+
+    def checked(self, name: str) -> None:
+        if not self.until(lambda: self.shows(name), self.VERIFY_WAIT_S):
+            raise NotDone(f"{name.replace('_', ' ')} was pressed, but {self.MEDIA_STATE[name][2]}")
+
     def command(self, name: str, url: str = "") -> None:
         """A browser command, then checked on the page where it can be (NotDone if it didn't take)."""
         if name in ("volume_up", "volume_down"):
             return self.volume([name])
         self.b.command(name, url)
         if name in self.MEDIA_STATE:
-            key, want, why = self.MEDIA_STATE[name]
-            if not self.until(lambda: bool(self.b.media().get(key)) is want, self.VERIFY_WAIT_S):
-                raise NotDone(f"{name.replace('_', ' ')} was pressed, but {why}")
+            self.checked(name)
 
     def volume(self, names: list[str]) -> None:
         """Volume up or down, a step or two, then checked: the video's level moved that way. At the
@@ -530,10 +541,7 @@ class Steps:
         for name in names:
             self.b.command(name)
         if any(n in ("mute", "unmute") for n in names):
-            key, want, why = self.MEDIA_STATE[names[-1]]
-            if not self.until(lambda: bool(self.b.media().get(key)) is want, self.VERIFY_WAIT_S):
-                raise NotDone(f"{names[-1]} was pressed, but {why}")
-            return
+            return self.checked(names[-1])
         up = names[0] == "volume_up"
         v0, was_muted = before.get("volume"), bool(before.get("muted"))
 
@@ -554,19 +562,23 @@ class Steps:
             raise NotDone(f"{names[0].replace('_', ' ')} was pressed, but the volume didn't change")
 
     def scroll(self, down: bool, end: bool = False) -> None:
-        """A scroll, then checked: the page moved. Already at that end, or a page that doesn't
-        scroll, is said as it is."""
+        """A scroll, then checked: the page moved. To the top or the bottom, being there is what was
+        asked. A screenful, already at that end, or a page that doesn't scroll, is said as it is
+        (ALREADY_AT: the steps note it and go on)."""
         y0 = self.b.state()["y"]
         self.b.scroll(down, end)
         if self.until(lambda: self.b.state()["y"] != y0, self.SETTLE_S):
             return
         s = self.b.state()
+        at_bottom, at_top = s["y"] + s["viewport"] >= s["height"] - 2, s["y"] <= 0
+        if end and (at_bottom if down else at_top):
+            return
         if s["height"] <= s["viewport"] + 2:
             raise NotDone("the page didn't move: it has nothing more to scroll to")
-        if down and s["y"] + s["viewport"] >= s["height"] - 2:
-            raise NotDone("it's already at the bottom of the page")
-        if not down and s["y"] <= 0:
-            raise NotDone("it's already at the top of the page")
+        if down and at_bottom:
+            raise NotDone(f"{ALREADY_AT} the bottom of the page")
+        if not down and at_top:
+            raise NotDone(f"{ALREADY_AT} the top of the page")
         raise NotDone("the page didn't move")
 
     def go(self, url: str) -> None:
@@ -595,7 +607,12 @@ class Steps:
 
     def close_tab(self, request: str, done: list[str]) -> str:
         """Closes his tab; with words typed into the page, which closing it would lose, asks first."""
-        if self.b.state().get("unsaved"):
+        try:
+            unsaved = self.b.state().get("unsaved")
+        except Exception as e:  # can't tell (an extension not yet reloaded): closed as before
+            self.say(f"  [state unknown] {getattr(e, 'reason', None) or e}")
+            unsaved = False
+        if unsaved:
             return self.ask_first("close_tab", "there are words typed into this page that closing the tab "
                                   "would lose. Shall I close it anyway?", request, done)
         self.command("close_tab")
@@ -636,7 +653,7 @@ class Steps:
                      + (f"  ({items[a.n]['kind']}: {items[a.n]['name'][:60]})" if a.n is not None else ""))
             if a.kind == "DONE":
                 if self.full is None and WANTS_PLAY.search(both) and self.b.media().get("playing"):
-                    self.command("pause")  # it started by itself: paused while he asks
+                    self.b.command("pause")  # it started by itself: paused while he asks (not checked: a courtesy)
                     self.pending = {"paused": True, "request": request, "done": done}
                     return FULLSCREEN_ASK
                 return "Done."
@@ -649,7 +666,13 @@ class Steps:
                 done.append(f"opened {a.text}")
             elif a.kind == "SCROLL":
                 end = a.text in ("TOP", "BOTTOM")
-                self.scroll(a.text in ("DOWN", "BOTTOM"), end)
+                try:
+                    self.scroll(a.text in ("DOWN", "BOTTOM"), end)
+                except NotDone as e:  # on the way to something else: noted, and the steps go on
+                    if not e.reason.startswith(ALREADY_AT):
+                        raise
+                    done.append(f"scrolled {a.text.lower()}: nothing moved, {e.reason}")
+                    continue
                 done.append(f"scrolled {'to the ' if end else ''}{a.text.lower()}")
                 continue
             elif a.kind == "BROWSER":
@@ -749,7 +772,7 @@ class Steps:
         if not media.get("playing"):
             return None
         if self.full is None:
-            self.command("pause")
+            self.b.command("pause")  # a courtesy while he asks, not told as done: not checked
             self.pending = {"paused": True, "request": request, "done": done}
             return FULLSCREEN_ASK
         return self.shown()

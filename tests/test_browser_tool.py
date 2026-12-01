@@ -523,8 +523,8 @@ def test_the_canned_browser_shows_what_changed():
 
 
 def test_on_the_canned_pages_a_stuck_scroll_is_said():
-    # The scenario's tab: scrolled part way down, "back up to the top" gets there; again, it's
-    # already there, said so.
+    # The scenario's tab: scrolled part way down, "back up to the top" gets there; asked again, it's
+    # there, which is what was asked. A screenful up from the top is said: there's nowhere to go.
     c = bt.CannedBrowser()
     c.go("https://www.youtube.com/watch?v=lithium")
     c.y = 1400
@@ -532,7 +532,8 @@ def test_on_the_canned_pages_a_stuck_scroll_is_said():
     t.steps.say = lambda *_: None
     t.steps.SETTLE_S = 0
     assert t.handle("scroll back up to the top").startswith("Done") and c.y == 0
-    assert t.handle("scroll back up to the top").startswith("Not done: it's already at the top")
+    assert t.handle("scroll back up to the top").startswith("Done")
+    assert t.handle("scroll up").startswith("Not done: it's already at the top")
 
 
 # Something hard to undo is asked about first (1 December) -------------------------------------
@@ -636,3 +637,74 @@ def test_what_needs_confirming():
     assert [e["name"] for e in asks if not bs.needs_confirming(e)] == []
     assert [e["name"] for e in free if bs.needs_confirming(e)] == []
     assert not any(bs.risky(e) for e in asks)  # allowed once they say yes: not blocked outright
+
+
+def test_to_the_top_when_its_there_is_done():
+    t, b = checked()
+    assert t.handle("scroll to the top").startswith("Done")  # at the top already: what was asked
+    t, b = checked(backend=type("Short", (FakeBrowser,), {"HEIGHT": 900}))
+    assert t.handle("scroll to the bottom").startswith("Done")  # a short page is at its bottom
+
+
+def test_a_scroll_on_the_way_with_nowhere_to_go_is_noted_and_the_steps_go_on():
+    # Not the request: a SCROLL UP at the top on the way to something else doesn't end it.
+    t, b = checked("SCROLL UP", "DONE", at=SHOW)
+    assert t.handle("find the quiz's episode list").startswith("Done")
+    assert any("nothing moved, it's already at the top" in d for d in t.done)
+    assert "nothing moved" in t.steps.lm.asked[-1]  # and the model's told
+
+
+def test_the_pause_while_he_asks_isnt_a_check():
+    # Pausing it while he asks about full screen is a courtesy, not something he tells them he did.
+    class NoPause(FakeBrowser):
+        def command(self, name, url=""):
+            if name != "pause":
+                super().command(name, url)
+            else:
+                self.log.append(("command", name, url))
+
+    t, b = checked("CLICK 1", at=CLIPS, backend=NoPause)
+    assert "full screen" in t.handle("play the best bits of the quiz")
+
+
+def test_a_pause_shown_on_the_page_counts_while_chrome_still_hears_it():
+    # Chrome's sound icon lingers after a pause: the extension still says playing, but that the page
+    # saw it paused (seen).
+    class Lingers(FakeBrowser):
+        def media(self):
+            m = super().media()
+            return dict(m, playing=True, audible=True, seen=True) if not m["playing"] else m
+
+    t, b = checked(at=SHOW, backend=Lingers)
+    b.playing = True
+    assert t.handle("pause").startswith("Done")
+
+
+def test_closing_a_tab_whose_state_cant_be_read_still_closes():
+    class Old(FakeBrowser):  # an extension not yet reloaded: no such op
+        def state(self):
+            raise RuntimeError("the extension couldn't state: no such op")
+
+    t, b = checked(backend=Old)
+    assert t.handle("close this tab").startswith("Done") and ("command", "close_tab", "") in b.log
+
+
+def test_only_the_crews_own_yes_after_the_question_presses_it():
+    # His own "yes", passed on in the turn he asked, mustn't press it with the crew never asked.
+    t, b = checked("CLICK 1", at=CHANNEL)
+    t.turn_number = 4
+    t.handle("subscribe to the channel", "Holly, please subscribe to this channel.")
+    again = t.handle("yes", "Holly, please subscribe to this channel.")
+    assert again.startswith("Not done yet, still waiting on the crew") and ("click", "Subscribe") not in b.log
+    t.turn_number = 5
+    said = t.handle("yes", "No, don't.")  # their words, not his
+    assert said.startswith("Not done: the crew said no") and ("click", "Subscribe") not in b.log
+
+
+def test_their_yes_next_turn_presses_it():
+    t, b = checked("CLICK 1", at=CHANNEL)
+    t.turn_number = 4
+    t.handle("subscribe to the channel", "Holly, subscribe to this channel.")
+    t.turn_number = 5
+    assert t.handle("subscribe to the channel", "Yes please.").startswith("Done")
+    assert ("click", "Subscribe") in b.log

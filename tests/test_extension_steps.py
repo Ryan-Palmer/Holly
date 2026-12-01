@@ -31,15 +31,17 @@ const page = {
   videoMiddle: () => ({x: 400, y: 300}),
   read: () => pageItems,
   where: () => ({x: 780, y: 520}),
-  media: () => ({found: true, playing: true, fullscreen}),
+  media: () => (scenario === 'audible' ? {found: true, playing: false, fullscreen} : {found: true, playing: true, fullscreen}),
+  state: () => ({y: 700, height: 3000, viewport: 900, unsaved: true}),
 };
+page.click = () => { calls.push('clicked'); return true; };
 const chrome = {
   storage: {local: {get: async () => ({})}, session: {get: async () => ({tabId: 7}), set: async () => {}, remove: async () => {}},
             onChanged: listener},
   alarms: {create: noop, onAlarm: listener},
   runtime: {onStartup: listener, onInstalled: listener, onMessage: listener, getURL: s => s},
   action: {setBadgeText: noop, setBadgeBackgroundColor: noop},
-  tabs: {get: async () => ({...tab}), update: async () => ({...tab})},
+  tabs: {get: async () => ({...tab, audible: scenario === 'audible'}), update: async () => ({...tab})},
   windows: {update: async () => {}},
   scripting: {executeScript: async ({files, args}) => {
     if (files) return [];
@@ -58,10 +60,14 @@ const chrome = {
     },
   },
 };
+// The real filter (filter.js, filter.json), as the extension loads it.
+const dir = require('path').dirname(process.argv[2]);
+const filterJson = JSON.parse(fs.readFileSync(dir + '/filter.json', 'utf8'));
 const ctx = vm.createContext({chrome, WebSocket: class { constructor() { this.readyState = 0; } close() {} },
-  importScripts: noop, console, fetch: async () => ({json: async () => ({})}), hollyFilter: () => () => false, hollyConfirm: () => () => false,
+  importScripts: noop, console, fetch: async () => ({json: async () => filterJson}),
   setTimeout: (f, ms) => realTimeout(f, Math.min(ms, 50)), setInterval: noop, clearInterval: noop,
-  URL, JSON, Promise, Error, String, Math, Date, Object, Array});
+  URL, JSON, Promise, Error, String, Math, Date, Object, Array, RegExp, Boolean});
+vm.runInContext(fs.readFileSync(dir + '/filter.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), ctx);
 const OPS = vm.runInContext('OPS', ctx);
 (async () => {
@@ -71,6 +77,14 @@ const OPS = vm.runInContext('OPS', ctx);
     await OPS.type({n: 3, words: 'Gamers Nexus', enter: true});
     calls.push('returned');
     pageItems = [];
+  } else if (scenario === 'unconfirmed' || scenario === 'confirmed') {
+    pageItems = [{n: 4, kind: 'button', name: 'Subscribe'}];
+    try { await OPS.click({n: 4, confirmed: scenario === 'confirmed'}); } catch (e) { out.error = String(e.message || e); }
+  } else if (scenario === 'state' || scenario === 'blank') {
+    if (scenario === 'blank') tab.url = 'about:blank';
+    out.state = await OPS.state();
+  } else if (scenario === 'audible') {
+    out.media = await OPS.media();
   } else {
     if (scenario === 'button') pageItems = [{n: 5, kind: 'button', name: 'Full screen (f)'}];
     try { out.how = await OPS.fullscreen(); } catch (e) { out.error = String(e.message || e); }
@@ -122,3 +136,28 @@ def test_when_nothing_works_it_says_so(tmp_path):
     got = run(tmp_path, "stubborn")
     assert not got["fullscreen"] and "wouldn't go full screen" in got["error"]
     assert got["calls"][-1] == "detach"
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_something_hard_to_undo_isnt_pressed_unconfirmed(tmp_path):
+    """The extension's own check, on the real filter: Subscribe needs the crew's yes (1 December)."""
+    got = run(tmp_path, "unconfirmed")
+    assert "hard to undo" in got["error"] and "clicked" not in got["calls"]
+    got = run(tmp_path, "confirmed")
+    assert "error" not in got and "clicked" in got["calls"]
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_the_pages_state_and_a_blank_tabs(tmp_path):
+    assert run(tmp_path, "state")["state"] == {"y": 700, "height": 3000, "viewport": 900, "unsaved": True}
+    # A blank tab can't be scripted: nothing typed, so closing it isn't held up.
+    assert run(tmp_path, "blank")["state"] == {"y": 0, "height": 0, "viewport": 0, "unsaved": False}
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_a_paused_video_in_a_tab_still_making_sound(tmp_path):
+    """Chrome's sound icon stays a moment after a pause: still told as playing (hush and the rest go by
+    that), with the page's own word that it saw the video paused."""
+    m = run(tmp_path, "audible")["media"]
+    assert m["playing"] and m["audible"] and m["seen"]
+

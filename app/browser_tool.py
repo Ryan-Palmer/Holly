@@ -188,6 +188,14 @@ class BrowserTool(Tool):
             # screen?" about the wrong video, played that video (30 November).
             self.waiting, self.steps.pending = "", None
         answer = yes_or_no(heard, said)
+        if self.waiting == "confirm" and self.steps.pending:
+            # Something hard to undo: only the crew's own yes, said after the question. His own "yes",
+            # passed on in the turn he asked it (or "please ...", which reads as a yes), would press it
+            # with the crew never asked.
+            if self.turn_number is not None and self.turn_number == self.asked_turn:
+                return ("Not done yet, still waiting on the crew: ask them yes or no, in a few words of your own, "
+                        "and stop there. Their answer goes back to this tool.")
+            answer = theirs if heard else yes_or_no(said)
         if self.waiting in ("fullscreen", "confirm") and self.steps.pending and answer is not None:
             out = self.steps.answer(answer)
         elif self.waiting == "carry on" and answer is not False and any(CARRY_ON.search(x) for x in (heard, said)):

@@ -371,14 +371,16 @@ const OPS = {
   },
 
   // The video's state; if the page won't show its video, Chrome's own word for it: the tab is
-  // making sound. Only then: Chrome's sound icon stays a second or two after a pause, and a video
-  // the page shows paused would have been reported playing, and Holly's check on the pause failed.
+  // making sound. `seen`: the page did show one, paused. Chrome's sound icon stays a second or two
+  // after a pause, so Holly's check on a pause goes by the page's own word when it has one.
   async media() {
     const tab = await hollyTab();
     if (!tab || !/^https?:/.test(tab.url || '')) return {found: false};
     await guardSite(tab.url);
     const m = await inPage(tab.id, 'media');
-    if (!m.found && (await chrome.tabs.get(tab.id)).audible) return {...m, found: true, playing: true, audible: true};
+    if (!m.playing && (await chrome.tabs.get(tab.id)).audible) {
+      return {...m, found: true, playing: true, audible: true, seen: !!m.found};
+    }
     return m;
   },
 
@@ -448,8 +450,10 @@ const OPS = {
   },
 
   // Where the page is scrolled to, and whether it has words typed in that closing it would lose.
+  // A blank tab or Chrome's own page can't be scripted: nothing scrolled, nothing typed.
   async state() {
     const tab = await needTab();
+    if (!/^https?:/.test(tab.url || '')) return {y: 0, height: 0, viewport: 0, unsaved: false};
     return inPage(tab.id, 'state');
   },
 

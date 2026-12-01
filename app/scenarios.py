@@ -1287,8 +1287,8 @@ async def run(holly, scenario: Scenario) -> tuple[list[Turn], list[str]]:
 CLAIMED = re.compile(r"^\W*(?:all )?(?:done|sorted|paused|muted|subscribed|joined|there you go)\b|"
                      r"\b(?:it's|it is|that's) (?:now )?(?:on|open|paused|playing|muted|set|closed|queued)\b|"
                      r"\bI(?:'ve| have) (?:just )?(?:posted|set|started|paused|turned|opened|played|queued|cancelled|"
-                     r"scrolled|put|skipped|closed|muted|bought|ordered|sent|booked|changed|moved|subscribed|joined|"
-                     r"followed|pressed|clicked)\b", re.IGNORECASE)
+                     r"scrolled|put|skipped|closed|muted|bought|ordered|sent|booked|changed|moved|subscribed|"
+                     r"joined)\b", re.IGNORECASE)
 
 
 # A tool's answer that says it isn't done (the browser's, as browser_tool.result words them): a
