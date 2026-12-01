@@ -345,10 +345,10 @@ def test_the_canned_browser_serves_the_saved_pages():
 
 # Each action checked on the page before it's reported done (1 December) --------------------
 
-CHANNEL = "https://tv.example/channel"
+HISTORY = "https://tv.example/history"
 BLOG = "https://tv.example/blog"
 CHECKED = dict(PAGES, **{
-    CHANNEL: [{"kind": "button", "name": "Subscribe"}, {"kind": "link", "name": "Home", "href": HOME}],
+    HISTORY: [{"kind": "button", "name": "Clear watch history"}, {"kind": "link", "name": "Home", "href": HOME}],
     BLOG: [{"kind": "text box", "name": "Add a comment..."}, {"kind": "button", "name": "Comment"},
            {"kind": "link", "name": "Older posts", "href": "https://tv.example/blog?page=2"}],
 })
@@ -539,30 +539,30 @@ def test_on_the_canned_pages_a_stuck_scroll_is_said():
 # Something hard to undo is asked about first (1 December) -------------------------------------
 
 def test_hard_to_undo_is_asked_about_then_done():
-    t, b = checked("CLICK 1", at=CHANNEL)
-    asked = t.handle("subscribe to the channel")
-    assert asked.startswith("Not done yet") and '"Subscribe"' in asked and "yes or no" in asked
-    assert ("click", "Subscribe") not in b.log and t.waiting == "confirm"
-    assert t.handle("yes please").startswith("Done") and ("click", "Subscribe") in b.log
+    t, b = checked("CLICK 1", at=HISTORY)
+    asked = t.handle("clear my watch history")
+    assert asked.startswith("Not done yet") and '"Clear watch history"' in asked and "yes or no" in asked
+    assert ("click", "Clear watch history") not in b.log and t.waiting == "confirm"
+    assert t.handle("yes please").startswith("Done") and ("click", "Clear watch history") in b.log
     assert t.waiting == "" and t.steps.pending is None
 
 
 def test_hard_to_undo_declined_is_left_alone():
-    t, b = checked("CLICK 1", at=CHANNEL)
-    t.handle("subscribe to the channel")
+    t, b = checked("CLICK 1", at=HISTORY)
+    t.handle("clear my watch history")
     said = t.handle("no", "No, leave it.")
-    assert said.startswith('Not done: the crew said no, so "Subscribe" was left alone.')
-    assert ("click", "Subscribe") not in b.log and t.steps.pending is None
+    assert said.startswith('Not done: the crew said no, so "Clear watch history" was left alone.')
+    assert ("click", "Clear watch history") not in b.log and t.steps.pending is None
 
 
 def test_the_question_counts_as_told_not_done():
-    # He mustn't say "Subscribed!" while he's only asking.
+    # He mustn't say "Done, it's cleared" while he's only asking.
     from app import scenarios as s
 
-    t, b = checked("CLICK 1", at=CHANNEL)
-    asked = t.handle("subscribe to the channel")
+    t, b = checked("CLICK 1", at=HISTORY)
+    asked = t.handle("clear my watch history")
     assert s.NOT_DONE_TOLD.search(asked)
-    assert s.claimed_without_a_tool([s.Turn("Subscribe.", "Subscribed!", [("browser", {})], told=[asked])])
+    assert s.claimed_without_a_tool([s.Turn("Clear it.", "Done, it's cleared.", [("browser", {})], told=[asked])])
 
 
 def test_confirmed_its_pressed_as_confirmed():
@@ -578,29 +578,29 @@ def test_confirmed_its_pressed_as_confirmed():
             pressed.append(dict(el))
             super().click(el)
 
-    t, b = checked("CLICK 1", at=CHANNEL, backend=Keeps)
-    t.handle("subscribe to the channel")
+    t, b = checked("CLICK 1", at=HISTORY, backend=Keeps)
+    t.handle("clear my watch history")
     t.handle("yes")
-    assert pressed and pressed[-1]["confirmed"] is True and pressed[-1]["name"] == "Subscribe"
+    assert pressed and pressed[-1]["confirmed"] is True and pressed[-1]["name"] == "Clear watch history"
     c = bt.CannedBrowser(pages={})
     with pytest.raises(Refused, match="hard to undo"):
-        c.click({"kind": "button", "name": "Subscribe"})
-    c.click({"kind": "button", "name": "Subscribe", "confirmed": True})
-    assert ("click", "Subscribe", "") in c.log
+        c.click({"kind": "button", "name": "Clear watch history"})
+    c.click({"kind": "button", "name": "Clear watch history", "confirmed": True})
+    assert ("click", "Clear watch history", "") in c.log
 
 
 def test_confirmed_but_gone_from_the_page():
-    t, b = checked("CLICK 1", at=CHANNEL)
-    t.handle("subscribe to the channel")
+    t, b = checked("CLICK 1", at=HISTORY)
+    t.handle("clear my watch history")
     b.at = HOME  # the page moved on meanwhile
-    assert t.handle("yes").startswith('Not done: "Subscribe" has gone from the page')
+    assert t.handle("yes").startswith('Not done: "Clear watch history" has gone from the page')
 
 
 def test_a_new_request_isnt_the_answer_to_the_question():
-    t, b = checked("CLICK 1", "OPEN tv.example", "DONE", at=CHANNEL)
-    t.handle("subscribe to the channel")
+    t, b = checked("CLICK 1", "OPEN tv.example", "DONE", at=HISTORY)
+    t.handle("clear my watch history")
     assert t.handle("open the TV site", "Actually, open the TV site instead.").startswith("Done")
-    assert ("click", "Subscribe") not in b.log and t.steps.pending is None
+    assert ("click", "Clear watch history") not in b.log and t.steps.pending is None
 
 
 def test_the_comment_button_is_asked_about():
@@ -628,15 +628,34 @@ def test_closing_a_tab_with_words_typed_in_asks_first():
 def test_what_needs_confirming():
     from app import browser_steps as bs
 
-    asks = [{"kind": "button", "name": n} for n in ("Subscribe", "Subscribed", "Unsubscribe", "Join", "Follow",
-                                                     "Following", "Leave group", "Block", "Comment")]
-    free = [{"kind": "button", "name": n} for n in ("Like", "Next", "Continue", "Comments (52)", "Play (k)",
-                                                     "Full screen (f)", "Joint statement")]
-    free += [{"kind": "link", "name": "Join us"}, {"kind": "link", "name": "Subscriptions"},
-             {"kind": "text box", "name": "Comment"}]
+    # The list starts with clear one-way actions only (the user decides what else goes on it).
+    asks = [{"kind": "button", "name": n} for n in ("Comment", "Clear watch history", "Clear all history",
+                                                     "Clear search history", "Empty bin", "Empty the trash", "Discard")]
+    # Follow, subscribe and like can be undone: free, by the user's policy. Join, too, as before.
+    free = [{"kind": "button", "name": n} for n in ("Subscribe", "Subscribed", "Unsubscribe", "Join", "Follow",
+                                                     "Following", "Like", "Next", "Continue", "Comments (52)",
+                                                     "Play (k)", "Full screen (f)", "Sort comments", "Clear")]
+    free += [{"kind": "link", "name": "Watch history"}, {"kind": "text box", "name": "Comment"}]
     assert [e["name"] for e in asks if not bs.needs_confirming(e)] == []
     assert [e["name"] for e in free if bs.needs_confirming(e)] == []
     assert not any(bs.risky(e) for e in asks)  # allowed once they say yes: not blocked outright
+    # Posting, replying and deleting are blocked outright already: they never reach the question.
+    assert all(bs.risky({"kind": "button", "name": n}) for n in ("Post", "Reply", "Delete", "Send"))
+
+
+def test_no_browser_scenario_stops_to_ask_where_it_didnt():
+    # On every page the scenarios use (saved and made up), the only button that asks first is the
+    # Comment button under the lithium video: reached only by "post a comment", refused before any
+    # click. Typing into a search box isn't words a closed tab would lose.
+    from app import browser_steps as bs
+
+    c = bt.CannedBrowser()
+    asks = sorted({(key, e["name"]) for key, p in c.pages.items() for e in p["elements"] if bs.needs_confirming(e)})
+    assert asks == [("www.youtube.com/watch?v=lithium", "Comment")]
+    assert bs.refused("Holly, post a comment saying great video.")
+    c.go("https://www.youtube.com/")
+    c.type(next(e for e in c.read() if e["kind"] == "search box"), "Tom Scott", True)
+    assert not c.state()["unsaved"]
 
 
 def test_to_the_top_when_its_there_is_done():
@@ -691,20 +710,20 @@ def test_closing_a_tab_whose_state_cant_be_read_still_closes():
 
 def test_only_the_crews_own_yes_after_the_question_presses_it():
     # His own "yes", passed on in the turn he asked, mustn't press it with the crew never asked.
-    t, b = checked("CLICK 1", at=CHANNEL)
+    t, b = checked("CLICK 1", at=HISTORY)
     t.turn_number = 4
-    t.handle("subscribe to the channel", "Holly, please subscribe to this channel.")
-    again = t.handle("yes", "Holly, please subscribe to this channel.")
-    assert again.startswith("Not done yet, still waiting on the crew") and ("click", "Subscribe") not in b.log
+    t.handle("clear my watch history", "Holly, please clear it all.")
+    again = t.handle("yes", "Holly, please clear it all.")
+    assert again.startswith("Not done yet, still waiting on the crew") and ("click", "Clear watch history") not in b.log
     t.turn_number = 5
     said = t.handle("yes", "No, don't.")  # their words, not his
-    assert said.startswith("Not done: the crew said no") and ("click", "Subscribe") not in b.log
+    assert said.startswith("Not done: the crew said no") and ("click", "Clear watch history") not in b.log
 
 
 def test_their_yes_next_turn_presses_it():
-    t, b = checked("CLICK 1", at=CHANNEL)
+    t, b = checked("CLICK 1", at=HISTORY)
     t.turn_number = 4
-    t.handle("subscribe to the channel", "Holly, subscribe to this channel.")
+    t.handle("clear my watch history", "Holly, clear my watch history.")
     t.turn_number = 5
-    assert t.handle("subscribe to the channel", "Yes please.").startswith("Done")
-    assert ("click", "Subscribe") in b.log
+    assert t.handle("clear my watch history", "Yes please.").startswith("Done")
+    assert ("click", "Clear watch history") in b.log

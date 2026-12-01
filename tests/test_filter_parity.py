@@ -53,9 +53,9 @@ def test_python_and_the_extension_agree(tmp_path):
 
 
 CONFIRM_MADE_UP = [
-    {"kind": "button", "name": "Subscribe"}, {"kind": "button", "name": "Subscribed"}, {"kind": "button", "name": "Join"},
-    {"kind": "button", "name": "Follow"}, {"kind": "button", "name": "Leave group"}, {"kind": "button", "name": "Comment"},
-    {"kind": "link", "name": "Join us"}, {"kind": "text box", "name": "Comment"}, {"kind": "button", "name": "Comments (52)"},
+    {"kind": "button", "name": "Comment"}, {"kind": "button", "name": "Clear watch history"},
+    {"kind": "button", "name": "Empty bin"}, {"kind": "button", "name": "Discard"}, {"kind": "button", "name": "Subscribe"},
+    {"kind": "link", "name": "Clear history"}, {"kind": "text box", "name": "Comment"}, {"kind": "button", "name": "Comments (52)"},
 ]
 
 
@@ -75,5 +75,5 @@ def test_python_and_the_extension_agree_on_what_needs_a_yes(tmp_path):
     py = [bs.needs_confirming(e) for e in elements]
     differ = [(e["kind"], e["name"][:60], p, j) for e, p, j in zip(elements, py, js) if p != j]
     assert not differ, differ
-    assert sum(py) >= 6
+    assert sum(py) >= 4
     assert not [e["name"] for e, p in zip(elements, py) if p and bs.risky(e)]  # a yes can reach them all

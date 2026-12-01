@@ -8,6 +8,11 @@
   "money": "^\\W*[£$€]\\s?\\d|^\\W*\\d[\\d.,]*\\s?(£|\\$|€|pounds?|dollars?|euros?)\\b",
   "_money_button": "Not a link, an amount anywhere: the banner came back as \"Give £2.75\". On a link it's a headline (\"costs to rise to more than £8bn\").",
   "money_button": "[£$€]\\s?\\d|\\b\\d[\\d.,]*\\s?(pounds?|dollars?|euros?)\\b|\\bgive\\b",
-  "_confirm": "Not blocked, but hard to undo: pressed only after the crew say yes (1 December). On a button, not a link or a box. Subscribed is the button that unsubscribes; Join is YouTube's paid membership; Comment posts what's in the box.",
-  "confirm": "\\b(un)?subscribed?\\b|\\bjoin\\b|\\b(un)?follow(ing)?\\b|\\bleave (this |the )?(group|channel|community|server|chat)\\b|\\bblock\\b|^\\W*comment\\W*$"
+  "_confirm": "ASK FIRST: the user's list to decide. Not blocked, but one-way: pressed only after the crew say yes (1 December). On a button, not a link or a box; each entry one member, joined with | in Python and JS. Started with clear one-way actions only. Follow, subscribe and like stay free (the user's policy: they can be undone). Post, reply, send and delete never get here: they're blocked outright in 'name'.",
+  "confirm": [
+    "^\\W*comment\\W*$",
+    "\\bclear (all )?(watch |search |browsing )?history\\b",
+    "\\bempty (the )?(trash|bin)\\b",
+    "\\bdiscard\\b"
+  ]
 }

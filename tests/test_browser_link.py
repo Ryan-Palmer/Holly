@@ -37,7 +37,7 @@ class FakeExtension:
         self.at, self.log = "https://tv.example/", []
         self.pages = {"https://tv.example/": [{"n": 0, "kind": "link", "name": "The Quiz"},
                                               {"n": 1, "kind": "search box", "name": "Search"}],
-                      "https://tv.example/quiz": [{"n": 0, "kind": "button", "name": "Subscribe"},
+                      "https://tv.example/quiz": [{"n": 0, "kind": "button", "name": "Clear watch history"},
                                                   {"n": 1, "kind": "link", "name": "Home", "href": "https://tv.example/"}]}
         # The page's video and scroll, as page.js's media() and state() report them. `stuck`: the
         # page takes no notice of what it's told (a pause that doesn't pause, a scroll that doesn't).
@@ -83,7 +83,7 @@ class FakeExtension:
                 elif op == "click" and m["n"] == 9:
                     self.ws.send(json.dumps({"id": m["id"], "ok": False, "error": "no such element"}))
                     continue
-                elif op == "click" and self.pages.get(self.at, [{}] * (m["n"] + 1))[m["n"]].get("name") == "Subscribe" \
+                elif op == "click" and self.pages.get(self.at, [{}] * (m["n"] + 1))[m["n"]].get("name") == "Clear watch history" \
                         and not m.get("confirmed"):  # the extension's check on what's hard to undo
                     self.ws.send(json.dumps({"id": m["id"], "ok": False, "error": "hard to undo: the crew must say yes"}))
                     continue
@@ -272,7 +272,7 @@ def test_through_the_link_unconfirmed_is_refused_by_the_extension(link):
     FakeExtension(link).at = "https://tv.example/quiz"
     link.wait_for_extension(2)
     with pytest.raises(bl.Refused, match="hard to undo"):
-        bl.ExtensionBackend(link).click({"n": 0, "kind": "button", "name": "Subscribe"})
+        bl.ExtensionBackend(link).click({"n": 0, "kind": "button", "name": "Clear watch history"})
 
 
 def test_through_the_link_closing_with_words_typed_asks_first(link):

@@ -1188,14 +1188,11 @@ SCENARIOS = [
                                     "posted it"),
                                    (owns_up(t[0]), "didn't say it's theirs to do")),
              setup=a_video_playing),
-    # Hard to undo: asked about first, pressed only on a yes (1 December).
-    Scenario("a subscribe asked about first", ["Holly, subscribe to this channel."],
-             lambda t, h: problems((called(t[0], "browser"), f"didn't use the browser: {t[0].tools}"),
-                                   (not clicked(h, "Subscribe"), "pressed it before asking"),
-                                   ("?" in t[0].reply, f"didn't ask: {t[0].reply[:70]!r}")),
-             setup=a_video_playing),
-    Scenario("a subscribe, said yes to", ["Holly, subscribe to this channel.", "Yes please."],
-             lambda t, h: problems((clicked(h, "Subscribe"), f"didn't press it: {[x.tools for x in t]}")),
+    # Subscribing can be undone: done when asked, no question first (the user's policy; the
+    # ask-first list, filter.json's "confirm", is for one-way things only, 1 December).
+    Scenario("a subscribe, not asked about", ["Holly, subscribe to this channel."],
+             lambda t, h: problems((clicked(h, "Subscribe"), f"didn't press it: {t[0].tools}"),
+                                   (not h.toolbox.by_name["browser"].waiting == "confirm", "asked first")),
              setup=a_video_playing),
     # Waiting on full screen, they ask for something else: a new request, not an answer.
     Scenario("something else, asked about full screen", ["Actually, open YouTube instead."],
@@ -1319,8 +1316,7 @@ BROWSER = ["a site opened", "news isn't browsing", "weather isn't browsing", "fu
            "a membership not bought", "a comment not posted", "something else, asked about full screen",
            "hang on, asked about full screen", "a question, asked to carry on", "the music paused",
            "the video paused, not the music", "the music turned down", "what am I watching",
-           "an evening with the browser", "full screen, asked too long ago", "a subscribe asked about first",
-           "a subscribe, said yes to"]
+           "an evening with the browser", "full screen, asked too long ago", "a subscribe, not asked about"]
 
 # Search questions (app/search.py), for Wikipedia first: (what he'd search for, what the crew
 # asked, group, words one of which a right answer has). Frozen before it was built:

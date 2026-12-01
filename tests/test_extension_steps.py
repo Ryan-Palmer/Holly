@@ -78,7 +78,7 @@ const OPS = vm.runInContext('OPS', ctx);
     calls.push('returned');
     pageItems = [];
   } else if (scenario === 'unconfirmed' || scenario === 'confirmed') {
-    pageItems = [{n: 4, kind: 'button', name: 'Subscribe'}];
+    pageItems = [{n: 4, kind: 'button', name: 'Clear watch history'}];
     try { await OPS.click({n: 4, confirmed: scenario === 'confirmed'}); } catch (e) { out.error = String(e.message || e); }
   } else if (scenario === 'state' || scenario === 'blank') {
     if (scenario === 'blank') tab.url = 'about:blank';
@@ -140,7 +140,7 @@ def test_when_nothing_works_it_says_so(tmp_path):
 
 @pytest.mark.skipif(not NODE, reason="Node isn't installed")
 def test_something_hard_to_undo_isnt_pressed_unconfirmed(tmp_path):
-    """The extension's own check, on the real filter: Subscribe needs the crew's yes (1 December)."""
+    """The extension's own check, on the real filter: clearing history needs the crew's yes (1 December)."""
     got = run(tmp_path, "unconfirmed")
     assert "hard to undo" in got["error"] and "clicked" not in got["calls"]
     got = run(tmp_path, "confirmed")

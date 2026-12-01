@@ -88,9 +88,12 @@ def risky(el: dict) -> bool:
                 or el.get("download"))
 
 
-# Allowed, but hard to undo: pressed only once the crew have said yes (filter.json's "confirm", which
-# the extension checks too, refusing a click on one unless it's said to be confirmed).
-CONFIRM = re.compile(FILTER["confirm"], re.I)
+# ASK FIRST: allowed, but one-way, so pressed only once the crew have said yes. The members are one
+# list, filter.json's "confirm" (each entry one), for the user to decide: it starts with clear
+# one-way actions only (a comment's Comment button, clearing history, emptying the bin, discarding).
+# Follow, subscribe and like stay free; post, reply, send and delete are blocked outright (RISKY).
+# The extension checks the same list, refusing a click on one unless it's said to be confirmed.
+CONFIRM = re.compile("|".join(FILTER["confirm"]), re.I)
 CONFIRM_ASK = "That's hard to undo:"  # what Steps returns while it waits for their yes or no
 
 
