@@ -74,6 +74,7 @@ class TurnTimes:
 
     start: float
     transcribed: float | None = None
+    sent: float | None = None  # the first request to LM Studio (side checks and notes done)
     first_token: float | None = None
     first_sentence: float | None = None
     first_audio: float | None = None
@@ -544,6 +545,7 @@ class Holly:
                 said: list[str] = []
                 redo = None
                 self.events.request(self.turns, messages, choice)
+                times.sent = times.sent or time.perf_counter()
                 async for delta in self.lm.astream_reply(messages, timing, self.model, self.tools, calls, choice):
                     if redo:
                         # Let it run out, unsaid: closing LM Studio's stream part-way left
@@ -679,7 +681,7 @@ class Holly:
         self._turn.update(spoken=spoken, times=dict(
             report=times.report(), context_tokens=times.context_tokens, context_length=self.cfg.llm.context_length,
             **{k: round((v - times.start) * 1000) if v else None
-               for k, v in dict(heard=times.transcribed, first_token=times.first_token,
+               for k, v in dict(heard=times.transcribed, sent=times.sent, first_token=times.first_token,
                                 first_sentence=times.first_sentence, first_sound=times.first_played,
                                 first_voice=times.first_voice, done=time.perf_counter()).items()},
             searching=round(times.search_ms)))
