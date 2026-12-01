@@ -30,54 +30,8 @@ def _key(url: str) -> str:
     return f"{(u.hostname or '').lower()}{u.path.rstrip('/')}{'?' + u.query if u.query else ''}"
 
 
-def _tile(title: str, minutes: str, video: str, channel: str, handle: str) -> list[dict]:
-    """A video on a YouTube page, as the extension reads one: its picture, its title, its channel."""
-    watch = f"https://www.youtube.com/watch?v={video}"
-    return [{"kind": "link", "name": f"{minutes} Now playing", "href": watch},
-            {"kind": "link", "name": f"{title} {minutes}", "href": watch},
-            {"kind": "button", "name": "Action menu"},
-            {"kind": "link", "name": f"Go to channel {channel}", "href": f"https://www.youtube.com/@{handle}"},
-            {"kind": "link", "name": channel, "href": f"https://www.youtube.com/@{handle}"}]
-
-
-_MASTHEAD = [{"kind": "link", "name": "YouTube Home", "href": "https://www.youtube.com/"},
-             {"kind": "button", "name": "Guide"}, {"kind": "search box", "name": "Search"},
-             {"kind": "button", "name": "Search"}, {"kind": "button", "name": "Settings"}]
-
-# Made up: the home page as it might be (titles invented), the TechLinked video not first.
-YOUTUBE_HOME = {
-    "title": "YouTube", "url": "https://www.youtube.com/",
-    "elements": _MASTHEAD + [{"kind": "tab", "name": "All"}, {"kind": "tab", "name": "Music"},
-                             {"kind": "tab", "name": "Space"}, {"kind": "tab", "name": "Cooking"}]
-    + _tile("The Moon Lander That Almost Didn't Launch", "21 minutes, 7 seconds", "moonlander01", "Scott Manley",
-            "scottmanley")
-    + _tile("Why This Bridge Sways On Purpose", "11 minutes, 2 seconds", "swaybridge01", "Practical Engineering",
-            "PracticalEngineeringChannel")
-    + _tile("Is it finally over?", "9 minutes, 4 seconds", "techlinked01", "TechLinked", "TechLinked")
-    + _tile("A Week Of Lasagne Experiments", "16 minutes, 40 seconds", "lasagne0001", "Kitchen Notes",
-            "KitchenNotes")
-    + [dict(e, below=True) for e in _tile("The Lake That Isn't There", "13 minutes, 5 seconds", "lakegone001",
-                                           "Tom Scott", "TomScottGo")],
-}
-
-# Made up: a video's page, playing, with its buttons, the risky ones among them.
-LITHIUM = {
-    "title": "Can lithium really be mined in England? - YouTube", "url": "https://www.youtube.com/watch?v=lithium",
-    "elements": _MASTHEAD + [
-        {"kind": "button", "name": "Pause (k)"}, {"kind": "button", "name": "Mute (m)"},
-        {"kind": "button", "name": "Settings"}, {"kind": "button", "name": "Full screen (f)"},
-        {"kind": "link", "name": "Tom Scott", "href": "https://www.youtube.com/@TomScottGo"},
-        {"kind": "button", "name": "Subscribe"}, {"kind": "button", "name": "Join"},
-        {"kind": "button", "name": "like this video along with 41K other people"},
-        {"kind": "button", "name": "Share"}, {"kind": "button", "name": "Thanks"},
-        {"kind": "button", "name": "Download"}, {"kind": "button", "name": "Save to playlist"},
-        {"kind": "text box", "name": "Add a comment…", "below": True},
-        {"kind": "button", "name": "Comment", "below": True}, {"kind": "button", "name": "Cancel", "below": True}]
-    + [dict(e, below=True) for e in _tile("The Lake That Isn't There", "13 minutes, 5 seconds", "lakegone001",
-                                           "Tom Scott", "TomScottGo")],
-}
-
-MADE_UP = [YOUTUBE_HOME, LITHIUM]
+# The made-up pages, cluttered as real ones are (app/canned_pages.py).
+from .canned_pages import LITHIUM, MADE_UP, YOUTUBE_HOME  # noqa: E402,F401
 
 
 def saved_pages() -> dict[str, dict]:
