@@ -286,7 +286,7 @@ VOLUME_SAID = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:(turn|put|bring
 VOLUME_LOTS = re.compile(r"\b(a lot|lots|loads|much|right|way)\b", re.I)
 _VOLUME_FILLER = {"a", "bit", "little", "touch", "tad", "slightly", "please", "for", "me", "us", "holly", "now", "then",
                   "more", "again", "louder", "quieter", "down", "up", "it", "the", "volume", "sound", "video", "too",
-                  "just", "notch", "few", "notches"}
+                  "just", "notch", "few", "notches", "thanks", "thank", "you", "cheers"}
 
 
 # A plain media command, done as said with no model: "pause", with nothing playing, went to the
@@ -402,7 +402,7 @@ def close_tab_said(request: str) -> bool:
 CLOSE_ALL = re.compile(r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?close\s+"
                        r"(?:all|every|each)\b(?:\s+(?:of\s+)?(?:the|your|my|his|those|these|them|open))*\s*(?:tabs?\b)?"
                        # And nothing after but a please: "close all the tabs except YouTube" isn't all.
-                       r"(?:\W+(?:please|for me|now|holly|then|thanks))*\W*$", re.I)
+                       r"(?:\W+(?:please|for me|now|holly|then|thanks|thank you|cheers))*\W*$", re.I)
 
 
 def close_all_said(request: str) -> bool:

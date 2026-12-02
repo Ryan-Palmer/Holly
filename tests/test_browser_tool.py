@@ -101,6 +101,8 @@ def test_not_yet_is_neither():
     # A yes word taken back after it (the code review, 2 December).
     assert [bt.yes_or_no(s) for s in ("Okay, don't", "Yeah, leave it", "Sure, never mind", "Okay, not yet")] \
         == [False, False, False, None]
+    assert [bt.yes_or_no(s) for s in ("Okay, please don't", "Okay, actually don't", "Sure, no problem.",
+                                      "Yes, no worries", "Yes, just play it")] == [False, False, True, True, True]
 
 
 def test_a_scroll_alone_is_done_as_said():
@@ -1006,6 +1008,8 @@ def test_close_all_his_tabs_is_the_command():
                  "close all the tabs except YouTube", "close all tabs apart from this one",
                  "close all the tabs besides the BBC one"]:  # (the code review, 2 December)
         assert not bs.close_all_said(said), said
+    # Thanks at the end is still the command (the code review, 2 December).
+    assert bs.close_all_said("close all tabs, thank you") and bt.PLAIN_COMMAND.match("turn it up thank you")
     t, b = checked(at=SHOW)
     asked = t.handle("Could you close all the tabs for me?")
     assert asked.startswith("Not done yet") and "close all the tabs" in asked

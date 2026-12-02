@@ -12,6 +12,9 @@ _ACTION = re.compile(r"\*[^*]+\*|\[[^\]]+\]")
 # A list's marker: a bullet starting a line, or a number after a line break. Not a number starting
 # the text: "42. That's the answer." lost its 42 (the code review, 2 December).
 _LIST_LINE = re.compile(r"^[ \t]*[-*+•][ \t]+|(?<=\n)[ \t]*\d+[.)][ \t]+", re.MULTILINE)
+# In a numbered list, the first number too, though it starts the text: "1. Preheat...\n2. Mix..." was
+# said "1. Preheat... Mix..." (the code review, 2 December).
+_FIRST_NUMBER = re.compile(r"^[ \t]*\d+[.)][ \t]+(?=[^\n]*\n[ \t]*\d+[.)][ \t]+)")
 _HEADING = re.compile(r"^\s*#+\s*", re.MULTILINE)
 _MARKDOWN_CHARS = re.compile(r"[*_`#|>~]")
 _URL = re.compile(r"https?://\S+")
@@ -132,7 +135,7 @@ def clean_for_speech(text: str) -> str:
     text = _EMOJI.sub("", text)
     text = _URL.sub("", text)
     text = _HEADING.sub("", text)
-    text = _LIST_LINE.sub("", text)
+    text = _LIST_LINE.sub("", _FIRST_NUMBER.sub("", text))
     text = _MARKDOWN_CHARS.sub("", text)
     text = _ADDITIONAL.sub("Additional — ", text)
     text = re.sub(r"\s+", " ", text).strip()

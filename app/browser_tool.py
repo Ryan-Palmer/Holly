@@ -88,8 +88,14 @@ def yes_or_no(*texts: str) -> bool | None:
             rest = text[yes.end():]
             if NOT_YET.search(rest):
                 continue
-            return not (NO.search(rest) or re.match(r"\W*(?:never ?mind|forget it|actually,? no)\b", rest, re.I))
+            return not TAKEN_BACK.search(rest)
     return None
+
+
+# After a yes word, what takes it back, anywhere: "Okay, please don't", "Okay, actually don't". Not
+# "Sure, no problem" or "Yes, just play it" (the code review, 2 December: both were a no).
+TAKEN_BACK = re.compile(r"\b(?:don'?t|do not|leave it|never ?mind|forget it|actually,? no|not (?:now|yet|full ?screen))\b"
+                        r"|^\W*(?:no|nope|nah)\b(?!\s+(?:problem|worries|rush|bother))", re.I)
 
 
 # A yes or no to something one-way (Steps.ask_first): the whole reply, nothing else in it. Not "please"
@@ -126,7 +132,7 @@ _COMMAND = (
 PLAIN_COMMAND = re.compile(
     r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?"
     rf"(?:{_COMMAND})"
-    r"(?:[\s,]+(?:a (?:little )?bit|a little|a lot|a touch|a tad|more|again|please|holly|for me|then|now|thanks))*"
+    r"(?:[\s,]+(?:a (?:little )?bit|a little|a lot|a touch|a tad|more|again|please|holly|for me|then|now|thanks|thank you|cheers))*"
     r"\W*$", re.I)
 
 

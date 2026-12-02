@@ -173,13 +173,31 @@ CREW_ASKED = re.compile(r"\b(?:Lister|Rimmer|Kryten|Cat|status|Red Dwarf)\b", re
 # with five to go. He has no clock of his own; the timer tool knows.
 _COUNT = (r"(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|"
           r"thirty|forty|forty-five|sixty|a couple of|a few|about an?|half an)")
-# Not a time to do something for: "bake for 20 minutes until golden" was cut from a recipe (the code
-# review, 2 December).
-_FOR_SO_LONG = "".join(rf"(?<!\b{w} )" for w in ("for", "take", "takes", "bake", "cook", "simmer", "boil", "roast",
-                                                  "fry", "rest", "steep", "brew", "leave it", "wait", "another"))
-COUNTDOWN = re.compile(r"\b" + _FOR_SO_LONG + _COUNT + r"\s+(?:more\s+)?(?:minutes?|mins?|seconds?|secs?|hours?)\s+"
-                       r"(?:left|to go|remaining|until|till|before)\b|\b(?:left|remaining) on (?:the|that|your) timer\b",
-                       re.IGNORECASE)
+# Not a time to do something for: "bake for 20 minutes until golden" was cut from a recipe. Nor
+# "bake for about 20 minutes until golden", "roast for 1 hour 20 minutes until tender" or "a
+# further 5 minutes before serving": the word before the number wasn't enough (the code review,
+# 2 December), so the three before it are looked at.
+_DOING_FOR = re.compile(r"\b(?:for|takes?|bake|cook|simmer|boil|roast|fry|rest|steep|brew|leave|wait|another|further)\b",
+                        re.IGNORECASE)
+_COUNTDOWN = re.compile(r"\b" + _COUNT + r"\s+(?:more\s+)?(?:minutes?|mins?|seconds?|secs?|hours?)\s+"
+                        r"(?:left|to go|remaining|until|till|before)\b|\b(?:left|remaining) on (?:the|that|your) timer\b",
+                        re.IGNORECASE)
+
+
+class _Countdown:
+    """COUNTDOWN.search(s): a timer counted down in it, not a time to do something for."""
+
+    pattern = _COUNTDOWN.pattern
+
+    def search(self, s: str) -> re.Match | None:
+        for m in _COUNTDOWN.finditer(s or ""):
+            before = re.findall(r"[\w'-]+", s[:m.start()])[-3:]
+            if not _DOING_FOR.search(" ".join(before)):
+                return m
+        return None
+
+
+COUNTDOWN = _Countdown()
 
 # The crew asking about time or a timer: then a count down is his answer, and must come from
 # the timer tool. Unasked, it's said in passing, and isn't said at all.
@@ -264,9 +282,23 @@ ACTION_ASKED = re.compile(
     r"(?:just\s+)?(?:play|pause|stop|resume|skip|turn|set|cancel|open|close|start|put|post|subscribe|unsubscribe|"
     # Not "search", "find" or "make": lookups and words, which say nothing was done to anything.
     # "Like" a thing ("like the video", "like it"), not "Like I said" (the code review, 2 December).
-    r"like(?=\s+(?:it|the|his|her|their|this (?:video|one|post|page)|that (?:video|one|post|page))\b|\W*$)|click|press|tap|scroll|go back|mute|unmute|switch|change|remind|queue|shuffle|"
+    # Not "Like it's the cleverest thing..." (2 December).
+    r"like(?=\s+(?:it(?!['’])|the|his|her|their|this (?:video|one|post|page)|that (?:video|one|post|page))\b|\W*$)|click|press|tap|scroll|go back|mute|unmute|switch|change|remind|queue|shuffle|"
     r"lower|raise|bring|exit|leave|delete|remove|add|rewind|fast[- ]?forward|go (?:back|forward)|"
     r"jump (?:back|forward|ahead))\b", re.IGNORECASE)
+
+# A question for his memory, though it starts "remind me" (the code review, 2 December).
+_REMIND_WHAT = re.compile(r"\bremind me (?:what|who|where|when|how|why|which|whether|if|of what|about what)\b", re.I)
+_TIMER_WORDS = re.compile(r"\b(?:timers?|remind|reminder|alarm|wake me)\b", re.I)
+
+
+def asks_to_act(user: str) -> bool:
+    """Does this line ask him to do something (play, pause, set a reminder)? Then a memory offered
+    beside it is in the way: an old Friday reminder offered beside "Tuesday evening" had him set it
+    for Friday (2 December). Not "remind me what Jo's dog is called", nor chat that says "in a
+    minute" (TIMER_ASKED_FOR's other half): 1 in 12 of the archive's lines before, chat among them."""
+    user = user or ""
+    return not _REMIND_WHAT.search(user) and bool(ACTION_ASKED.search(user) or _TIMER_WORDS.search(user))
 
 
 # "I'll set it", "I'll put some on", "I'll cancel that": a tool's action, promised for now. Not

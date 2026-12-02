@@ -306,7 +306,7 @@ async def memory_for(holly, user: str) -> str:
         return ""
     # Nor a line asking him to do something: what to do is in it. Asked for a reminder on Tuesday
     # evening, he was offered an old request for one on Friday lunchtime, and set that (2 December).
-    if guards.ACTION_ASKED.search(user) or guards.TIMER_ASKED_FOR.search(user):
+    if guards.asks_to_act(user):
         return ""
 
     def find() -> tuple[int, str, str] | None:

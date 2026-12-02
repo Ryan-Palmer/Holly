@@ -7,3 +7,5 @@ def test_a_number_starting_the_text_is_no_list_marker():
 
     assert clean_for_speech("42. That's the answer.") == "42. That's the answer."
     assert "1." not in clean_for_speech("Eggs:\n1. Eggs\n2. Milk") and not speech_problems("1987. A good year.")
+    # In a list, its first number too (the code review, 2 December).
+    assert clean_for_speech("1. Preheat the oven.\n2. Mix the flour.") == "Preheat the oven. Mix the flour."

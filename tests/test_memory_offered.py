@@ -112,3 +112,15 @@ def test_not_for_a_line_asking_him_to_do_something(make_holly):
         asyncio.run(holly.respond(line))
         assert "From your memory" not in lm.requests[0]["messages"][-1]["content"], line
         assert not any(r["system"] == A.OFFER_PROMPT for r in lm.side_requests), line
+
+
+def test_a_question_for_his_memory_or_chat_still_gets_one():
+    """Not every line with "remind" or "in a minute" in it asks him to do something (the code review,
+    2 December): "remind me what..." is a question for his memory, and the rest is chat."""
+    from app.guards import asks_to_act
+
+    assert not asks_to_act("Remind me what Jo's dog is called again?")
+    assert not asks_to_act("Jo's going out to cut some wood up in a minute, then we're off to Keswick.")
+    assert not asks_to_act("Like it's the cleverest thing in the world but it makes weird mistakes.")
+    assert asks_to_act("Remind me to ring Jo in a minute.") and asks_to_act("Could you pause the music?")
+    assert asks_to_act("Set a timer for the fish pie.")
