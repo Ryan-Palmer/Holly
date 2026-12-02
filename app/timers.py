@@ -371,6 +371,19 @@ def their_dates(crew: str, now: datetime.datetime) -> set[datetime.date]:
     return found
 
 
+_ORDINAL_WORDS = {w: i + 1 for i, w in enumerate(
+    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth "
+    "sixteenth seventeenth eighteenth nineteenth twentieth".split())} | {"thirtieth": 30}
+
+
+def _ordinals_to_numbers(text: str) -> str:
+    """"the eleventh" as "the 11th", "twenty-first" as "21st"."""
+    text = re.sub(r"\b(twenty|thirty)[- ](first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)\b",
+                  lambda m: f"{(20 if m[1].lower() == 'twenty' else 30) + _ORDINAL_WORDS[m[2].lower()]}th", text or "", flags=re.I)
+    return re.sub(r"\b(" + "|".join(_ORDINAL_WORDS) + r")\b(?!\s+(?:" + "|".join(_WEEKDAYS) + r"|time|thing|one|of them))",
+                  lambda m: f"{_ORDINAL_WORDS[m[1].lower()]}th", text, flags=re.I)
+
+
 def _month_day(today: datetime.date, ahead: int, n: int) -> datetime.date | None:
     """Day `n` of the month `ahead` months on from today's, if there is one."""
     month, year = (today.month - 1 + ahead) % 12 + 1, today.year + (today.month - 1 + ahead) // 12
@@ -669,7 +682,7 @@ _A_DURATION = (r"(?:(?:half an hour|(?:a |three )?quarters? of an hour|an? (?:ho
 _LEAD_ALONE = re.compile(r"^\W*(?:(?:oh|um|er|so|right|ok|okay|yes|yeah)\W+)?(?:about\s+|maybe\s+|around\s+|just\s+|make it\s+)?("
                          + _A_DURATION + r")\s+"
                          r"(?:before|beforehand|early|earlier|ahead)(?:\s+(?:it|that|then|it starts|the start|hand|"
-                         r"it begins|it's on|they start))?(?:\W+(?:please|thanks|holly))*\W*$", re.I)
+                         r"it begins|it's on|they start))?(?:\W+(?:please|thanks|thank you|cheers|ta|holly))*\W*$", re.I)
 # "Half an hour before it starts", "an hour before the fight": how long before something, in a longer line.
 _LEAD_IT = re.compile(_A_DURATION + r"\s+(?:before|beforehand)(?:\s+(?:it(?: starts| begins|'s on)?|that|then|the start|hand))?"
                       r"(?=\W*$|\W+(?:please|thanks|holly)\W*$)", re.I)
@@ -722,7 +735,7 @@ _FILLER = re.compile(r"\b(?:holly|please|thanks|thank you|cheers|yes|yeah|yep|ok
 # 11th" set the 4th; "Forget that. Remind me on the 4th at 9am to ring Sam" set the quiz on the 4th; "Morning.
 # Actually, make it 9" set 08:30 (the seventh review, 2 December). A leading "No," alone is fine ("No, the 11th").
 _CHANGE = re.compile(r"\b(?:not|no|don'?t|do not|never|forget|actually|but|instead|cancel|scrap|bother|wait|rather|"
-                     r"except|apart)\b|n't\b", re.I)
+                     r"except|apart|sorry|i mean|i meant|hang on|hold on)\b|n't\b", re.I)
 
 
 def plain_answer(said: str) -> bool:
@@ -732,7 +745,7 @@ def plain_answer(said: str) -> bool:
 
 def short_answer(said: str, most: int = 4) -> bool:
     """Is the line short enough to be nothing but an answer: at most `most` words besides fillers?"""
-    return len(re.findall(r"[\w:.'-]+", _FILLER.sub(" ", said or ""))) <= most
+    return len(re.findall(r"[\w:.'-]*\w[\w:.'-]*", _FILLER.sub(" ", said or ""))) <= most
 
 
 def _hhmm(at: str, now: datetime.datetime) -> str | None:
@@ -1161,8 +1174,13 @@ def job_tool(lm, model: str | None, label: str, tools, quiet: bool = True) -> st
     return JOB_TOOL.ask(lm, model, label, tools, quiet=quiet)
 
 
+# A correction leading a sentence: "No, evening.", "Sorry, I mean morning.", "No, hang on, the 11th."
+_CORRECTION = re.compile(r"^\W*(?:(?:no|sorry|i mean|i meant|actually|wait|hang on|hold on|make that|or rather)\b\W*)+", re.I)
+# Where a line's answer ends and a new request starts: a sentence, or ", and remind me...".
+_REQUEST_SPLIT = re.compile(r"(?<=[.!?])\s+|,?\s+(?:oh,?\s+)?and\s+(?=(?:also\s+)?(?:can you\s+|could you\s+|please\s+)?"
+                            r"(?:remind|set|put|cancel|scrap|delete|move|get rid|wake|[\w']+ needs? reminding))", re.I)
 # A new request in a line, not an answer: "remind me", "set a timer", "cancel", "a ten minute timer".
-_NEW_REQUEST = re.compile(r"\b(?:remind (?:me|us)|set (?:a|an|me|us|another)\b|put (?:a|an|another)\s|(?:a|an|another)\s+"
+_NEW_REQUEST = re.compile(r"\b(?:remind (?:me|us|him|her|them)|needs? reminding|set (?:a|an|me|us|another)\b|put (?:a|an|another)\s|(?:a|an|another)\s+"
                           r"(?:[\w-]+\s+){0,2}(?:timer|reminder|alarm)\b|timer for\b|cancel|scrap|delete|get rid of|move)\b", re.I)
 
 
@@ -1174,9 +1192,14 @@ def answer_time(said: str) -> list[str]:
         return times
     if not short_answer(said, 5):
         return []
-    hours = re.findall(r"\b(1[0-2]|0?[1-9]|" + "|".join(_WORD_NUMBERS_TO_12) + r")\b(?!\s*(?:minutes?|mins?|hours?|"
-                       r"st|nd|rd|th|days?))", said or "", re.I)
-    if len(hours) != 1 or not re.search(r"\b(?:make it|say|morning|evening|afternoon|night|tonight|o'clock)\b", said or "", re.I):
+    # (Not "7th", nor "two hours"; "seven thirty" is an hour: "th" of "thirty" was taken for an ordinal's.)
+    hours = re.findall(r"\b(1[0-2]|0?[1-9]|" + "|".join(_WORD_NUMBERS_TO_12) + r")(?!(?:st|nd|rd|th)\b)\b"
+                       r"(?!\s*(?:minutes?|mins?|hours?|days?)\b)", said or "", re.I)
+    first = re.match(r"\W*(?:(?:at|um|er|oh|so|ok|okay)\W+)?([\w-]+)", said or "")
+    if len(hours) != 1 or not (re.search(r"\b(?:make it|say|morning|evening|afternoon|night|tonight|o'clock)\b", said or "", re.I)
+                               or (first and first[1].lower() == hours[0].lower() and not re.search(
+                                   r"\d(?!\d?(?:st|nd|rd|th))|(?:" + "|".join(_WORD_NUMBERS) + r"|half|quarter)",
+                                   said[first.end():], re.I))):
         return []
     return said_time(re.sub(rf"\b{re.escape(hours[0])}\b", f"at {hours[0]}", said, count=1, flags=re.I)) or []
 
@@ -1221,11 +1244,15 @@ class TimerTool(Tool):
         # "The Friday of the fight" too (the ninth review: the 4th).
         if _THE_DAY_IT_IS_ON.search(said or "") or _THE_DAY_OF.search(said or ""):
             return self.days[-1]
-        if not plain_answer(said) or a_question(said):
+        if (not plain_answer(said) and not (len(self.days) == 2 and re.match(r"\W*(?:no\W+)?not this\b", said or "", re.I))) \
+                or a_question(said):
             return None
         # "The 11th" in a short answer; "11" only as the whole of it ("at 11" is a time).
         if not short_answer(said, 6):
             return None
+        words = _ordinals_to_numbers(words)
+        if len(self.days) == 2 and re.match(r"\W*(?:no\W+)?not (?:this|the (?:first|nearer|nearest)|that)\b", words):
+            return self.days[-1]
         # A time said with it isn't a date: "The 11th at 4 pm" set the 4th (the eighth review).
         words = re.sub(r"\b\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.|o'clock)\b|\bat \d{1,2}(?:[:.]\d{2})?\b", " ", words)
         numbers = {int(n) for n in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)\b" if not short_answer(words, 3)
@@ -1239,7 +1266,7 @@ class TimerTool(Tool):
         if re.search(r"\bthis\b|\bnearer\b|\bnearest\b|\bfirst\b|\bsooner\b|\bsoonest\b|\bthis week\b", words):
             return self.days[0]
         # Not "the one": "The one tomorrow" and "The one coming up" were the later (the eighth review).
-        if re.search(r"\bother\b|\blater\b|\bfollowing\b|\bsecond\b|\bit's on\b|\bits on\b|\bthe day\b|\bnext week\b|\bweek after\b", words):
+        if re.search(r"\bother\b|\blater\b|\bfollowing\b|\bone after\b|\bafter that\b|\bsecond\b|\bit's on\b|\bits on\b|\bthe day\b|\bnext week\b|\bweek after\b", words):
             return self.days[-1]
         return None
 
@@ -1254,7 +1281,7 @@ class TimerTool(Tool):
         # in twenty minutes" were each taken for how long before (the fifth review, 2 December). "Half an
         # hour." alone is how long before, too (the seventh review).
         alone = re.fullmatch(r"\W*(?:(?:about|maybe|around|oh|um|er|so|ok|okay|yes|yeah|just|make it)\W+)*(" + _A_DURATION
-                             + r")(?:\W+(?:please|thanks|holly))*\W*", said or "", re.I)
+                             + r")(?:\W+(?:please|thanks|thank you|cheers|ta|holly))*\W*", said or "", re.I)
         # "Ten minutes before the curtain goes up": how long before, of the thing asked about (the eighth review).
         named = re.match(r"\W*(?:just\s+|make it\s+)?(" + _A_DURATION + r")\s+before\b(.*)", said or "", re.I) if short_answer(said, 8) else None
         # Before something else: "Ten minutes before Jo leaves" was ten minutes before the fight (the ninth review).
@@ -1279,11 +1306,20 @@ class TimerTool(Tool):
             return None
         # A time, before the thing: of two readings ("Half one", the darts at 14:00), the one before it.
         # Within twelve hours of it, too: "Make it six o'clock", for a concert at seven, is 18:00 (the ninth review).
-        times = [t for t in answer_time(said)
-                 if (at := parse_when(t, str(self.pending.get("day") or ""), now)) and (not start or at <= start)
-                 and (not start or start - at < datetime.timedelta(hours=12))]
-        if len(times) == 1:
-            return dict(self.pending, at=times[0])
+        # On the day of it, or the night before ("Half eleven", for ring walks at 01:00: the tenth review).
+        found = []
+        for t in answer_time(said):
+            if start:
+                tod = datetime.time.fromisoformat(t)
+                for d in (start.date(), start.date() - datetime.timedelta(days=1)):
+                    at = datetime.datetime.combine(d, tod)
+                    if now < at <= start and start - at < datetime.timedelta(hours=12):
+                        found.append((t, at))
+            elif at := parse_when(t, str(self.pending.get("day") or ""), now):
+                found.append((t, at))
+        if len(found) == 1:
+            t, at = found[0]
+            return dict(self.pending, at=t, day=f"{at.day} {at:%B}")
         if answer_time(said):
             return None
         if _AT_THE_START.search(said or ""):
@@ -1325,6 +1361,8 @@ class TimerTool(Tool):
                 return pick
         ordered = sorted(self.choices, key=lambda i: i["due"])
         wanted = _NOT_THAT.sub(" ", said or "")  # "the first one, leave the other": the first
+        if len(self.choices) > 2 and (two := re.search(r"\b(first|last|later|earlier) two\b", wanted, re.I)):
+            return ordered[:2] if two[1].lower() in ("first", "earlier") else ordered[-2:]
         if re.search(r"\b(?:first|earlier|sooner|nearer|this week)\b", wanted, re.I):
             return ordered[:1]
         if re.search(r"\b(?:second|later|last|other|next week)\b", wanted, re.I):
@@ -1397,6 +1435,8 @@ class TimerTool(Tool):
         # 20:45 was set over "at nine").
         if times:
             return dict(self.pending, at=times[0]) if len(times) == 1 else None
+        if later and self.halves and self.halves[0].startswith("00") and re.search(r"\b(?:night|tonight)\b", said or "", re.I):
+            return None
         return dict(self.pending, at=self.halves[1 if later else 0])
 
     @staticmethod
@@ -1406,7 +1446,11 @@ class TimerTool(Tool):
         today?" was refused for "today": the ninth review). Else the whole line."""
         parts = re.split(r"(?<=[.!?])\s+", (said or "").strip())
         rest = " ".join(parts[1:])
-        if len(parts) > 1 and plain_answer(rest) and not _NEW_REQUEST.search(rest) and read(parts[0]) is not None:
+        if len(parts) > 1 and (fix := _CORRECTION.match(parts[-1])):
+            again = parts[-1][fix.end():]
+            if not _CHANGE.search(again) and not _NEW_REQUEST.search(again) and read(again) is not None:
+                return again
+        if len(parts) > 1 and not _CHANGE.search(rest) and not _NEW_REQUEST.search(rest) and read(parts[0]) is not None:
             return parts[0]
         # One sentence of it answers, the others ask for something else ("Evening. And cancel the vet one."): that one.
         if len(parts) > 1 and read(said) is None:
@@ -1439,10 +1483,9 @@ class TimerTool(Tool):
             # Only past midnight in a part that runs past it: "6pm" for "tomorrow afternoon" was rolled to the
             # day after (the eighth review).
             start, end = _PARTS.get(self.part or "", (0, 24))
-            if (at and pending.get("day") and end > 24 and int(at[:2]) + 24 < end and int(at[:2]) < start
-                    and (due := parse_when(at, str(pending["day"]), now))):
-                due += datetime.timedelta(days=1)
-                chosen["day"] = f"{due.day} {due:%B}"
+            if at and end >= 24 and int(at[:2]) < start and int(at[:2]) + 24 <= end:
+                on = (parse_when("23:59", str(pending.get("day") or ""), now) or now).date() + datetime.timedelta(days=1)
+                chosen["day"] = f"{on.day} {on:%B}"
         else:
             chosen = self._answered(said)
         if chosen is not None and why in ("which half", "what time"):
@@ -1456,13 +1499,25 @@ class TimerTool(Tool):
 
     def _says_theirs(self, args: dict, said: str, pending: dict, now: datetime.datetime) -> bool:
         """Is his set what their words say, in full: their one time, on their one day or the day asked about?"""
-        times = answer_time(said)
-        if str(args.get("action") or "").lower() != "set" or not args.get("at") or len(times) != 1:
+        if str(args.get("action") or "").lower() != "set" or not args.get("at"):
             return False
-        if _hhmm(str(args["at"]), now) != times[0]:
+        mine = _hhmm(str(args["at"]), now)
+        times = answer_time(said)
+        if len(times) == 2 and self.part:  # "Seven, on the 7th", asked what time in the evening
+            times = [t for t in times if in_part(t, self.part)]
+        later, morning = bool(_LATER.search(said or "")), bool(_MORNING.search(said or ""))
+        if not times and re.search(r"\d|\b(?:" + "|".join(w for w in _WORD_NUMBERS if w != "one")  # "the one coming up"
+                                   + r"|half|quarter|noon|midnight)\b",
+                                   re.sub(r"\b\d{1,2}(?:st|nd|rd|th)\b", " ", _ordinals_to_numbers(said or "")), re.I):
+            return False
+        if not times:  # their day alone: his time the one asked about, or its half they named
+            halves = self.halves if self.waiting == "which half" else []
+            times = ([halves[1 if later else 0]] if halves and later != morning else
+                     [] if halves else [_hhmm(str(pending.get("at") or ""), now)])
+        if len(times) != 1 or mine != times[0]:
             return False
         his = parse_when(str(args["at"]), str(args.get("day") or ""), now)
-        days = their_dates(said, now)
+        days = their_dates(_NOT_THAT.sub(" ", said or ""), now)
         if days:
             return len(days) == 1 and his is not None and his.date() in days
         asked = parse_when(str(args["at"]), str(pending.get("day") or ""), now)
@@ -1511,7 +1566,7 @@ class TimerTool(Tool):
 
     def _ask(self, why: str, question: str, args: dict, turn: Turn) -> str:
         """Asks him to ask them, and waits on their answer (tools.Tool.waiting)."""
-        self.waiting, self.asked_turn, self.pending = why, getattr(turn, "number", None), dict(args)
+        self.waiting, self.asked_turn, self.pending, self.retry = why, getattr(turn, "number", None), dict(args), False
         return question
 
     async def run(self, args: dict, turn: Turn) -> str:
@@ -1524,16 +1579,23 @@ class TimerTool(Tool):
         crew = getattr(turn, "user", "") or ""
         talk = getattr(turn, "talk", lambda: "")()
         self.talk_now = talk  # for reading an answer against what was found (_before)
+        if number is not None and getattr(self, "answered", None) and self.answered[0] == number and self.answered[1].strip():
+            crew = crew.replace(self.answered[1], " ")
         now = datetime.datetime.now()
         action = str(args.get("action") or "").lower()
         settled, self.acted, self.from_several = "", "", False
         # Their answer to what it asked, the turn after, read as the whole line: the set it asked about, as they
         # said. Anything else drops the question, and his call goes through the checks as passed.
         if (self.waiting and self.pending and self.asked_turn is not None and number is not None
-                and number - self.asked_turn == 1):
+                and (number - self.asked_turn == 1 or (number == self.asked_turn and getattr(self, "retry", False)))):
             why, pending = self.waiting, self.pending
             if why == "which one":
-                text = self._answer_text(crew, lambda t: self._which_one(t, now))
+                if answer_part := " ".join(p for p in _REQUEST_SPLIT.split(crew) if p and p.strip() and not _NEW_REQUEST.search(p)
+                                           or re.match(r"\W*(?:cancel|scrap|delete)\b.{0,30}\bones?\b", p or "", re.I)):
+                    crew_which = answer_part
+                else:
+                    crew_which = crew
+                text = self._answer_text(crew_which, lambda t: self._which_one(t, now))
                 which = self._which_one(text, now)
                 asked_of = set().union(*(label_words(i["label"]) for i in self.choices)) if self.choices else set()
                 choices = self.choices
@@ -1598,6 +1660,37 @@ class TimerTool(Tool):
                             "in a few words.")
                 # Something set by it ("forget that, cancel the Friday one"): on to the cancel, below.
             else:
+                parts = [p for p in _REQUEST_SPLIT.split(crew) if p and p.strip()]
+                asks = [p for p in parts if _NEW_REQUEST.search(p)]
+                answer = " ".join(p for p in parts if not _NEW_REQUEST.search(p))
+                if asks and answer.strip() and action != "cancel":  # (a cancel with the answer: below, as before)
+                    text = self._answer_text(answer, lambda t: self._read_answer(why, t, pending, now))
+                    chosen = self._read_answer(why, text, pending, now)
+                    theirs = label_words(str(pending.get("label") or ""))
+                    his_due = self._due(args, now) if action == "set" else None
+                    about_it = action == "set" and (
+                        bool(theirs & label_words(str(args.get("label") or "")))
+                        or his_due == self._due(pending, now)
+                        or (chosen is not None and his_due is not None and self._due(chosen, now) is not None
+                            and his_due.date() == self._due(chosen, now).date()))
+                    if not about_it:
+                        # The new request: his, checked against its own words; the question stays open for his next call.
+                        saved = (self.waiting, self.pending, self.asked_turn, list(self.days), self.part, list(self.halves))
+                        self.waiting, self.pending, self.no_move = "", None, True
+                        try:
+                            result = await self.run(args, types.SimpleNamespace(user=" ".join(asks), number=None,
+                                                                                talk=lambda: talk))
+                        finally:
+                            self.no_move = False
+                        if self.waiting:
+                            self.asked_turn = number
+                        else:
+                            self.waiting, self.pending, self.asked_turn, self.days, self.part, self.halves = saved
+                            if chosen is not None and (when := self._due(chosen, now)):
+                                result += (f" (Their answer to your question, {answer.strip()!r}, is still to set: "
+                                           f"{chosen.get('label') or 'it'} at {say_when(when, now)}.)")
+                        return result
+                    crew = answer  # his call about the one asked about: read against their answer alone
                 text = self._answer_text(crew, lambda t: self._read_answer(why, t, pending, now))
                 # A new request in the line ("Forget that, remind me at 7pm to ring Sam", "Set a ten minute timer for the
                 # oven"): his call, as passed, whatever its label. Read from their words, not his label: a reworded label
@@ -1640,15 +1733,21 @@ class TimerTool(Tool):
                         if want and abs(his_due - want) <= datetime.timedelta(minutes=1):
                             chosen, settled = None, why  # his, as passed: it is their answer
                         else:
-                            return self._ask(why, f"Not done, nothing set: their answer, {crew.strip()!r}, reads as "
-                                             + (say_when(want, now) if want else "something else")
-                                             + f", and you passed {say_when(his_due, now)}. Set the one their answer means; "
-                                             "if it isn't clear, ask them, in a few words.", dict(pending), turn)
+                            out = self._ask(why, f"Not done, nothing set: their answer, {crew.strip()!r}, reads as "
+                                            + (say_when(want, now) if want else "something else")
+                                            + f", and you passed {say_when(his_due, now)}. Set the one their answer means; "
+                                            "if it isn't clear, ask them, in a few words.", dict(pending), turn)
+                            self.retry = True
+                            return out
                 # Not read, and short, and of the one asked about ("Seven, seven thirty", "At seven, no wait,
                 # eight"): asked again, not his reading of it (the user, 2 December: "I'd always prefer a follow
                 # up for clarification than a shaky guess"). Unless his call is what their words say ("Actually make
                 # it 9pm", "7pm, on Tuesday actually": asked again, the ninth review): then it goes through the checks.
-                if (chosen is None and not settled and not new_request and not self._says_theirs(args, text, pending, now)
+                if chosen is None and not settled and not new_request and self._says_theirs(args, text, pending, now):
+                    settled = why
+                if chosen is not None or settled:
+                    self.answered = (number, text)
+                if (chosen is None and not settled and not new_request
                         and ((action == "set" and args.get("at") and not args.get("duration")) or action == "list")
                         and short_answer(text, 8) and not a_question(text)):
                     again = {"which half": "Ask them again: morning or evening? In a few words; then set it.",
@@ -1662,6 +1761,9 @@ class TimerTool(Tool):
                 if chosen is not None:
                     args, settled, action = chosen, why, "set"
                     self.acted = "answer"
+        if (self.waiting and self.pending and number is not None and self.asked_turn == number and action == "set"
+                and label_words(str(args.get("label") or "")) & label_words(str(self.pending.get("label") or ""))):
+            return "Not done, nothing set: you've just asked them about this one. Wait for their answer; then set it."
         self.waiting, self.pending = "", None
         # Several by the name he gave, and the crew didn't say all: the ones their words single out, or
         # asked which. Not all of them, unasked (2 December: narrowed).
