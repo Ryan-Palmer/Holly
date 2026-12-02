@@ -992,7 +992,9 @@ def test_close_all_his_tabs_is_the_command():
     for said in ["Could you close all the tabs for me?", "close all tabs", "close every tab", "close all of them",
                  "Holly, close all the open tabs please"]:
         assert bs.close_all_said(said), said
-    for said in ["close all the other tabs", "don't close all the tabs", "close the snooker tab", "close it all down"]:
+    for said in ["close all the other tabs", "don't close all the tabs", "close the snooker tab", "close it all down",
+                 "close all the tabs except YouTube", "close all tabs apart from this one",
+                 "close all the tabs besides the BBC one"]:  # (the code review, 2 December)
         assert not bs.close_all_said(said), said
     t, b = checked(at=SHOW)
     asked = t.handle("Could you close all the tabs for me?")
@@ -1026,11 +1028,13 @@ def test_back_or_on_in_the_video_by_so_long():
 
     said = {"Holly, could you go back a little bit in the video?": -10, "Go back one minute": -60,
             "rewind 30 seconds": -30, "skip forward two minutes": 120, "fast forward a minute": 60,
-            "jump back half a minute": -30, "go back a minute and a half": -90, "take it back a few seconds": -10}
+            "jump back half a minute": -30, "go back a minute and a half": -90, "take it back a few seconds": -10,
+            "skip forward twenty five seconds": 25, "go back about thirty seconds or so": -30}
     for words, seconds in said.items():
         assert bs.seek_said(words) == seconds, words
     for words in ["go back", "go back to the homepage", "go back a page", "Go back to the search results",
-                  "go forward to the next page"]:
+                  "go forward to the next page", "go ahead and set a timer for 10 minutes",
+                  "go back and play the 5 minute video"]:
         assert bs.seek_said(words) is None, words
     t, b = checked(at=SHOW)  # no model scripted: none asked
     assert t.handle("go back one minute", "Go back one minute").startswith("Done") and b.seconds == 240

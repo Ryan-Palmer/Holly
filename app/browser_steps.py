@@ -324,6 +324,9 @@ _SEEK_NOT = re.compile(r"\b(page|home ?page|tab|site|website|results|list|search
                        re.I)
 _A_BIT = re.compile(r"\b(?:a (?:little )?bit|a little|a touch|slightly|a few seconds|a tad)\b", re.I)
 SEEK_BIT_S = 10
+# Words that may go with how far, and nothing else: "back about thirty seconds or so".
+_SEEK_FILLER = {"", "by", "about", "around", "roughly", "just", "another", "more", "or", "so", "and", "a", "half",
+                "few", "seconds", "now"}
 
 
 def seek_said(request: str) -> int | None:
@@ -334,12 +337,19 @@ def seek_said(request: str) -> int | None:
     back = bool(m.group(2)) or bool(m.group(1) and m.group(1).lower().startswith("back"))
     rest = re.sub(r"\b(in|of) (the|this|that) (video|clip|programme|show|film)\b|\b(please|holly|for me|then)\b",
                   "", m["rest"], flags=re.I)
-    from .timers import _WORD_NUMBERS, parse_duration  # (no import cycle: timers doesn't import this)
+    from .timers import _PART, _WORD_NUMBERS, parse_duration  # (no import cycle: timers doesn't import this)
 
+    # "twenty five" is 25, not "20 5" (read as 5, the code review, 2 December).
+    words = re.sub(r"\b(twenty|thirty|forty|fifty)[- ](one|two|three|four|five|six|seven|eight|nine)\b",
+                   lambda w: str(_WORD_NUMBERS[w[1].lower()] + _WORD_NUMBERS[w[2].lower()]), rest, flags=re.I)
     words = re.sub(r"\b(" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r")\b",
-                   lambda w: str(_WORD_NUMBERS[w[1].lower()]), rest, flags=re.I)
+                   lambda w: str(_WORD_NUMBERS[w[1].lower()]), words, flags=re.I)
     words = re.sub(r"\bhalf an? minute\b", "30 seconds", words, flags=re.I)
     words = re.sub(r"\ba (minute|second|hour)\b", r"1 \1", words, flags=re.I)
+    # Only how far: "go ahead and set a timer for 10 minutes" was a seek of ten minutes (the review).
+    left = _A_BIT.sub(" ", _PART.sub(" ", words)).lower().split()
+    if any(w.strip(" ,.!?") not in _SEEK_FILLER for w in left):
+        return None
     if amount := parse_duration(words):
         seconds = int(amount.total_seconds())
     elif _A_BIT.search(rest) or not rest.strip(" ,.!?") or m.group(2) or m.group(3):
@@ -374,8 +384,9 @@ def close_tab_said(request: str) -> bool:
 # All his tabs ("close all the tabs", "close every tab"): left to the model, it came back DONE with
 # nothing closed, and he said "All tabs closed" (1 December). Not "all the other tabs".
 CLOSE_ALL = re.compile(r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?close\s+"
-                       r"(?:all|every|each)\b(?:\s+(?:of\s+)?(?:the|your|my|his|those|these|them|open))*\s*(?:tabs?\b|$)",
-                       re.I)
+                       r"(?:all|every|each)\b(?:\s+(?:of\s+)?(?:the|your|my|his|those|these|them|open))*\s*(?:tabs?\b)?"
+                       # And nothing after but a please: "close all the tabs except YouTube" isn't all.
+                       r"(?:\W+(?:please|for me|now|holly|then|thanks))*\W*$", re.I)
 
 
 def close_all_said(request: str) -> bool:
