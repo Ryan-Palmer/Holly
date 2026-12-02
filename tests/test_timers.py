@@ -731,8 +731,9 @@ def test_the_third_reviews_set_and_cancel_nothing_unasked(tmp_path, monkeypatch)
     tool = tool_with(*two)
     assert run(tool, {"action": "cancel", "label": "MOT"}, "All I want is the MOT reminder cancelled.").startswith("Not done")
     tool = tool_with(*two, ("5 December", "18:00", "Jo"))
-    run(tool, {"action": "cancel", "label": "all"}, "Cancel all my reminders, I'm away till Friday.")
-    assert not tool.timers.items
+    # All, and a day not said of them: asked, not guessed (the user, 2 December: a follow-up over a guess).
+    assert run(tool, {"action": "cancel", "label": "all"}, "Cancel all my reminders, I'm away till Friday.").startswith("Not done")
+    assert len(tool.timers.items) == 3
     tool = tool_with(*two)
     run(tool, {"action": "cancel", "label": "all"}, "Clear all my reminders except the Friday one.")
     assert dues(tool) == ["12-04T09:00"]

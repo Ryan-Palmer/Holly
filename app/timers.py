@@ -308,7 +308,9 @@ def their_day(args: dict, crew: str, now: datetime.datetime, talk: str = "") -> 
     # set a week late (the code review, 2 December).
     bare = {re.sub(r"^(?:on|by|until|till)\s+", "", s.strip().lower()) for s in said}
     # Or their own words: "on Friday the 11th", "a week on Friday", "the Friday after next" (the third review).
-    which_week = re.search(r"\b\d{1,2}(?:st|nd|rd|th)\b|\bweek\b|\bafter next\b|\bnext\b", crew or "", re.I)
+    wd = "|".join(_WEEKDAYS)
+    which_week = re.search(rf"\b(?:{wd}),?\s+(?:the\s+)?\d{{1,2}}(?:st|nd|rd|th)\b|\ba week (?:on|from) (?:{wd})\b"
+                           rf"|\b(?:{wd}) week\b|\b(?:{wd}) after next\b|\bnext (?:{wd})\b", crew or "", re.I)
     if bare == {_WEEKDAYS[his.weekday()]} and (which_week or his.date() in other_dates(next(iter(bare)), talk, now)):
         return None
     words = {re.sub(r"^(?:on|by|until|till|coming)\s+", "", s.strip(), flags=re.I) for s in said}
@@ -361,13 +363,15 @@ _WORD_NUMBERS_TO_12 = ("one", "two", "three", "four", "five", "six", "seven", "e
 _ALL_OF_THEM = re.compile(r"\b(?:(?:all|both|each|every one) of them|them (?:all|both)|the lot|all (?:the|my|of the) "
                           r"(?:reminders|timers)|every (?:one|reminder|timer)|(?:cancel|delete|clear|scrap|remove) "
                           r"(?:them )?(?:all|both))\b"
-                          r"|^\W*(?:yes\W+)?(?:all|both)(?:\s+(?:of them|please|then))*(?:[.!]|\W*$)", re.I)
+                          r"|^\W*(?:(?:yes|yeah|yep)\W+)?(?:all|both)(?:[\s,]+(?:of them|please|then|holly))*(?:[.!]|\W*$)",
+                          re.I)
 # Keeping them: "keep them both", "leave them", "don't cancel", "neither". Not any "not" or "don't": "cancel
 # them all, I don't need them" is all of them (the code review, 2 December).
 _KEEP = re.compile(r"\b(?:keep (?:them|both|it|the lot|all)|leave (?:them|both|it|the lot|all)|don'?t cancel|"
                    r"do not cancel|neither|none of them|not (?:all|both))\b|^\W*no\W*$", re.I)
 # "Not the Tuesday one", "leave the other", "all except the Friday one": which one they don't mean.
-_NOT_THAT = re.compile(r"\b(?:not|leave|keep|except|but|apart from|other than|besides)\s+(?:for\s+)?(?:the\s+)?"
+_NOT_THAT = re.compile(r"\b(?:not|leave|keep|(?:all|everything|them|reminders|ones|timers)(?:\s+\w+)?\s+(?:except|but|apart from|"
+                       r"other than|besides))\s+(?:for\s+)?(?:the\s+)?"
                        r"(?:one\s+(?:on|at|for)\s+)?([\w:']+)(?:\s+ones?)?\b", re.I)
 # A day said of one reminder: "the Friday reminder", "Friday's", "the one on Friday".
 _THE_DAYS_ONE = re.compile(r"\b(?:" + "|".join(_WEEKDAYS) + r"|tomorrow|today)(?:'s)?\s+(?:one|reminder|timer|alarm)\b"
@@ -378,7 +382,8 @@ _THE_DAYS_ONE = re.compile(r"\b(?:" + "|".join(_WEEKDAYS) + r"|tomorrow|today)(?
 _WHICH_ONES = re.compile(r"\b(?:the |my )?(?:" + "|".join(_WEEKDAYS) + r"|tomorrow|today)(?:'s)?\s+(?:ones?|reminders?|timers?)\b"
                          r"|\b(?:all|both)(?:\s+of)?\s+(?:the\s+)?(?:" + "|".join(_WEEKDAYS) + r")(?:'s)?\b"
                          r"|\b(?:ones?|reminders?|timers?)\s+(?:on|for)\s+(?:" + "|".join(_WEEKDAYS) + r"|tomorrow|today)\b"
-                         r"|\b(?:except|but|apart from|other than|besides)\b", re.I)
+                         r"|\b(?:all|everything|them|reminders|ones|timers)(?:\s+\w+)?\s+(?:except|but|apart from|other than|besides)\b",
+                         re.I)
 
 
 def all_of_them(said: str) -> bool:
@@ -513,9 +518,27 @@ _LEAD_ALONE = re.compile(r"^\W*(?:(?:oh|um|er|so|right|ok|okay|yes|yeah)\W+)?(?:
                          + _A_DURATION + r")\s+"
                          r"(?:before|beforehand|early|earlier|ahead)(?:\s+(?:it|that|then|it starts|the start|hand|"
                          r"it begins|it's on|they start))?(?:\W+(?:please|thanks|holly))*\W*$", re.I)
+# "Half an hour before it starts", "an hour before the fight": how long before something, in a longer line.
+_LEAD_IT = re.compile(_A_DURATION + r"\s+(?:before|beforehand)(?:\s+(?:it(?: starts| begins|'s on)?|that|then|the start|hand))?"
+                      r"(?=\W*$|\W+(?:please|thanks|holly)\W*$)", re.I)
+_LEAD_LOOSE = re.compile(_A_DURATION + r"\s+(?:before|beforehand|ahead of)\s+(?:it|that|then|hand|the \w+|kick[- ]?off)\b", re.I)
 # A question about reminders, not a request for one: "Did you remind me about it?", "What did I ask you to...".
 # Not "Could you remind me about it?", which asks him to.
-_A_QUESTION = re.compile(r"^\W*(?:did|have|has|had|what|when|which|was|were)\b", re.I)
+_A_QUESTION_START = re.compile(r"^\W*(?:did|have|has|had|what|when|which|was|were)\b", re.I)
+
+
+class _Question:
+    """A question about reminders, read in the sentence that says "remind": "Did you remind me about it?" is
+    one; "When is it on? Remind me about it, would you." isn't (the fourth review, 2 December)."""
+
+    def search(self, line: str):
+        for sentence in re.split(r"(?<=[.?!])\s+", line or ""):
+            if re.search(r"\bremind", sentence, re.I):
+                return _A_QUESTION_START.search(sentence)
+        return _A_QUESTION_START.search(line or "")
+
+
+_A_QUESTION = _Question()
 # "Remind me about it", "can you remind me of that", "remind me when it's on": the thing just talked of.
 _REMIND_OF_IT = re.compile(r"\bremind (?:me|us)\s+(?:about |of )?(?:it|that|this)\b|\bremind (?:me|us)\s+when it'?s on\b",
                            re.I)
@@ -881,7 +904,8 @@ class TimerTool(Tool):
                 return d
         if re.search(r"\bthis\b|\bnearer\b|\bfirst\b|\bsooner\b|\bthis week\b", words):
             return self.days[0]
-        if re.search(r"\bother\b|\blater\b|\bsecond\b|\bthat one\b|\bthe one\b|\bit's on\b|\bits on\b|\bthe day\b", words):
+        if _THE_DAY_IT_IS_ON.search(said or "") or re.search(
+                r"\bother\b|\blater\b|\bsecond\b|\bthe one\b|\bit's on\b|\bits on\b|\bthe day\b", words):
             return self.days[-1]
         return None
 
@@ -932,15 +956,25 @@ class TimerTool(Tool):
         # five" and "6 or 7" aren't one time: the code review, 2 December).
         # Every word read, or asked again: "Seven thirty, Holly." was 19:00, "Seven forty-five." nothing
         # (the third review, 2 December).
-        spoken = re.sub(r"\b(?:please|then|thanks|pm|am|o'clock|at|holly|tonight|in the (?:morning|afternoon|evening))\b"
+        if re.search(r"\d\s*,\s*\d|(?:" + "|".join(_WORD_NUMBERS) + r")\s*,\s*(?:" + "|".join(_WORD_NUMBERS) + ")",
+                     said or "", re.I):
+            return None  # "Seven, seven thirty": two times, asked again
+        spoken = re.sub(r"\b(?:please|then|thanks|pm|am|o'clock|at|holly|tonight|in the (?:morning|afternoon|evening)|"
+                        r"let's say|let us say|say|about|around|roughly|make it|um|er|erm|ish)\b"
                         r"|[^\w\s:.'-]", " ", said or "", flags=re.I).replace(". ", " ").strip(" .").split()
+        spoken = [w for part in spoken for w in (part.split("-") if part.lower().endswith("-ish") else [part])
+                  if w.lower() != "ish"]
         number = r"\d{1,2}(?:[:.]\d{2})?|(?:" + "|".join(_WORD_NUMBERS) + r")(?:-(?:" + "|".join(_WORD_NUMBERS) + r"))?"
         if not times and spoken and all(re.fullmatch(number, w, re.I) for w in spoken):
             if len(spoken) > 1:  # an hour and its minutes, as said: "seven thirty", "seven forty-five"
                 hour = _hour(spoken[0]) if re.fullmatch("|".join(_WORD_NUMBERS_TO_12) + r"|\d{1,2}", spoken[0], re.I) else None
-                mins = sum(_WORD_NUMBERS.get(p.lower(), 0) if not p.isdigit() else int(p)
-                           for w in spoken[1:] for p in w.split("-"))
-                if hour is None or len(spoken) > 3 or not 0 <= mins < 60:
+                tail = [p.lower() for w in spoken[1:] for p in w.split("-")]
+                # One minute number: "thirty", "forty-five", "thirty five" (a tens word and a unit), "05".
+                if len(tail) == 2 and not (tail[0] in ("twenty", "thirty", "forty", "fifty") and
+                                           _WORD_NUMBERS.get(tail[1], 99) < 10):
+                    return None
+                mins = sum(int(p) if p.isdigit() else _WORD_NUMBERS.get(p, 99) for p in tail)
+                if hour is None or len(tail) > 2 or not 0 <= mins < 60:
                     return None
                 times = [f"{hour % 12:02d}:{mins:02d}", f"{hour % 12 + 12:02d}:{mins:02d}"]
         elif not times and spoken:  # words besides a time: not guessed
@@ -1003,13 +1037,23 @@ class TimerTool(Tool):
             # A cancel of the one it asked about, never set: dropped, not taken for the answer. "Could you
             # cancel that reminder and set me one for Friday lunchtime" became a set at 01:00 (the real
             # boxing turns, 1 December, replayed).
+            # Only "which Friday?" is answered beside a cancel ("not that Friday, cancel that one, I wanted it on
+            # the Friday that the fight is on"); "that's when it starts. Could you cancel that reminder" isn't
+            # "at the start" for "how long before?" (it set 01:00, 2 December).
             if (str(args.get("action") or "").lower() == "cancel" and self.waiting != "which one"
-                    and (not label_words(str(args.get("label") or ""))
-                         or label_words(str(args.get("label") or "")) & label_words(str(self.pending.get("label") or "")))):
+                    and not (self.waiting == "which day" and self.answers(turn.user, number))):
+                label = " ".join(str(args.get("label") or "").split())
+                set_by_it = self.timers._matching(label) if label_words(label) else (
+                    [i for i in self.timers.items if datetime.date.fromisoformat(i["due"][:10])
+                     in their_dates(f"{turn.user} {label}", datetime.datetime.now())])
                 self.waiting, self.pending = "", None
-                return ("Nothing to cancel: that one was never set (it was waiting on their answer), and it's dropped. "
-                        "If they asked for another, set that.")
-            if self.waiting == "which day":  # the one their words name, else his date if he gave one
+                if not set_by_it:
+                    return ("Nothing to cancel: that one was never set (it was waiting on their answer), and it's "
+                            "dropped. If they asked for another, set that.")
+                # Something set by it ("forget that, cancel the Friday one"): on to the cancel, below.
+            if not self.waiting:
+                chosen = None
+            elif self.waiting == "which day":  # the one their words name, else his date if he gave one
                 his = str(args.get("day") or "")
                 d = self._which_day(turn.user)
                 day = (f"{int(d[8:])} {MONTHS[int(d[5:7]) - 1].title()}" if d else
@@ -1022,6 +1066,13 @@ class TimerTool(Tool):
             elif self.waiting == "what time":
                 at = self._at_time(turn.user)
                 chosen = dict(self.pending, at=at) if at else None
+                # Not read ("Seven, seven thirty"): asked again, not his reading of it (the user, 2 December:
+                # "I'd always prefer a follow up for clarification than a shaky guess").
+                if not at and self.part and str(args.get("action") or "").lower() == "set" and args.get("at"):
+                    part = self.part
+                    return self._ask("what time", f"Not done, nothing set: they said the {part}, and {args['at']} isn't. "
+                                     f"Ask them again what time in the {part}, in a few words; then set it.",
+                                     dict(self.pending), turn)
             elif self.waiting == "which one":
                 which = self._which_one(turn.user)
                 if which and str(args.get("action") or "").lower() == "cancel":
@@ -1051,8 +1102,12 @@ class TimerTool(Tool):
             # took the Tuesday one, the only one set (the real turns, 2 December, replayed).
             # The day said of the reminder itself ("the Friday reminder", "the one on Friday"), not one in
             # passing: "don't move it to Friday, just cancel it" is the one set.
-            said_days = their_dates(" ".join(m[0] for m in _THE_DAYS_ONE.finditer(_NOT_THAT.sub(" ", turn.user or ""))), now)
-            if len(same) == 1 and said_days and datetime.date.fromisoformat(same[0]["due"][:10]) not in said_days:
+            named = " ".join(m[0] for m in _THE_DAYS_ONE.finditer(_NOT_THAT.sub(" ", turn.user or "")))
+            said_days = their_dates(named, now)
+            weekdays = {w.lower() for w in re.findall("|".join(_WEEKDAYS), named, re.I)}
+            due_day = datetime.date.fromisoformat(same[0]["due"][:10]) if len(same) == 1 else None
+            if (due_day and said_days and due_day not in said_days
+                    and not (weekdays and _WEEKDAYS[due_day.weekday()] in weekdays)):
                 due = datetime.datetime.fromisoformat(same[0]["due"])
                 return (f"Not done, nothing cancelled: the one called {same[0]['label']!r} is due {say_when(due, now)}, "
                         "not on the day they said, and there's none then. Tell them, and ask if they mean that one.")
@@ -1064,10 +1119,11 @@ class TimerTool(Tool):
                 # one"); a day said in passing doesn't narrow it ("I'm away till Friday"). Named, and none
                 # fits, it's asked: "all of the Tuesday MOT ones", with none on Tuesday, took every MOT.
                 if all_of_them(turn.user) or label.lower() == "all":
-                    if not _WHICH_ONES.search(turn.user or ""):
+                    if not _WHICH_ONES.search(turn.user or "") and not their_dates(turn.user, now):
                         return self._cancel(same, turn)
-                    if pick:
+                    if _WHICH_ONES.search(turn.user or "") and pick:
                         return self._cancel(pick, turn)
+                    pick = []  # a day said, not of which ones ("all of them on Friday", "away till Friday"): asked
                 pick = pick or same
                 if len(pick) == 1:
                     return self._cancel(pick, turn)
@@ -1084,10 +1140,11 @@ class TimerTool(Tool):
         if not settled and action in ("set", "list") and not said_time(turn.user) and not said_duration(turn.user):
             talk = getattr(turn, "talk", lambda: "")()
             event = talk_event(talk, now)
-            lead = lead_alone(turn.user)
+            # How long before IT ("half an hour before it starts"): with one event looked up, one reading.
+            lead = lead_alone(turn.user) or (lead_alone(f"{m[0]}.") if (m := _LEAD_IT.search(turn.user or "")) else None)
             his = (parse_when(str(args["at"]), str(args.get("day") or ""), now)
                    if action == "set" and args.get("at") else None)
-            if event and lead and (his is None or not lookup_time(str(args["at"]), "", talk)):
+            if event and lead:
                 # Theirs is how long before it: the event's time less that, whatever he made of it.
                 due = parse_when(event[0], event[1], now)
                 if due:
@@ -1097,6 +1154,13 @@ class TimerTool(Tool):
                     args = {"action": "set", "at": f"{due:%H:%M}", "day": f"{due.day} {due:%B}",
                             "label": args.get("label") or "the reminder"}
                     settled = "how long before"
+            elif event and _LEAD_LOOSE.search(turn.user or ""):
+                # How long before something, said with more besides ("Remind me half an hour before the fight"):
+                # the event's time, asked, not guessed (the fourth review: set at 01:00, or half an hour from now).
+                pending = {"action": "set", "at": event[0], "day": event[1], "label": args.get("label") or ""}
+                return self._ask("how long before", f"Not done, nothing set: by what you found, it starts at {event[0]}"
+                                 + (f" on {event[1]}" if event[1] else "") + ". Check with them how long before that "
+                                 "they want reminding, in a few words; then set it.", pending, turn)
             elif (event and _REMIND_OF_IT.search(turn.user or "") and not (his and lookup_time(str(args["at"]), "", talk))
                   # Not "remind me about it tomorrow morning", nor "did you remind me about it?" (the third review).
                   and not their_dates(turn.user, now) and not part_said(turn.user) and not _A_QUESTION.search(turn.user or "")):
@@ -1110,7 +1174,7 @@ class TimerTool(Tool):
         # hour", meaning an hour before, and a timer went for an hour from now (1 December). Not guessed;
         # unless they said "in five minutes" plainly, which is theirs (he passed both, 2 runs in 6, 2 December).
         if (not settled and str(args.get("action") or "").lower() == "set" and args.get("at") and args.get("duration")
-                and (said := said_duration(turn.user))):
+                and not said_time(turn.user) and (said := said_duration(turn.user))):
             args = {k: v for k, v in args.items() if k not in ("at", "day")} | {"duration": said}
         if not settled and str(args.get("action") or "").lower() == "set" and args.get("at") and args.get("duration"):
             return ("Not done, nothing set: give 'at' (a time of day) or 'duration' (how long from now), not "
@@ -1119,7 +1183,7 @@ class TimerTool(Tool):
         # Told how long ("in five minutes"), he gave a time of day he'd worked out instead, and wrong:
         # 12:05 at 10:52, from another reminder set for 12:00 (29 November). The tool's words for
         # 'duration' and 'at' (TOOL) got that to half; this, the rest: their duration, not his sum.
-        if setting and not settled and (said := said_duration(turn.user)):
+        if setting and not settled and not said_time(turn.user) and (said := said_duration(turn.user)):
             print(f"{DIM}  (timer: set for {args['at']!r}, but they said 'in {said}': that used){RESET}",
                   flush=True)
             args = {k: v for k, v in args.items() if k not in ("at", "day")} | {"duration": said}
