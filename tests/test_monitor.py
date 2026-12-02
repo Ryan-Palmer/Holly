@@ -31,7 +31,7 @@ def test_the_page_and_his_state(make_holly, cfg):
     holly = talked(make_holly)
     holly.convo.memory = "Jo is coming on Friday."
     holly.convo.save()
-    client = TestClient(monitor.app(holly.events.folder, cfg))
+    client = TestClient(monitor.app(holly.events.folder, cfg), base_url="http://127.0.0.1")
     assert "HOLLY" in client.get("/").text
     assert client.get("/days").json() == [next(holly.events.folder.glob("*.jsonl")).stem]
     s = client.get("/state").json()
@@ -165,7 +165,7 @@ def test_finished_reports_are_listed_and_open_as_pages(make_holly, cfg):
     holly.research.shelf.add({"id": "away", "title": "Outside", "request": "?", "stage": "done", "asked": "2026-11-23",
                               "finished": "2026-11-23T10:00:00", "file": "../memory.json", "summary": "",
                               "announced": True}, "")
-    client = TestClient(monitor.app(holly.events.folder, cfg))
+    client = TestClient(monitor.app(holly.events.folder, cfg), base_url="http://127.0.0.1")
     listed = client.get("/reports").json()
     assert [r["title"] for r in listed] == ["Outside", "Budget espresso machines", "Puppy training basics"]  # newest first
     assert client.get("/state").json()["reports"] == 3
@@ -178,7 +178,7 @@ def test_finished_reports_are_listed_and_open_as_pages(make_holly, cfg):
 
 def test_the_waiting_ship_is_served_and_the_page_does_without_it(make_holly, cfg, tmp_path, monkeypatch):
     holly = make_holly(FakeLm())
-    client = TestClient(monitor.app(holly.events.folder, cfg))
+    client = TestClient(monitor.app(holly.events.folder, cfg), base_url="http://127.0.0.1")
     assert '<script src="/ship.js">' in client.get("/").text
     ship = tmp_path / "ship.js"
     ship.write_text("window.SHIP = { v: [], e: [] };", encoding="utf-8")
@@ -202,3 +202,20 @@ def test_his_notes_and_history_scroll_in_their_own_boxes():
     page = monitor.PAGE.read_text(encoding="utf-8")
     assert ".scrolls { max-height: 60vh; overflow-y: auto;" in page
     assert 'key === "notes" || key === "history" ? "scrolls" : ""' in page
+
+
+def test_only_a_days_name_and_only_this_pcs_names(make_holly, cfg, tmp_path):
+    """From the code review (2 December): "?day=../.." read any .jsonl file, and a page on another
+    site, its name pointed at 127.0.0.1, could read the conversations."""
+    holly = talked(make_holly)
+    (tmp_path / "secret.jsonl").write_text('{"x": 1}\n', encoding="utf-8")
+    client = TestClient(monitor.app(holly.events.folder, cfg), base_url="http://127.0.0.1")
+    rel = "../" * len(holly.events.folder.parts) + str(tmp_path / "secret").lstrip("/\\")
+    assert client.get("/events", params={"day": rel}).status_code == 404
+    assert client.get("/events", params={"day": "2026-11-28x"}).status_code == 404
+    assert TestClient(monitor.app(holly.events.folder, cfg), base_url="http://localhost").get("/state").status_code == 200
+    evil = TestClient(monitor.app(holly.events.folder, cfg), base_url="http://evil.example")
+    assert evil.get("/state").status_code == 400 and evil.get("/").status_code == 400
+    lan = TestClient(monitor.app(holly.events.folder, cfg, hosts=monitor.LOCAL_NAMES + ["192.168.1.5"]),
+                     base_url="http://192.168.1.5")
+    assert lan.get("/state").status_code == 200

@@ -20,6 +20,7 @@ import asyncio
 import ctypes
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -30,6 +31,8 @@ import sqlite3
 
 from markdown_it import MarkdownIt
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
@@ -40,6 +43,12 @@ from .config import load_config
 PAGE = Path(__file__).with_name("monitor.html")
 SHIP = Path(__file__).with_name("monitor_ship.js")  # the waiting screen's ship; the page does without it
 POLL_S = 0.3
+# A day's log by name: a date and nothing else. "?day=../.." read any .jsonl file (the code review,
+# 2 December).
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+# The names this PC answers to. Another site's page, its name pointed at 127.0.0.1 (DNS rebinding),
+# could read the conversations: a request by any other name is refused.
+LOCAL_NAMES = ["127.0.0.1", "localhost", "[::1]", "::1"]
 
 
 def days(folder: Path) -> list[str]:
@@ -155,7 +164,8 @@ async def follow(folder: Path, day: str | None, request: Request):
         await asyncio.sleep(POLL_S)
 
 
-def app(folder: Path, cfg, day: str | None = None) -> Starlette:
+def app(folder: Path, cfg, day: str | None = None, hosts: list[str] | None = None) -> Starlette:
+    """The monitor, answering only to `hosts` (default: this PC's own names)."""
     async def page(request: Request):
         return FileResponse(PAGE)
 
@@ -165,7 +175,10 @@ def app(folder: Path, cfg, day: str | None = None) -> Starlette:
         return Response("", media_type="text/javascript")  # no ship: the plain text
 
     async def stream(request: Request):
-        return StreamingResponse(follow(folder, request.query_params.get("day") or day, request),
+        asked = request.query_params.get("day") or day
+        if asked and not DAY.fullmatch(asked):
+            return Response("No such day.", status_code=404)
+        return StreamingResponse(follow(folder, asked, request),
                                  media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
     async def now(request: Request):
@@ -183,7 +196,8 @@ def app(folder: Path, cfg, day: str | None = None) -> Starlette:
 
     return Starlette(routes=[Route("/", page), Route("/ship.js", ship), Route("/events", stream), Route("/state", now),
                              Route("/days", listed), Route("/reports", finished),
-                             Route("/report/{n:int}", one)])
+                             Route("/report/{n:int}", one)],
+                     middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=hosts or LOCAL_NAMES)])
 
 
 def exit_with(pid: int) -> None:
@@ -231,7 +245,11 @@ def main() -> None:
         cfg = quiet_config(args.data.resolve(), cfg)
     folder = cfg.persona.memory_file.with_name("events")
     print(f"Holly's monitor: http://{args.host}:{args.port}  (reading {folder})", flush=True)
-    uvicorn.run(app(folder, cfg, args.day), host=args.host, port=args.port, log_level="warning")
+    if args.day and not DAY.fullmatch(args.day):
+        p.error(f"--day: a date like 2026-11-28, not {args.day!r}")
+    # Listening beyond this PC (--host), it's asked for by that name, or any on the network ("*").
+    hosts = LOCAL_NAMES + ([args.host] if args.host not in ("0.0.0.0", "::") else ["*"])
+    uvicorn.run(app(folder, cfg, args.day, hosts), host=args.host, port=args.port, log_level="warning")
 
 
 if __name__ == "__main__":
