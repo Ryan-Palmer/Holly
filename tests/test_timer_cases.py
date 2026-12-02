@@ -107,6 +107,8 @@ def test_his_call_or_a_refusal_for_every_line_and_call(monkeypatch, tmp_path):
     his call leaves them, or untouched and refused, unless a narrowed cancel or a move they asked for
     fired. Nothing else read from their words acts."""
     calls = list({repr(s["args"]): s["args"] for case in CASES for s in case["steps"]}.values())
+    # A fixed spread of the others, its stride growing with the table so the cross stays about the same size.
+    stride = max(4, len(calls) * len(CASES) // 6000)
     bad = []
     for case in CASES:
         now = dt.datetime.fromisoformat(case["now"])
@@ -114,7 +116,7 @@ def test_his_call_or_a_refusal_for_every_line_and_call(monkeypatch, tmp_path):
         for line in {s["user"] for s in case["steps"]}:
             talk = case.get("talk") or ""
             # Its own calls, and a fixed spread of every other's (the whole cross grew past ten minutes).
-            for args in [s["args"] for s in case["steps"]] + calls[CASES.index(case) % 4::4]:
+            for args in [s["args"] for s in case["steps"]] + calls[CASES.index(case) % stride::stride]:
                 tool = timers.TimerTool(timers.Timers(tmp_path / "fuzz.json"))
                 tool.timers.items = []
                 for day, at, label in case["setup"]:
