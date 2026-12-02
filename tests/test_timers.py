@@ -314,6 +314,12 @@ def test_how_long_before_is_asked_and_the_answer_sets_it_that_early(tmp_path):
                                SimpleNamespace(user="Two hours before, please.", number=4, talk=lambda: talk)))
     fri = sat - datetime.timedelta(days=1)
     assert [i["due"] for i in tool.timers.items] == [f"{fri.isoformat()}T23:00:00"], out
+    # Not asked first (he'd listed the timers instead): "Half an hour before." with the fight's own
+    # start passed was set for 01:00 (2 December). Moved, as asked.
+    tool = TimerTool(Timers(tmp_path / "t2.json"))
+    out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": day, "label": "the boxing"},
+                               SimpleNamespace(user="Half an hour before.", number=3, talk=lambda: talk)))
+    assert [i["due"] for i in tool.timers.items] == [f"{sat.isoformat()}T00:30:00"], out
 
 
 def test_his_weekday_alone_takes_the_date_the_talk_gave():

@@ -385,6 +385,8 @@ def narrowed(items: list[dict], crew: str, args: dict, now: datetime.datetime) -
     return []
 
 
+# "Half an hour before", "ten minutes early": how long before the thing they want reminding.
+_BEFORE_IT = re.compile(r"\b(?:before|beforehand|early|earlier|ahead)\b", re.I)
 # "Remind me then", "when it starts": the time they want is the event's own.
 _AT_THE_START = re.compile(r"\b(?:then|on the dot|at the (?:start|time)|when it (?:starts|begins|opens|kicks off)|"
                            r"that's fine|that's right|just then|at that time)\b", re.I)
@@ -928,6 +930,17 @@ class TimerTool(Tool):
             named = " or ".join(f"{d:%A} {d.day} {d:%B}" for d in days)
             return self._ask("which day", f"Not done: '{args['day']}' could be {named}. Ask them which, in a few "
                                           "words; then set it.", args, turn)
+        # How long before, said, and his time the one a lookup gave: moved that much earlier. Not asked
+        # first (he'd listed the timers instead), "Half an hour before." was set for the fight's own
+        # start, 01:00 (2 December).
+        if (setting and settled in ("", "which day") and _BEFORE_IT.search(turn.user or "")
+                and lookup_time(str(args["at"]), "", talk)):
+            self.pending = dict(args)
+            moved, self.pending = self._before(turn.user, now), None
+            if moved:
+                print(f"{DIM}  (timer: {args['at']} is when it starts; they said {turn.user.strip()!r}){RESET}",
+                      flush=True)
+                args, settled = moved, "how long before"
         # A time a lookup gave, and none of theirs: when the thing starts, not when they want reminding.
         if setting and settled in ("", "which day") and lookup_time(str(args["at"]), turn.user, talk):
             return self._ask("how long before", f"Not done, nothing set: {args['at']} is when it starts, by what "
