@@ -96,3 +96,19 @@ def test_too_slow_is_dropped(make_holly, cfg, monkeypatch):
     holly.archive.add([SHED])
     asyncio.run(holly.respond("I miss Biscuit, he was a daft old thing."))
     assert not holly.memory and "From your memory" not in holly.lm.requests[0]["messages"][-1]["content"]
+
+
+def test_not_for_a_line_asking_him_to_do_something(make_holly):
+    """Asked for a reminder on Tuesday evening, he was offered an old request for one on Friday
+    lunchtime, and set that (2 December). What to do is in the line itself."""
+    friday = entry(SAID, "Could you possibly cancel that reminder about Biscuit's vet and set me one for Friday "
+                         "lunchtime instead?")
+    for line in ("Holly, could you remind me to take Biscuit to the vet on Tuesday evening?",
+                 "Play something by Biscuit's favourite band, the vet's radio one.",
+                 "I need a reminder to take Biscuit to the vet on Tuesday evening."):
+        lm = FakeLm(["Noted."], side=offering)
+        holly = make_holly(lm)
+        holly.archive.add([friday])
+        asyncio.run(holly.respond(line))
+        assert "From your memory" not in lm.requests[0]["messages"][-1]["content"], line
+        assert not any(r["system"] == A.OFFER_PROMPT for r in lm.side_requests), line

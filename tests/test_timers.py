@@ -110,6 +110,17 @@ def test_what_they_said_how_long_is_read():
     assert said_duration("in five minutes, and again in ten minutes") is None  # two: not plain
 
 
+def test_am_as_and_ah_are_not_durations():
+    """"as", "am" and "ah" were a second, a minute and an hour (the code review, 2 December)."""
+    from app.timers import parse_duration
+
+    assert parse_duration("as soon as I am back, ah well") is None
+    assert parse_duration("an hour and a half") == dt.timedelta(minutes=90)
+    assert parse_duration("half an hour") == dt.timedelta(minutes=30)
+    assert parse_duration("20m") == dt.timedelta(minutes=20) and parse_duration("1h30") == dt.timedelta(minutes=90)
+    assert parse_duration("a minute") == dt.timedelta(minutes=1)
+
+
 def test_their_duration_beats_a_time_he_worked_out(tmp_path):
     """"In five minutes, remind me..." got 'at': '12:05' at 10:52 (29 November)."""
     import asyncio
@@ -142,6 +153,7 @@ from app.timers import said_time  # noqa: E402
     ("quarter to eight", ["07:45", "19:45"]), ("ten past six in the evening", ["18:10"]),
     ("at 7.30", ["07:30", "19:30"]), ("remind me at midday", ["12:00"]), ("07:30 please", ["07:30"]),
     ("half six", ["06:30", "18:30"]),
+    ("at ten past six", ["06:10", "18:10"]), ("at 10 to 7 tonight", ["18:50"]),  # not "at ten" (the review)
     ("In five minutes, remind me", None), ("Same time tomorrow", None),
     ("remind me at 7 to call Jo, she's home by half six", None),  # two times: not ours to pick
 ])
@@ -333,3 +345,77 @@ def test_a_time_and_a_duration_both_is_not_guessed(tmp_path):
     out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": "tomorrow", "duration": "1 hour", "label": "x"},
                                SimpleNamespace(user="Remind me about it.", number=2, talk=lambda: "")))
     assert out.startswith("Not done, nothing set") and not tool.timers.items
+
+
+def test_their_day_beats_his_and_a_part_of_the_day_is_kept(tmp_path):
+    """"Remind me ... on Tuesday evening", with a memory of a Friday lunchtime reminder beside it: he
+    set Friday 12:00 (2 December). Their day stands, and with a part of the day and no time, his
+    time outside it is asked about; their answer sets it."""
+    import asyncio
+    import datetime
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, Timers, in_part, part_said, their_day
+
+    wed = datetime.datetime(2026, 12, 2, 13, 32)
+    crew = "Holly, could you remind me that I need to take Jo to get her car MOT'd on Tuesday evening?"
+    assert their_day({"at": "12:00", "day": "Friday"}, crew, wed) == "Tuesday"
+    assert their_day({"at": "12:00", "day": "Tuesday"}, crew, wed) is None
+    assert their_day({"at": "12:00", "day": "8 December"}, crew, wed) is None  # the same day, dated
+    assert their_day({"at": "19:00"}, "Remind me at seven to ring Jo, she's back on Tuesday.", wed) is None
+    assert their_day({"at": "09:00", "day": "Friday"}, "Remind me tomorrow at nine.", wed) == "tomorrow"
+    assert their_day({"at": "09:00", "day": "Friday"}, "Not Tuesday, remind me Friday at nine.", wed) is None
+    assert their_day({"at": "09:00", "day": "Friday"}, "Remind me on the 8th of December.", wed) == "8 December"
+    assert their_day({"at": "09:00", "day": "Friday"}, "Remind me on December 8th.", wed) == "8 December"
+    assert their_day({"at": "09:00", "day": "Friday"}, "Remind me on Tuesday, December 8.", wed) == "Tuesday"
+    assert part_said(crew) == "evening" and part_said("Morning, Holly, remind me on Friday to ring Jo.") is None
+    assert part_said("this afternoon or this evening") is None
+    assert not in_part("12:00", "evening") and in_part("16:00", "evening") and in_part("00:30", "tonight")
+
+    tool = TimerTool(Timers(tmp_path / "t.json"))
+    out = asyncio.run(tool.run({"action": "set", "at": "12:00", "day": "Friday", "label": "the MOT"},
+                               SimpleNamespace(user=crew, number=1, talk=lambda: "")))
+    assert out.startswith("Not done, nothing set") and "evening" in out and not tool.timers.items
+    assert tool.answers("Let's say 4pm.", 2) and tool.answers("Seven.", 2) and not tool.answers("Hmm.", 2)
+    out = asyncio.run(tool.run({"action": "set", "at": "12:00", "day": "Friday", "label": "the MOT"},
+                               SimpleNamespace(user="Seven.", number=2, talk=lambda: "")))
+    due = datetime.datetime.fromisoformat(tool.timers.items[0]["due"])
+    assert due.weekday() == 1 and due.hour == 19, out
+
+
+def test_cancel_by_a_name_two_share_takes_the_one_they_said_or_asks(tmp_path):
+    """"Cancel the Friday reminder": he passed its label, and the Tuesday one by that name went too
+    (2 December). Their words single one out; if they don't, he's to ask; "both" cancels both."""
+    import asyncio
+    import datetime
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, Timers
+
+    def two() -> TimerTool:
+        tool = TimerTool(Timers(tmp_path / f"t{len(list(tmp_path.iterdir()))}.json"))
+        for day, at in (("Friday", "12:00"), ("Tuesday", "16:00")):
+            tool.timers.handle({"action": "set", "at": at, "day": day, "label": "take Jo for the MOT"})
+        return tool
+
+    def run(tool, args, user, number=1):
+        return asyncio.run(tool.run(args, SimpleNamespace(user=user, number=number, talk=lambda: "")))
+
+    cancel = {"action": "cancel", "label": "take Jo for the MOT"}
+    tool = two()
+    out = run(tool, cancel, "Could you cancel the Friday reminder that you set?")
+    left = [datetime.datetime.fromisoformat(i["due"]).weekday() for i in tool.timers.items]
+    assert out.startswith("Cancelled:") and left == [1], out
+    tool = two()
+    out = run(tool, cancel, "Cancel the MOT reminder.")
+    assert out.startswith("Not done, nothing cancelled") and len(tool.timers.items) == 2
+    assert tool.answers("The Tuesday one.", 2) and tool.answers("Both.", 2) and not tool.answers("Hmm.", 2)
+    out = run(tool, cancel, "The Tuesday one.", 2)
+    left = [datetime.datetime.fromisoformat(i["due"]).weekday() for i in tool.timers.items]
+    assert out.startswith("Cancelled:") and left == [4], out
+    tool = two()
+    run(tool, cancel, "Cancel both MOT reminders.")
+    assert not tool.timers.items
+    tool = two()
+    out = run(tool, dict(cancel, day="Tuesday"), "Cancel the MOT reminder.")  # his day narrows it
+    assert [datetime.datetime.fromisoformat(i["due"]).weekday() for i in tool.timers.items] == [4], out
