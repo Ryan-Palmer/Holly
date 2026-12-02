@@ -616,6 +616,8 @@ class Steps:
         """A browser command, then checked on the page where it can be (NotDone if it didn't take)."""
         if name in ("volume_up", "volume_down"):
             return self.volume([name])
+        if name == "fullscreen":
+            self.expand_small_player()
         saw = False
         if name == "pause":  # the page's own word that its video was playing, not Chrome's sound icon
             before = self.b.media()
@@ -623,6 +625,21 @@ class Steps:
         self.b.command(name, url)
         if name in self.MEDIA_STATE:
             self.checked(name, saw)
+
+    # A player's own way to its full size: YouTube's mini player has "Expand (i)", and no full screen.
+    EXPAND = re.compile(r"^\s*(?:expand|open (?:the )?(?:full )?(?:player|video)|maximi[sz]e)\b", re.I)
+
+    def expand_small_player(self) -> None:
+        """A video shown small (a mini player in a corner) expanded first, with its own button: put full
+        screen as it was, YouTube's mini player stayed small in the corner, and silent (2 December)."""
+        if not self.b.media().get("small"):
+            return
+        button = next((e for e in self.read() if e["kind"] == "button" and self.EXPAND.match(e["name"])), None)
+        if button is None:
+            return  # nothing to expand it with: full screen as it is
+        self.say(f"  [small player: expanding] {button['name'][:40]}")
+        self.click(button)
+        self.until(lambda: not self.b.media().get("small"), self.VERIFY_WAIT_S)
 
     def volume(self, names: list[str]) -> None:
         """Volume up or down, a step or two, then checked: the video's level moved that way. At the

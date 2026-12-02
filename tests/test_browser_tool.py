@@ -1051,3 +1051,41 @@ def test_back_in_the_video_and_close_all_are_plain_commands():
     for said in ["Go back one minute.", "rewind 30 seconds please", "Could you close all the tabs for me?"]:
         assert bt.plain_command(said), said
     assert not bt.plain_command("go back to what we were saying")
+
+
+def test_a_mini_player_is_expanded_before_full_screen():
+    # YouTube's mini player in a corner, put full screen as it was, stayed small and silent; it has
+    # "Expand (i)", and no full screen button (2 December).
+    class Mini(FakeBrowser):
+        small = True
+
+        def media(self):
+            return dict(super().media(), small=self.small)
+
+        def click(self, el):
+            super().click(el)
+            if el["name"].startswith("Expand"):
+                self.small = False
+
+    pages = dict(CHECKED, **{SHOW: [{"kind": "button", "name": "Play (k)"}, {"kind": "button", "name": "Expand (i)"},
+                                    {"kind": "button", "name": "Close player"}]})
+    b = Mini(pages)
+    b.at = SHOW
+    t = bt.BrowserTool(b, ScriptedLm(), None)
+    t.steps.say = lambda *_: None
+    t.steps.VERIFY_WAIT_S = t.steps.SETTLE_S = t.steps.HOLD_S = 0
+    assert t.handle("make it full screen").startswith("Done")
+    assert b.log.index(("click", "Expand (i)")) < b.log.index(("command", "fullscreen", "")) and not b.small
+    b2 = Mini(pages)  # already big: nothing pressed
+    b2.at, b2.small = SHOW, False
+    t2 = bt.BrowserTool(b2, ScriptedLm(), None)
+    t2.steps.say = lambda *_: None
+    t2.steps.VERIFY_WAIT_S = t2.steps.SETTLE_S = t2.steps.HOLD_S = 0
+    t2.handle("make it full screen")
+    assert ("click", "Expand (i)") not in b2.log
+
+
+def test_the_full_screen_question_says_nothing_is_done_yet():
+    t, b = tool("CLICK 1", at=SHOW)
+    asked = t.handle("play the quiz and expand it")
+    assert asked.startswith("Not started yet") and "nothing else is done yet" in asked

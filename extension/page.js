@@ -235,8 +235,10 @@ globalThis.holly = (() => {
       const {video: best, holder} = mainVideo();
       if (!best) return {found: false};
       holder.setAttribute('data-holly-video', '1');
+      // Small: under 40% of the window's width, as a mini player in a corner is.
+      const small = !document.fullscreenElement && best.getBoundingClientRect().width < window.innerWidth * 0.4;
       return {found: true, playing: !best.paused && !best.ended && best.readyState > 2, muted: best.muted,
-              fullscreen: !!document.fullscreenElement, seconds: Math.round(best.currentTime),
+              fullscreen: !!document.fullscreenElement, seconds: Math.round(best.currentTime), small,
               volume: Math.round(best.volume * 100)};
     },
 

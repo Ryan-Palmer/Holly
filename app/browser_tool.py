@@ -286,7 +286,10 @@ class BrowserTool(Tool):
         self.asked_turn = self.turn_number
         if out == bs.FULLSCREEN_ASK:
             self.waiting = "fullscreen"
-            return ("The video's found, not playing: ask the crew whether they want it full screen, in a few "
+            # "Not started yet": told only "found, not playing", he said "I've expanded it" of a mini player
+            # nobody had expanded (2 December). Begun so, a claim beside the question is cut (guards).
+            return ("Not started yet: the video's found, and held before it plays; nothing else is done yet. Ask "
+                    "the crew whether they want it full screen, in a few "
                     "words of your own, and stop there. Their answer goes back to this tool.")
         if out.startswith(bs.CONFIRM_ASK):
             # Begins "Not done", as the evals' check for a claim reads it: he mustn't say it's done.

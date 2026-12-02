@@ -298,3 +298,17 @@ def test_going_back_in_a_video_is_an_action_asked():
 
     for said in ["Go back one minute.", "Rewind a bit", "Jump forward two minutes", "fast forward it"]:
         assert g.ACTION_ASKED.search(said), said
+
+
+def test_a_claim_beside_the_full_screen_question_is_cut():
+    # "I've expanded it. Do you want it full screen?" of a mini player nobody expanded (2 December).
+    from app import guards as g
+
+    said_no = g.all_said_no([("browser", "Not started yet: the video's found, and held before it plays; nothing "
+                                         "else is done yet. Ask the crew whether they want it full screen.")])
+    assert said_no
+    why = g.unsaid("I've expanded it.", "Can you press play on the mini player and expand it?", stray=set(),
+                   researched=False, can_research=False, answering_choice=False, said_no=said_no, waiting=True)
+    assert why == g.CLAIM_CUT
+    assert g.unsaid("Found it. Full screen?", "play it", stray=set(), researched=False, can_research=False,
+                    answering_choice=False, said_no=said_no, waiting=True) is None

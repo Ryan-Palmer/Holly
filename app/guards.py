@@ -228,7 +228,7 @@ NETS = (STRAY, COUNTED, TIMED, NO_CLOCK_SAID, PROMISED, ALONE, EMPTY, CLAIM_CUT,
 # browser's, as browser_tool.result words them, Spotify's and the timer's "Not done:").
 SIDE_EFFECT_TOOLS = ("browser", "spotify", "timer")
 NOT_DONE_RESULT = re.compile(r"^(?:The page needs an answer|It didn't work|Not done|Not started|Stopped after|"
-                             r"The video's found, not playing|Before pressing play)")
+                             r"The video's found, not playing|Not started yet|Before pressing play)")
 # Of those, the outright refusals, for the live net (all_said_no): after "Stopped after a few steps"
 # or "The page needs an answer", steps were taken, and "I've scrolled down three times" is true (the
 # code review, 1 December). The evals' check (scenarios.NOT_DONE_TOLD) keeps the wider list.
