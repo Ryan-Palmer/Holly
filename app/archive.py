@@ -847,7 +847,8 @@ Judge only what they say now. "Just before" is there so you can tell what a foll
 or the world (what was said in Parliament, at a match), however soon after a memory it comes.
 What's just been said in this conversation is in front of him, with nothing to remember: asking about \
 something he's just said (what he meant, more of a story or a news item he's just told), correcting him \
-("no, I meant..."), or answering him is OTHER. So is anything about the news or the status report he's just \
+("no, I meant..."), or answering him is OTHER, and so is saying he's remembered something right ("well \
+remembered", "good memory", "that's right, it was Sunday"): that's about what he just said. So is anything about the news or the status report he's just \
 given (his status report is what Lister, Rimmer, the Cat and Kryten have been up to lately, all his own \
 invention), however it was asked for ("another status report"): "more about that story", "what's Rimmer been \
 up to?" after it is OTHER. A research report he wrote before is PAST. Asking where one of the crew is now, \

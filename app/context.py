@@ -443,6 +443,10 @@ async def prepare(holly, user: str) -> Request:
         if await holly._decide("about_the_past", archive.about_the_past, holly.lm, holly.model, user,
                                last_exchange(holly.convo.history)):
             choice = required
+            # Named, as "required" alone can't say which: with the line's time of day in front of him,
+            # he called the clock for "well remembered" and said "It's 09:16" (2 December).
+            if "recall" in toolbox.by_name:
+                messages = with_note(messages, asked, notes.tool_named.format(tool="recall"))
             # Asked about the past ("what was I telling you an hour ago?"), the time now places his
             # history's stamps: the line goes in full. Day only, he couldn't, and recalled nothing,
             # 5 in 10 (1 December). Elsewhere the time invites a clock call nobody asked for.

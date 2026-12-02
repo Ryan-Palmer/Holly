@@ -426,6 +426,8 @@ def test_asked_about_the_past_in_other_words_he_must_look(make_holly):
     holly = make_holly(lm)
     respond(holly, "What did we do yesterday?", "What's seven times eight?")
     assert lm.requests[0]["tool_choice"] == "required" and tools_called(holly) == ["recall"]
+    # The tool named: left to choose, with the line's time in front of him, he read the clock (2 December).
+    assert "That's for the recall tool" in lm.requests[0]["messages"][-1]["content"]
     assert lm.requests[2]["tool_choice"] is None
     judged = [r["user"] for r in lm.side_requests if r["system"] == archive.PAST_PROMPT]
     assert judged[0] == "They say: What did we do yesterday?"

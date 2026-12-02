@@ -97,6 +97,12 @@ MEMORY_LINES: list[tuple[str, str, bool]] = [  # (what they say, the talk just b
      "influencer filmed a video outside Number 10, and people are arguing about whether the PM should apologise.",
      OTHER),
     ("Why did you say that?", "Morning Holly / Morning. Coffee?", OTHER),
+    # Answering him, and saying he'd remembered it right: a reply to what he just said, nothing to
+    # recall. Taken for a memory, his reply had to call a tool, and he read the clock (2 December).
+    ("I think it's still the Ugandan stuff though, well remembered", "Yeah, that was Sunday. It's Wednesday now. "
+     "I need coffee every morning. / Fair enough.", OTHER),
+    ("That's right, it was the dentist on Tuesday, good memory", "How was the dentist on Tuesday? / Fine.", OTHER),
+    ("Well remembered, Holly.", "Is it still that coffee from Uganda? / Yes.", OTHER),
     ("What's the weather doing tomorrow?", "Hey Holly / I'm here.", OTHER),
     # After his status report (app/status.py), all made up: more about it is what's just been
     # said ("tell me more about what Rimmer's been up to" had him recall it, and find nothing);
