@@ -515,8 +515,10 @@ def test_cancel_by_a_name_two_share_takes_the_one_they_said_or_asks(tmp_path, mo
     run(tool, cancel, "Cancel both MOT reminders.")
     assert not tool.timers.items
     tool = two()
-    out = run(tool, dict(cancel, day="Tuesday"), "Cancel the MOT reminder.")  # his day narrows it
-    assert [datetime.datetime.fromisoformat(i["due"]).weekday() for i in tool.timers.items] == [4], out
+    # His day alone doesn't pick one: they named none, so it's his guess, and a wrong guess loses a reminder. Asked
+    # (the ninth review; it used to narrow it).
+    out = run(tool, dict(cancel, day="Tuesday"), "Cancel the MOT reminder.")
+    assert out.startswith("Not done, nothing cancelled") and len(tool.timers.items) == 2, out
     # "No, keep them both" isn't an answer, and "that's all" isn't all of them (the code review).
     tool = two()
     run(tool, cancel, "Cancel the MOT reminder.")

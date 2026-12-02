@@ -149,9 +149,9 @@ ROWS = [
          steps=[GROOMER_ASK, S("The four o'clock one.", CAN("groomer"), ["12-04T09:00"])]),
     dict(id="r9-one-not-friday", now=WED, src="r9", setup=GROOMER,
          steps=[GROOMER_ASK, S("Not the Friday one.", CAN("groomer"), ["12-04T09:00"])]),
-    # His day says Friday, their answer Tuesday: theirs is cancelled, not refused naming both (rule 3, low).
+    # His day says Friday, their answer Tuesday: asked, naming both (rule 3), as r9s-one-friday-his-tuesday.
     dict(id="r9-one-his-day-other", now=WED, src="r9", setup=GROOMER,
-         steps=[GROOMER_ASK, S("The Tuesday one.", {"action": "cancel", "label": "groomer", "day": "Friday"}, ["12-04T09:00"])]),
+         steps=[GROOMER_ASK, S("The Tuesday one.", {"action": "cancel", "label": "groomer", "day": "Friday"}, "ask")]),
     # Over-refused: two on Friday, and they said the afternoon one.
     dict(id="r9-one-friday-afternoon", now=WED, src="r9", setup=GROOMER + [("Friday", "15:00", "Biscuit's groomer")],
          steps=[GROOMER_ASK, S("The Friday afternoon one.", CAN("groomer"), ["12-04T09:00", "12-08T16:00"])]),

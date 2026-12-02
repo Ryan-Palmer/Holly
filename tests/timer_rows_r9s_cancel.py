@@ -85,7 +85,8 @@ ROWS = [
     case("move-half-four", [("Friday", "15:00", "ring Sam")], [
         S("Move Sam's call to half four.", CAN("ring Sam"), []),
         S("Move Sam's call to half four.", SET("16:30", "Friday", "ring Sam"), ["12-04T16:30"])]),
-    one("Cancel the Tuesday vet, I wanted it on the Friday the fight is on.", CAN("vet"), "ask",
+    # The Tuesday one, moved to the fight's Friday at its own time: said in so many words (moved_to).
+    one("Cancel the Tuesday vet, I wanted it on the Friday the fight is on.", CAN("vet"), ["12-04T09:00", "12-11T16:00"],
         VETS, "move-fight-ambiguous", talk=FIGHT),
     one("Cancel the vet, I wanted it on the Friday the fight is on.", CAN("vet"), ["12-11T09:00"],
         [("Friday", "09:00", "vet")], "move-fight", talk=FIGHT),

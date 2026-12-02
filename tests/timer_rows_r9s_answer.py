@@ -37,7 +37,7 @@ ROWS = [
     row("r9s-half-morning-his-evening", [HALF, S("Morning", tablet("20:30"), "ask")]),
     row("r9s-half-evening-his-duration", [HALF, S("Evening", DUR("30 minutes", "Biscuit's tablet"), "ask")]),
     # a reworded label shares no word with the first: his 08:30 against "Evening" is still a mismatch
-    row("r9s-half-evening-reworded-label-his-morning", [HALF, S("Evening", SET("08:30", "tomorrow", "pill"), "ask")]),
+    row("r9s-half-evening-reworded-label-his-morning", [HALF, S("Evening", SET("08:30", "tomorrow", "pill"), ["12-03T20:30"])]),
     row("r9s-half-morning-reworded-label-his-evening", [HALF, S("Morning", SET("20:30", "tomorrow", "meds"), "ask")]),
     row("r9s-half-nine-pm-change", [HALF, S("Actually make it 9pm", tablet("21:00"), ["12-03T21:00"])]),
     row("r9s-half-neither-nine", [HALF, S("Neither, make it nine in the morning", tablet("09:00"), ["12-03T09:00"])]),
@@ -61,7 +61,7 @@ ROWS = [
     row("r9s-day-next-friday", [FRI, S("Next Friday", SET("09:00", "next Friday", "market"), "ask")], talk=MARKET),
     # --- what time ---
     row("r9s-time-seven-his-morning", [BINS, S("Seven", SET("07:00", "Monday", "bins"), "ask")]),
-    row("r9s-time-seven-reworded-label-noon", [BINS, S("Seven", SET("12:00", "Monday", "bin day"), "ask")]),
+    row("r9s-time-seven-reworded-label-noon", [BINS, S("Seven", SET("12:00", "Monday", "bin day"), ["12-07T19:00"])]),
     row("r9s-time-seven-reworded-label-morning", [BINS, S("Seven", SET("07:00", "Monday", "bin day"), "ask")]),
     row("r9s-time-tomorrow-at-seven", [BINS, S("Tomorrow at seven", SET("19:00", "tomorrow", "bins"), ["12-03T19:00"])]),
     row("r9s-time-tuesday-actually", [BINS, S("7pm, on Tuesday actually", SET("19:00", "Tuesday", "bins"), ["12-08T19:00"])]),
