@@ -591,6 +591,10 @@ def lookup_time(at: str, crew: str, talk: str) -> bool:
             continue
         for t in CLOCK_TIME.findall(text):
             (crews if who == "crew" else lookups).update(minutes(t)[0])
+        if who in ("search", "research"):
+            for sentence in re.split(r"(?<=[.!?])\s+", text):
+                if not CLOCK_TIME.search(sentence):
+                    lookups.update(int(x[:2]) * 60 + int(x[3:]) for x in said_time(sentence) or [])
     return bool(want & lookups) and not want & crews
 
 
@@ -669,7 +673,9 @@ _LEAD_ALONE = re.compile(r"^\W*(?:(?:oh|um|er|so|right|ok|okay|yes|yeah)\W+)?(?:
 # "Half an hour before it starts", "an hour before the fight": how long before something, in a longer line.
 _LEAD_IT = re.compile(_A_DURATION + r"\s+(?:before|beforehand)(?:\s+(?:it(?: starts| begins|'s on)?|that|then|the start|hand))?"
                       r"(?=\W*$|\W+(?:please|thanks|holly)\W*$)", re.I)
-_LEAD_LOOSE = re.compile(_A_DURATION + r"\s+(?:before|beforehand|ahead of)\s+(?:it|that|then|hand|the \w+|kick[- ]?off)\b", re.I)
+# Anything named after it: "before Sam's team kick off", "before they kick off", "before curtain up" (each let the
+# start itself through: the ninth review).
+_LEAD_LOOSE = re.compile(_A_DURATION + r"\s+(?:before|beforehand|ahead of)\s+\w", re.I)
 # A question about reminders, not a request for one: "Did you remind me about it?", "What did I ask you to...".
 # Not "Could you remind me about it?", which asks him to.
 _A_QUESTION_START = re.compile(r"^\W*(?:(?:hey|so|and|oh|ok|okay)\W+)?(?:holly\W+)?(?:did|have|has|had|what|when|which|was|were)\b",
@@ -1650,6 +1656,12 @@ class TimerTool(Tool):
             label = " ".join(str(args.get("label") or args.get("day") or "").split())
             same = self.timers._matching(label) if label else []
             about = cancel_words(crew, label)
+            asked = label_words(label)
+            if (same and asked and str(label).lower() != "all" and not any(i["label"].lower() == label.lower() for i in same)
+                    and all(label_words(i["label"]) < asked for i in same)):
+                named = "; ".join(f"{i['label']}, due {say_when(datetime.datetime.fromisoformat(i['due']), now)}" for i in same)
+                return (f"Not done, nothing cancelled: none is called {label!r}; set is {named}. If that's the one they "
+                        "mean, cancel it by that name; if it isn't clear, ask them, in a few words.")
             # Nothing but which one ("the Friday one"): those on the day it and their words name. One
             # alone isn't it unless it's on that day: "Friday" cancelled a pasta timer (the code review).
             if label and not same and not label_words(label) and self.timers.items:
@@ -1867,7 +1879,8 @@ class TimerTool(Tool):
                                           f"Ask them what time in the {part}, in a few words; then set it.", args, turn)
         # How long before, said, and his time the one a lookup gave: that's when it starts. Not asked first (he'd
         # listed the timers instead), "Half an hour before." was set for the fight's own start (2 December).
-        if (lead := lead_alone(crew)) and his and lookup_time(at, "", talk):
+        if ((lead := lead_alone(crew) or (a_lead(m[1]) if (m := _LEAD_ANY.search(crew)) else None)) and his
+                and lookup_time(at, "", talk) and not lookup_time(f"{his + lead:%H:%M}", "", talk)):
             due = his - lead
             return (f"Not done, nothing set: they said how long before, and {at} is when it starts, by what you "
                     f"found; that long before is {due:%H:%M} on {_on(due)}.")

@@ -498,10 +498,5 @@ try:
     from tests import timer_rows_r9, timer_rows_r9s_answer, timer_rows_r9s_cancel, timer_rows_r9s_phrasing
 except ImportError:
     import timer_rows_r9, timer_rows_r9s_answer, timer_rows_r9s_cancel, timer_rows_r9s_phrasing  # noqa: E401
-# Not yet right: taken off as each is fixed.
-R9_PENDING = set("""
-r9s-before-curtain-event-time r9s-before-half-past-seven r9s-before-kickoff-event-time r9s-before-they-kick-off-dur
-r9s-label-longer
-""".split())
 CASES += [r for m in (timer_rows_r9, timer_rows_r9s_answer, timer_rows_r9s_cancel, timer_rows_r9s_phrasing)
-          for r in m.ROWS if r["id"] not in R9_PENDING]
+          for r in m.ROWS]
