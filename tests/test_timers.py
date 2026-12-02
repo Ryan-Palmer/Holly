@@ -784,3 +784,21 @@ def test_cancel_the_friday_one_when_only_tuesdays_is_set(tmp_path, monkeypatch):
     out = asyncio.run(tool.run({"action": "cancel", "label": "the MOT"}, SimpleNamespace(
         user="Could you cancel the MOT reminder?", number=4, talk=lambda: "")))
     assert out.startswith("Cancelled") and not tool.timers.items
+
+
+def test_in_five_minutes_with_his_time_too_is_theirs(tmp_path, monkeypatch):
+    """"In five minutes, could you remind me to ring Jo?": he passed a time of day and "5 minutes" both,
+    and was refused, 2 runs in 6 (2 December). Said plainly, their duration is the one; without it, refused."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool
+
+    pin_clock(monkeypatch, dt.datetime(2026, 12, 2, 16, 0))
+    tool = TimerTool(timers.Timers(tmp_path / "t.json"))
+    asyncio.run(tool.run({"action": "set", "at": "12:05", "duration": "5 minutes", "label": "ring Jo"},
+                         SimpleNamespace(user="In five minutes, could you remind me to ring Jo?", number=1, talk=lambda: "")))
+    assert [i["due"] for i in tool.timers.items] == ["2026-12-02T16:05:00"]
+    out = asyncio.run(tool.run({"action": "set", "at": "01:00", "duration": "1 hour", "label": "boxing"},
+                               SimpleNamespace(user="An hour before.", number=2, talk=lambda: "")))
+    assert out.startswith("Not done, nothing set: give 'at'")

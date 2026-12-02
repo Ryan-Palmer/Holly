@@ -1107,7 +1107,11 @@ class TimerTool(Tool):
                                  + (f" on {event[1]}" if event[1] else "") + ". Ask them how long before they want "
                                  "reminding, in a few words; then set it.", pending, turn)
         # A time of day and how long, both: told to ask how long before 01:00, he passed "01:00" and "1
-        # hour", meaning an hour before, and a timer went for an hour from now (1 December). Not guessed.
+        # hour", meaning an hour before, and a timer went for an hour from now (1 December). Not guessed;
+        # unless they said "in five minutes" plainly, which is theirs (he passed both, 2 runs in 6, 2 December).
+        if (not settled and str(args.get("action") or "").lower() == "set" and args.get("at") and args.get("duration")
+                and (said := said_duration(turn.user))):
+            args = {k: v for k, v in args.items() if k not in ("at", "day")} | {"duration": said}
         if not settled and str(args.get("action") or "").lower() == "set" and args.get("at") and args.get("duration"):
             return ("Not done, nothing set: give 'at' (a time of day) or 'duration' (how long from now), not "
                     "both. If they haven't said which they want, ask them.")
