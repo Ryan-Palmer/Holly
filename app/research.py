@@ -41,7 +41,7 @@ from .console import DIM, RESET
 from .guards import REPORT_WANTED
 from .lmstudio import LmStudio
 from .persona import day, today
-from .reports import Reports, days_named, telling, without_days
+from .reports import THE_LAST, TO_HIM, Reports, days_named, telling, without_days
 from .search import PROVIDERS, _clean, fetch_page
 from .tools import Tool, Turn
 
@@ -290,8 +290,10 @@ class Research:
         if action in ("open", "summary", "read"):
             # No title from him, and the crew named one: theirs, not the newest. "Sum up the coffee machine
             # report" with no title gave the board games one, said as the coffee one, 4 runs in 5 (2 December).
-            if not title and said and (telling(without_days(said)) or days_named(said, now.date())):
-                title = said
+            # Their words without "Holly," or "the last report", which say who it's to and that it's the newest.
+            theirs = THE_LAST.sub(" ", TO_HIM.sub(" ", said or "")).strip()
+            if not title and theirs and (telling(without_days(theirs)) or days_named(theirs, now.date())):
+                title = theirs
             if not (picks := self.shelf.find(title, now=now)):
                 return f"There's no finished report on {title!r}. " + self._listing()
             if len(picks) > 1 or (action == "open" and not picks[0].get("sure")):

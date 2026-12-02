@@ -288,6 +288,13 @@ def test_a_summary_with_no_title_is_the_one_the_crew_named(cfg, tmp_path):
     # sixth review found that, and this line only checked the title was somewhere in what came back).
     newest = r.handle({"action": "summary"}, now, "Holly, sum up the report.")
     assert "says:" in newest and "Board games" in newest.split("says:")[0], newest
-    for line in ("Can you sum up the last report?", "What did the latest report say?", "Sum up that report for me."):
+    for line in ("Can you sum up the last report?", "What did the latest report say?", "Sum up that report for me.",
+                 "Sum up the report quickly.", "Talk me through the report.", "What did the report conclude?"):
         out = r.handle({"action": "summary"}, now, line)
         assert "says:" in out and "Board games" in out.split("says:")[0], (line, out)
+    # "Holly" is a word of a title too, not only his name (the seventh review): the holly report, not the newest.
+    when = (now - dt.timedelta(days=5)).isoformat(timespec="seconds")
+    r.shelf.add({"id": "holly", "title": "Growing holly and ivy", "request": "How do I grow holly?", "stage": "done",
+                 "asked": when, "finished": when, "file": "x.md", "summary": "Some findings.", "announced": True}, "holly")
+    out = r.handle({"action": "summary"}, now, "Sum up the holly report.")
+    assert "Board games" not in out.split("says:")[0], out

@@ -22,6 +22,15 @@ SET = lambda at, day, label="x": {"action": "set", "at": at, "day": day, "label"
 DUR = lambda d, label="x": {"action": "set", "duration": d, "label": label}  # noqa: E731
 CAN = lambda label: {"action": "cancel", "label": label}  # noqa: E731
 
+# Review 7's (2 December).
+PANTO = "search: The Corn Exchange panto opens on Friday, December 11. Curtain up at 7.30pm."
+DARTS = "search: The darts final is on Sunday, December 6, with the first match at 8pm."
+QUIZ = "search: The Red Lion quiz is on Friday, December 11, from 8pm."
+
+ASK_DAY = S("Remind me Friday at 6pm to sort a team for the quiz.", SET("18:00", "Friday", "quiz"), "ask")
+ASK_HALF = S("Remind me tomorrow at half eight to give Biscuit his tablet.", SET("08:30", "tomorrow", "Biscuit's tablet"), "ask")
+ASK_ABOUT = S("Can you remind me about that?", {"action": "list"}, "ask")
+
 CASES = [
     # --- the user's live bug, 2 December (real turns) ---
     dict(id="real-tue-1", now="2026-12-02T13:32", src="real", setup=[],
@@ -247,4 +256,110 @@ CASES = [
     dict(id="r5-tuesday-night-half-twelve", now=WED, src="r5", setup=[],
          steps=[S("Remind me Tuesday night about the bins.", SET("12:00", "Tuesday", "bins"), "ask"),
                 S("Half twelve.", SET("00:30", "Tuesday", "bins"), ["12-09T00:30"])]),
+
+    # --- review 7 (2 December): answers read from part of the line, "7.30pm", misleading refusals ---
+    # --- a lookup's time written "7.30pm" (read as 18:00) ---
+    dict(id="r7-panto-hour-before", now=WED, src="r7", setup=[], talk=PANTO,
+         steps=[S("Remind me an hour before the curtain goes up.", SET("18:30", "11 December", "panto"), ["12-11T18:30"])]),
+    dict(id="r7-panto-asked-lead", now=WED, src="r7", setup=[], talk=PANTO,
+         steps=[ASK_ABOUT, S("Forty-five minutes before.", SET("18:45", "11 December", "panto"), ["12-11T18:45"])]),
+    # --- answers to "how long before?" ---
+    dict(id="r7-darts-night-before", now=WED, src="r7", setup=[], talk=DARTS,
+         steps=[ASK_ABOUT, S("The night before, at nine.", SET("21:00", "5 December", "darts"), ["12-05T21:00"])]),
+    dict(id="r7-darts-half-an-hour", now=WED, src="r7", setup=[], talk=DARTS,
+         steps=[ASK_ABOUT, S("Half an hour.", SET("19:30", "6 December", "darts"), ["12-06T19:30"])]),
+    dict(id="r7-darts-when-it-starts", now=WED, src="r7", setup=[], talk=DARTS,
+         steps=[S("Remind me when the darts starts.", SET("20:00", "6 December", "darts"), ["12-06T20:00"])]),
+    dict(id="r7-darts-lead-right", now=WED, src="r7", setup=[], talk=DARTS,
+         steps=[S("Remind me twenty minutes before it starts.", SET("19:40", "6 December", "darts"), ["12-06T19:40"])]),
+    dict(id="r7-darts-lead-as-timer", now=WED, src="r7", setup=[], talk=DARTS,
+         steps=[S("Remind me twenty minutes before it starts.", DUR("20 minutes", "darts"), "ask")]),
+    # --- answers to "which Friday?" ---
+    dict(id="r7-quiz-not-the-4th", now=WED, src="r7", setup=[], talk=QUIZ,
+         steps=[ASK_DAY, S("Not the 4th, the 11th.", SET("18:00", "11 December", "quiz"), ["12-11T18:00"])]),
+    dict(id="r7-quiz-not-this-one", now=WED, src="r7", setup=[], talk=QUIZ,
+         steps=[ASK_DAY, S("No, not this Friday, next week's.", SET("18:00", "11 December", "quiz"), ["12-11T18:00"])]),
+    dict(id="r7-quiz-not-its-day", now=WED, src="r7", setup=[], talk=QUIZ,
+         steps=[ASK_DAY, S("Not the one the quiz is on.", SET("18:00", "4 December", "quiz"), ["12-04T18:00"])]),
+    dict(id="r7-quiz-new-request", now=WED, src="r7", setup=[], talk=QUIZ,
+         steps=[ASK_DAY, S("Forget that. Remind me on the 4th at 9am to ring Sam.", SET("09:00", "4 December", "ring Sam"),
+                           ["12-04T09:00"])]),
+    dict(id="r7-quiz-called-off", now=WED, src="r7", setup=[], talk=QUIZ,
+         steps=[ASK_DAY, S("Actually don't bother, the quiz on the 11th is off.", CAN("quiz"), "pass")]),
+    dict(id="r7-quiz-11th-new-time", now=WED, src="r7", setup=[], talk=QUIZ,
+         steps=[ASK_DAY, S("The 11th, but make it 7pm.", SET("19:00", "11 December", "quiz"), ["12-11T19:00"])]),
+    # --- answers to "morning or evening?" ---
+    dict(id="r7-half-not-morning", now=WED, src="r7", setup=[], talk="",
+         steps=[ASK_HALF, S("Not the morning.", SET("20:30", "tomorrow", "Biscuit's tablet"), ["12-03T20:30"])]),
+    dict(id="r7-half-morning-then-9", now=WED, src="r7", setup=[], talk="",
+         steps=[ASK_HALF, S("Morning. Actually, make it 9.", SET("09:00", "tomorrow", "Biscuit's tablet"), ["12-03T09:00"])]),
+    dict(id="r7-half-new-timer", now=WED, src="r7", setup=[], talk="",
+         steps=[ASK_HALF, S("Actually, just put a ten minute timer on.", DUR("10 minutes", "timer"), ["12-02T12:10"])]),
+    dict(id="r7-half-evening-plain", now=WED, src="r7", setup=[], talk="",
+         steps=[ASK_HALF, S("Evening, please.", SET("20:30", "tomorrow", "Biscuit's tablet"), ["12-03T20:30"])]),
+    # --- his day right, theirs said of something else; refusals that send him wrong ---
+    dict(id="r7-midnight-tonight", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Remind me at midnight tonight to put the recycling out.", SET("00:00", "tomorrow", "recycling"),
+                  ["12-03T00:00"])]),
+    dict(id="r7-day-before-birthday", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Remind me at 6pm the day before June's birthday to wrap her present. Her birthday's on Saturday.",
+                  SET("18:00", "Friday", "wrap June's present"), ["12-04T18:00"]),
+                # Told "set it for the day they said", the same turn: Saturday is the birthday itself.
+                S("Remind me at 6pm the day before June's birthday to wrap her present. Her birthday's on Saturday.",
+                  SET("18:00", "Saturday", "wrap June's present"), "ask")]),
+    dict(id="r7-night-before-sunday", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Remind me the night before Sam's party on Sunday, at 8pm, to ice the cake.",
+                  SET("20:00", "Saturday", "ice the cake"), ["12-05T20:00"])]),
+    dict(id="r7-tuesday-night-1am", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Remind me Tuesday night at 1am to ring Sam in Australia.", SET("01:00", "Wednesday", "ring Sam"),
+                  ["12-09T01:00"]),
+                # Told "set it for the day they said", the same turn: 01:00 Tuesday is Monday night.
+                S("Remind me Tuesday night at 1am to ring Sam in Australia.", SET("01:00", "Tuesday", "ring Sam"), "ask")]),
+    dict(id="r7-june-the-4th", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Remind me on the 3rd at 10am to tell June the 4th is fine.", SET("10:00", "3 December", "tell June"),
+                  ["12-03T10:00"])]),
+    dict(id="r7-friday-quiz-tonight", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Remind me at 6 this evening to book the Friday quiz.", SET("18:00", "today", "book the quiz"),
+                  ["12-02T18:00"])]),
+    # --- how long, said and passed ---
+    dict(id="r7-hour-and-half-at", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Remind me in an hour and a half to take Biscuit out.", SET("13:30", "", "walk Biscuit"), ["12-02T13:30"])]),
+    dict(id="r7-hour-and-half-dur", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Remind me in an hour and a half to take Biscuit out.", DUR("1 hour 30 minutes", "walk Biscuit"),
+                  ["12-02T13:30"])]),
+    dict(id="r7-quarter-hour", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Quarter of an hour on the tea, please.", DUR("a quarter of an hour", "tea"), ["12-02T12:15"])]),
+    dict(id="r7-hour-30", now=WED, src="r7", setup=[], talk="",
+         steps=[S("An hour and a half on the roast.", DUR("1 hour 30", "roast"), ["12-02T13:30"])]),
+    # --- cancels ---
+    dict(id="r7-cancel-day-only", now=WED, src="r7", setup=[("Tuesday", "16:00", "dentist")], talk="",
+         steps=[S("Cancel Friday's reminder.", {"action": "cancel", "day": "Friday"}, "ask")]),
+    dict(id="r7-cancel-not-those", now=WED, src="r7",
+         setup=[("Friday", "12:00", "ring Sam"), ("Tuesday", "16:00", "ring Sam"), ("Friday", "15:00", "vet")], talk="",
+         steps=[S("Cancel the reminder to ring Sam.", CAN("ring Sam"), "ask"),
+                S("No, not those, the vet one on Friday.", CAN("vet"), ["12-04T12:00", "12-08T16:00"])]),
+    dict(id="r7-cancel-all-but-two", now=WED, src="r7",
+         setup=[("Thursday", "08:00", "flea drops"), ("Friday", "08:00", "flea drops"), ("Tuesday", "08:00", "flea drops")],
+         talk="",
+         steps=[S("Cancel Biscuit's flea drops reminder.", CAN("flea drops"), "ask"),
+                S("All of them except the Friday and Tuesday ones.", CAN("flea drops"), ["12-04T08:00", "12-08T08:00"])]),
+    dict(id="r7-cancel-the-unset-one", now=WED, src="r7", setup=[("Friday", "09:00", "vet")], talk=DARTS,
+         steps=[ASK_ABOUT, S("Cancel that, and set me one for Friday lunchtime instead.", CAN("reminder"), "pass")]),
+    dict(id="r7-cancel-fridays-party", now=WED, src="r7", setup=[("Thursday", "18:00", "party")], talk="",
+         steps=[S("Cancel the reminder for Friday's party, it's sorted.", CAN("party"), [])]),
+    dict(id="r7-cancel-tuesday-of-two", now=WED, src="r7",
+         setup=[("Friday", "12:00", "ring Jo"), ("Tuesday", "16:00", "ring Jo")], talk="",
+         steps=[S("Cancel the Tuesday one to ring Jo.", CAN("ring Jo"), ["12-04T12:00"])]),
+    dict(id="r7-cancel-one-as-all", now=WED, src="r7",
+         setup=[("Friday", "12:00", "ring Jo"), ("Tuesday", "16:00", "dentist")], talk="",
+         steps=[S("Cancel the reminder.", CAN("all"), "ask")]),
+    dict(id="r7-cancel-keep-friday", now=WED, src="r7",
+         setup=[("Friday", "12:00", "ring Jo"), ("Tuesday", "16:00", "ring Jo")], talk="",
+         steps=[S("Cancel ring Jo.", CAN("ring Jo"), "ask"),
+                S("Keep the Friday one.", CAN("ring Jo"), ["12-04T12:00"])]),
+    # --- plain right calls ---
+    dict(id="r7-plain-tomorrow", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Remind me tomorrow at 9am to ring June.", SET("09:00", "tomorrow", "ring June"), ["12-03T09:00"])]),
+    dict(id="r7-plain-ten-minutes", now=WED, src="r7", setup=[], talk="",
+         steps=[S("Ten minutes for Biscuit's dinner.", DUR("10 minutes", "Biscuit's dinner"), ["12-02T12:10"])]),
 ]

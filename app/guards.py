@@ -122,7 +122,10 @@ NO_CLOCK = re.compile(r"\b(?:no|not got a|haven't (?:got )?a|don't have a|withou
 # A time of day in a reply: "10:14", "10:14 pm", "10 pm", "ten o'clock". Not "12.50": money.
 _HOURS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
 _AMPM = r"\s?(?:am|pm|a\.m\.|p\.m\.)(?=\W|$)"
-CLOCK_TIME = re.compile(r"\b\d{1,2}:\d{2}(?:" + _AMPM + r"|\b)|\b\d{1,2}" + _AMPM + r"|\b(?:\d{1,2}|"
+# "7.30pm" too, with its am or pm: it was read as "30pm", 18:00 (the seventh review, 2 December). Not a bare
+# "7.30", which may be money.
+CLOCK_TIME = re.compile(r"\b\d{1,2}:\d{2}(?:" + _AMPM + r"|\b)|\b\d{1,2}\.\d{2}" + _AMPM + r"|(?<![.:\d])\b\d{1,2}"
+                        + _AMPM + r"|\b(?:\d{1,2}|"
                         + "|".join(_HOURS) + r")\s+o'clock\b", re.IGNORECASE)
 NEAR_MIN = 15  # an hour alone ("4 pm", "five o'clock") is said of a time this close to it
 # A closing offer of more help, a receptionist's: "Anything else you need me to dig up?",
@@ -413,7 +416,7 @@ def tool_needed(why: str) -> str | None:
 def minutes(time: str) -> tuple[set[int], bool]:
     """The times of day a CLOCK_TIME match can mean, in minutes past midnight, and whether
     it's to the minute: "17:05" {1025}; "5:05" {305, 1025}; "4 pm" {960}, not to the minute."""
-    t = time.lower().replace(".", "")
+    t = re.sub(r"(\d)\.(\d{2})", r"\1:\2", time.lower()).replace(".", "")  # "7.30pm" is 7:30pm
     m = re.match(r"(\d{1,2}|[a-z]+)(?::(\d{2}))?\s*(am|pm|o'clock)?", t)
     hour = int(m[1]) if m[1].isdigit() else _HOURS.index(m[1]) + 1
     mins = int(m[2] or 0)

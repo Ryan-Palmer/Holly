@@ -34,8 +34,13 @@ REPORT_NOISE = {"the", "a", "an", "on", "about", "of", "for", "my", "that", "thi
                 "asked", "wrote", "written", "finished", "got", "gave", "made", "from",
                 # Asking for one, not saying which: "Holly, sum up the report", "what did the latest one say?"
                 # read "sum" and "latest" as its subject, and found none (the sixth review, 2 December).
-                "sum", "summarise", "summarize", "gist", "say", "says", "said", "tell", "give", "holly", "please",
-                "last", "latest", "newest", "recent", "new"}
+                "sum", "summarise", "summarize", "gist", "say", "says", "said", "tell", "give", "please",
+                "latest", "newest", "recent", "quickly", "talk", "through", "conclude", "concluded", "conclusion"}
+# Not "holly", "last" or "new": a report on growing holly lost its subject (the seventh review). Said to him
+# ("Holly, ...") or of the newest ("the last report"), they're taken out of the crew's line instead
+# (research.Research.handle: TO_HIM, THE_LAST).
+TO_HIM = re.compile(r"^\W*(?:hey\W+|ok\W+|okay\W+)?holly\b\W*|\W*\bholly\W*$", re.I)
+THE_LAST = re.compile(r"\b(?:the )?(?:last|latest|newest|most recent|new)(?= (?:one|report|research)\b)", re.I)
 # The best is taken as the one meant only if it scores SURE and the next best under MARGIN of it:
 # "Strength Training for Longevity" at 10.9 beat "Beginner running plans" for "getting fit", and
 # by a score alone, the wrong one would have been read. Short of that, Holly gets a shortlist,
@@ -95,7 +100,8 @@ def without_days(words: str) -> str:
 
 def telling(words: str) -> set[str]:
     """The words that say which report: "in" or "what" matched every one."""
-    return {w for w in re.findall(r"\w+", words.lower()) if len(w) > 2} - REPORT_NOISE - STOPWORDS
+    # "Holly" says which report too ("the holly report"); his name is taken out first, where it's said to him.
+    return {w for w in re.findall(r"\w+", words.lower()) if len(w) > 2} - REPORT_NOISE - (STOPWORDS - {"holly"})
 
 
 def stems(text: str) -> set[str]:
@@ -266,6 +272,11 @@ class Reports:
         module's notes) and above `least`. One only when it's clearly the one (see sure);
         else a shortlist of up to CHOICES, for Holly to pick from, or ask about."""
         words = words.strip().strip("'\"")
+        if exact := self._rows(
+                "stage = 'done' AND lower(title) = ?", (words.lower(),), limit=1):
+            exact[0]["sure"] = True
+            return exact
+        words = THE_LAST.sub(" ", TO_HIM.sub(" ", words)).strip()  # "Holly, the last report": the newest
         if exact := self._rows("stage = 'done' AND lower(title) = ?", (words.lower(),), limit=1):
             exact[0]["sure"] = True
             return exact
