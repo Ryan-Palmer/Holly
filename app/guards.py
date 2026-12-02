@@ -263,7 +263,9 @@ REFUSED_RESULT = re.compile(r"^(?:It didn't work|Not done|Not started)")
 # not Spotify"; "Nothing's playing").
 # A few words may come first: "Right. Done.", "Okay, up it goes", "Sure thing, there you go".
 _LEAD = r"^\W*(?:(?:right|okay|ok|sure|fine|well|there|so|yes|yep|no problem|no bother|sure thing)\W+){0,2}"
+# "Set for 13:00 on Friday 11 December.", with nothing set (2 December).
 CLAIMS_DONE = re.compile(_LEAD + r"(?:all )?(?:done(?!\s+\w+ing)|sorted|paused|muted|subscribed|joined|posted|"
+                         r"(?:re)?set (?:for|at|to|on)|moved (?:to|it)|"
                          r"there you go|(?:up|down) it goes)\b|^\W*there\W*$|"
                          r"\b(?:it's|it is|it's now) (?:now )?(?:on|open|paused|playing|muted|set|closed|queued|"
                          r"posted|up|down|full screen|at \d+(?!\s*(?:am|pm|o'clock|tomorrow|today|tonight|:\d|\.\d)))\b|"

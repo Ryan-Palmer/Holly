@@ -646,3 +646,35 @@ def test_the_friday_the_fight_is_on_is_the_talks_friday(tmp_path, monkeypatch):
                                SimpleNamespace(user="Remind me on Friday to get the snacks in.", number=1,
                                                talk=lambda: talk)))
     assert out.startswith("Not done: 'Friday' could be")
+
+
+def test_a_cancel_that_moves_it_sets_the_new_one(tmp_path, monkeypatch):
+    """Told "Cancel it: I wanted it on the Friday the fight is on", he cancelled, then asked "Do you want
+    it set for the 11th instead?", or said "I've set a new one" and set none, 3 runs in 10 (2 December).
+    The tool moves it when the words and the talk say exactly where; else tells him to set it. The same
+    one set twice is one."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool
+
+    pin_clock(monkeypatch, dt.datetime(2026, 12, 2, 15, 0))
+    talk = "search: Tyson Fury and Anthony Joshua will fight on Friday, December 11, 2026, in Cardiff."
+    line = "No, not that Friday. Cancel it: I wanted it on the Friday the fight is on."
+
+    def fresh(name):
+        tool = TimerTool(timers.Timers(tmp_path / name))
+        tool.timers.handle({"action": "set", "at": "13:00", "day": "Friday", "label": "the boxing"})
+        return tool
+
+    tool = fresh("a.json")
+    out = asyncio.run(tool.run({"action": "cancel", "label": "boxing"},
+                               SimpleNamespace(user=line, number=1, talk=lambda: talk)))
+    assert [i["due"] for i in tool.timers.items] == ["2026-12-11T13:00:00"] and "set again" in out, out
+    out = asyncio.run(tool.run({"action": "set", "at": "13:00", "day": "11 December", "label": "the boxing"},
+                               SimpleNamespace(user=line, number=1, talk=lambda: talk)))
+    assert out.startswith("Already set") and len(tool.timers.items) == 1
+    tool = fresh("b.json")  # nothing dated: cancelled, and told to set it
+    out = asyncio.run(tool.run({"action": "cancel", "label": "boxing"},
+                               SimpleNamespace(user=line, number=1, talk=lambda: "")))
+    assert not tool.timers.items and "call the timer tool" in out, out

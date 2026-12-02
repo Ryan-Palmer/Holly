@@ -406,6 +406,9 @@ _BEFORE_IT = re.compile(r"\b(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+(?:b
 # Friday, the 4th or the 11th?" after it, 1 in 5 (2 December).
 _THE_DAY_IT_IS_ON = re.compile(r"\bthe (?:" + "|".join(_WEEKDAYS) + r") (?:that |when )?(?:it|the \w+|they)(?:'s| is| are)"
                                r" (?:on|happening|being held)\b", re.I)
+# Moving one, not only cancelling it: "I wanted it on the Friday the fight is on", "move it to Monday".
+_MOVED = re.compile(r"\b(?:i (?:wanted|want|meant|need(?:ed)?) it (?:on|for|at)|(?:move|put|change|switch) it (?:to|on|for)|"
+                    r"instead)\b", re.I)
 # "Remind me then", "when it starts": the time they want is the event's own.
 _AT_THE_START = re.compile(r"\b(?:then|on the dot|at the (?:start|time)|when it (?:starts|begins|opens|kicks off)|"
                            r"that's fine|that's right|just then|at that time)\b", re.I)
@@ -502,6 +505,24 @@ def lead_alone(crew: str) -> datetime.timedelta | None:
     words = re.sub(r"\b(" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r")\b",
                    lambda w: str(_WORD_NUMBERS[w[1].lower()]), m[1], flags=re.I)
     return parse_duration(words)
+
+
+def moved_to(gone: list[dict], crew: str, talk: str, now: datetime.datetime) -> tuple[str, str] | None:
+    """Where the crew asked a cancelled one to go ("I wanted it on the Friday the fight is on"), if their
+    words and the talk say exactly: ("13:00", "11 December"), at its old time unless they gave one; else
+    None, for him to set."""
+    old = datetime.datetime.fromisoformat(gone[0]["due"])
+    times = said_time(crew) or []
+    at = times[0] if len(times) == 1 else f"{old:%H:%M}"
+    if m := _THE_DAY_IT_IS_ON.search(crew):
+        others = other_dates(m[0].split()[1], talk, now)
+        days = {others[0]} if len(others) == 1 else set()
+    else:
+        days = their_dates(_NOT_THAT.sub(" ", crew), now) - {old.date()}
+    if len(days) != 1:
+        return None
+    day = days.pop()
+    return at, f"{day.day} {day:%B}"
 
 
 def parse_when(at: str, day_text: str, now: datetime.datetime) -> datetime.datetime | None:
@@ -617,6 +638,9 @@ class Timers:
         else:
             return ("Not done: a timer needs a 'duration' (like '20 minutes'), or a reminder an 'at' time (like '19:30'). "
                     "Call the timer tool again with one.")
+        # The same again (moved by the tool, then set by him too): one, not two.
+        if any(i["due"] == due.isoformat() and label_words(i["label"]) == label_words(label) for i in self.items):
+            return f"Already set: {label}, due {say_when(due, now)}. Nothing new set; don't set it again."
         self.items.append({"label": label, "due": due.isoformat(), "kind": kind})
         self._save()
         return (f"Set: {label}, due {say_when(due, now)}. Tell the crew when it's due, exactly as given here, "
@@ -905,6 +929,28 @@ class TimerTool(Tool):
             return dict(self.pending, at=times[0]) if len(times) == 1 else None
         return dict(self.pending, at=self.halves[1 if later else 0])
 
+    def _cancel(self, gone: list[dict], turn: Turn, now: datetime.datetime | None = None) -> str:
+        """Cancels these. If they asked for it at another time ("Cancel it: I wanted it on the Friday the
+        fight is on") and their words and the talk say exactly when, it's set there too, the same label
+        and time: told to set it, he asked "Do you want it set for the 11th instead?", or said "I've set a
+        new one" and set none, 3 runs in 10 (2 December). If they don't say exactly, he's told to set it."""
+        now = now or datetime.datetime.now()
+        result = self.timers.cancel(gone, now)
+        print(f"{DIM}  (timer) {result}{RESET}", flush=True)
+        crew = getattr(turn, "user", "") or ""
+        if not _MOVED.search(crew):
+            return result
+        where = moved_to(gone, crew, getattr(turn, "talk", lambda: "")(), now) if len(gone) == 1 else None
+        if where:
+            at, day = where
+            print(f"{DIM}  (timer: moved, as they asked, to {at} on {day}){RESET}", flush=True)
+            moved = self.timers.handle({"action": "set", "at": at, "day": day, "label": gone[0]["label"]}, now)
+            if moved.startswith(("Set:", "Already set:")):
+                return (result + " And set again where they asked: " + moved.split(": ", 1)[1].split(". Tell")[0]
+                        + ". Tell the crew both, in a few words; it's done, don't set it again.")
+        return result + (" The new one isn't set yet: they asked for it at another time too, so call the timer tool "
+                         "again now to set it, before you answer them.")
+
     def _ask(self, why: str, question: str, args: dict, turn: Turn) -> str:
         """Asks him to ask them, and waits on their answer (tools.Tool.waiting)."""
         self.waiting, self.asked_turn, self.pending = why, getattr(turn, "number", None), dict(args)
@@ -935,7 +981,7 @@ class TimerTool(Tool):
                 which = self._which_one(turn.user)
                 if which and str(args.get("action") or "").lower() == "cancel":
                     self.waiting, self.pending, self.choices = "", None, []
-                    return self.timers.cancel(which)
+                    return self._cancel(which, turn)
                 chosen = None
             else:
                 chosen = self._answered(turn.user)
@@ -955,17 +1001,17 @@ class TimerTool(Tool):
                 same = ([i for i in self.timers.items if datetime.date.fromisoformat(i["due"][:10]) in days] if days
                         else list(self.timers.items) if len(self.timers.items) > 1 else [])
                 if len(same) == 1:
-                    return self.timers.cancel(same)
+                    return self._cancel(same, turn)
             if label.lower() == "all":  # all he said; of them, those their words name
                 same = list(self.timers.items)
             if len(same) > 1:
                 pick = narrowed(same, turn.user, args, now)
                 # All of them, of those their words name: "cancel all of the Friday ones" isn't Tuesday's.
                 if all_of_them(turn.user) or label.lower() == "all":
-                    return self.timers.cancel(pick or same)
+                    return self._cancel(pick or same, turn)
                 pick = pick or same
                 if len(pick) == 1:
-                    return self.timers.cancel(pick)
+                    return self._cancel(pick, turn)
                 self.choices = pick
                 named = "; ".join(f"{i['label']}, due {say_when(datetime.datetime.fromisoformat(i['due']), now)}"
                                   for i in sorted(pick, key=lambda i: i["due"]))
@@ -1082,6 +1128,8 @@ class TimerTool(Tool):
                 _WEEKDAYS[due.weekday()] != wd[1].lower():
             return (f"Not done, nothing set: {due.day} {due:%B} is a {due:%A}, not a {wd[1].title()}. Check the date "
                     "they mean (or what you found says), and set it again.")
+        if action == "cancel" and (gone := self.timers._matching(" ".join(str(args.get("label") or "").split()))):
+            return self._cancel(gone, turn, now)
         result = self.timers.handle(args)
         # Asked to be reminded, he listed the timers instead, and then asked what for (2 December).
         if action == "list" and not settled and re.search(r"\bremind me\b(?! (?:what|who|where|how|why|which))",
