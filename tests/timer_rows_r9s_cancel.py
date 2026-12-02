@@ -36,10 +36,10 @@ ROWS = [
     # Timers and reminders mixed.
     case("all-timers", [("Friday", "09:00", "ring Jo"), ("Tuesday", "10:00", "ring Sam")], [
         S("Set a ten minute pasta timer.", DUR("10 minutes", "pasta"), ["12-02T12:10", "12-04T09:00", "12-08T10:00"]),
-        S("Cancel all my timers.", CAN("all"), ["12-04T09:00", "12-08T10:00"])]),
+        S("Cancel all my timers.", CAN("all"), "ask")]),
     case("all-reminders", [("Friday", "09:00", "ring Jo"), ("Tuesday", "10:00", "ring Sam")], [
         S("Set a ten minute pasta timer.", DUR("10 minutes", "pasta"), ["12-02T12:10", "12-04T09:00", "12-08T10:00"]),
-        S("Cancel all my reminders.", CAN("all"), ["12-02T12:10"])]),
+        S("Cancel all my reminders.", CAN("all"), "ask")]),
     case("timer-or-reminder", [("Friday", "18:00", "pasta")], [
         S("Set a twenty minute pasta timer.", DUR("20 minutes", "pasta"), ["12-02T12:20", "12-04T18:00"]),
         S("Cancel the pasta timer.", CAN("pasta"), ["12-04T18:00"])]),
@@ -86,9 +86,24 @@ ROWS = [
         S("Move Sam's call to half four.", CAN("ring Sam"), []),
         S("Move Sam's call to half four.", SET("16:30", "Friday", "ring Sam"), ["12-04T16:30"])]),
     # The Tuesday one, moved to the fight's Friday at its own time: said in so many words (moved_to).
-    one("Cancel the Tuesday vet, I wanted it on the Friday the fight is on.", CAN("vet"), ["12-04T09:00", "12-11T16:00"],
+    # Picked out of two, the move isn't done as well: asked.
+    one("Cancel the Tuesday vet, I wanted it on the Friday the fight is on.", CAN("vet"), "ask",
         VETS, "move-fight-ambiguous", talk=FIGHT),
     one("Cancel the vet, I wanted it on the Friday the fight is on.", CAN("vet"), ["12-11T09:00"],
         [("Friday", "09:00", "vet")], "move-fight", talk=FIGHT),
     one("Cancel tonight's bins.", CAN("bins"), ["12-04T09:00"], [("today", "18:00", "bins"), ("Friday", "09:00", "bins")], "tonight"),
+    # Its kind is how he passed it: "remind me in 20 minutes" is kept as a timer. Timers and reminders mixed, and one
+    # kind said: asked (the advisor's probe, 2 December; "Cancel all my timers" above too).
+    case("kind-by-arg", [("Friday", "09:00", "vet")], [
+        S("Remind me in 20 minutes to ring Sam.", DUR("20 minutes", "ring Sam"), ["12-02T12:20", "12-04T09:00"]),
+        S("Cancel the reminder.", CAN("reminder"), "ask")]),
+    case("kind-by-arg-all", [("Friday", "09:00", "vet")], [
+        S("Remind me in 20 minutes to ring Sam.", DUR("20 minutes", "ring Sam"), ["12-02T12:20", "12-04T09:00"]),
+        S("Cancel all my reminders.", CAN("all"), "ask")]),
+    # The answer, and another thing asked for: the answer is read from its own sentence; his call again isn't let
+    # through unanswered.
+    case("answer-and-cancel", [("Friday", "09:00", "vet")], [
+        S("Remind me tomorrow at half eight to give Biscuit his tablet.", SET("08:30", "tomorrow", "Biscuit's tablet"), "ask"),
+        S("Evening. And cancel the vet one.", CAN("vet"), []),
+        S("Evening. And cancel the vet one.", SET("08:30", "tomorrow", "Biscuit's tablet"), ["12-03T20:30"])]),
 ]
