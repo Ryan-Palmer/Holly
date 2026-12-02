@@ -270,7 +270,8 @@ CLAIMS_DONE = re.compile(_LEAD + r"(?:all )?(?:done(?!\s+\w+ing)|sorted|paused|m
                          r"there you go|(?:up|down) it goes)\b|^\W*there\W*$|"
                          r"\b(?:it's|it is|it's now) (?:now )?(?:on|open|paused|playing|muted|set|closed|queued|"
                          r"posted|up|down|full screen|at \d+(?!\s*(?:am|pm|o'clock|tomorrow|today|tonight|:\d|\.\d)))\b|"
-                         r"\bI(?:'ve| have) (?:just )?(?:posted|set|started|paused|turned|opened|played|queued|cancelled|"
+                         # "I've put it in. Morning or evening?" with nothing set (2 December).
+                         r"\bI(?:'ve| have) (?:just )?(?:posted|set|put it|started|paused|turned|opened|played|queued|cancelled|"
                          r"scrolled|skipped|closed|muted|subscribed|joined|changed|done)\b|\b\d+ ?(?:%|percent)",
                          re.IGNORECASE)
 # What makes a sentence not a claim: a "not" before the claim ("I can't turn it down", "It's playing

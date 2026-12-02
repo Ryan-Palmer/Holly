@@ -269,3 +269,19 @@ def test_a_listing_names_an_older_report_they_may_mean(cfg, tmp_path):
     meant = r.handle({"action": "list"}, now, "Holly, can you sum up the coffee machine report?")
     assert "'Budget espresso machines'" in meant and "may be the one they mean" in meant
     assert "older report" not in meant  # the one older report is named
+
+
+def test_a_summary_with_no_title_is_the_one_the_crew_named(cfg, tmp_path):
+    """"Sum up the coffee machine report": he passed no title, got the newest (board games), and gave it
+    as the coffee one, 4 runs in 5 (2 December). The crew's words pick it; "the report" alone is the newest."""
+    import datetime as dt
+
+    r = R.Research(cfg.research, cfg.search, FakeLm(), "m")
+    now = dt.datetime(2026, 11, 29, 12, 0)
+    for days, title in ((8, "Budget espresso machines"), (3, "Board games for ten-year-olds")):
+        when = (now - dt.timedelta(days=days)).isoformat(timespec="seconds")
+        r.shelf.add({"id": title, "title": title, "request": title + "?", "stage": "done", "asked": when,
+                     "finished": when, "file": "x.md", "summary": "Some findings.", "announced": True}, title)
+    out = r.handle({"action": "summary"}, now, "Holly, can you sum up the coffee machine report?")
+    assert "Board games" not in out.split("says:")[0], out
+    assert "Board games" in r.handle({"action": "summary"}, now, "Holly, sum up the report.")

@@ -207,6 +207,7 @@ def test_claims_after_a_no_are_known_from_honest_replies():
     # Cancelled, then "Set for 13:00 on Friday 11 December." with nothing set (2 December).
     assert g.claims_done("Set for 13:00 on Friday 11 December.") and g.claims_done("Moved to the 11th.")
     assert not g.claims_done("Set your mind at ease.")
+    assert g.claims_done("I've put it in.") and not g.claims_done("I've put the kettle on, have you?")  # 2 December
     for s in ["Nothing's playing.", "It's playing on the browser, not Spotify.", "I can't turn it down.",
               "There are three timers set.", "There wasn't a tea timer to cancel.", "Want me to find something?",
               "It's set for tomorrow instead?", "Done trying.", "It's at 7 tomorrow.", "Once it's open, ask again.",
