@@ -24,14 +24,16 @@ class Announcement:
 
 
 def timers_due(timers) -> Announcement | None:
-    """Timers and reminders come due (taken off the list: put back if not said)."""
+    """Timers and reminders come due: off the list once said, put back if not."""
     from .timers import announcement
 
     if not timers or not (due := timers.due()):
         return None
 
     def done(ok: bool) -> None:
-        if not ok:
+        if ok:
+            timers.said(due)
+        else:
             timers.put_back(due)
 
     return Announcement(f"due: {', '.join(i['label'] for i in due)}", announcement(due), done)

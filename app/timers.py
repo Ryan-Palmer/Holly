@@ -529,24 +529,43 @@ class Timers:
             return list(self.items) if len(self.items) == 1 else []
         return [i for i in self.items if (have := words(i["label"])) and (asked <= have or have <= asked)]
 
+    # How long one come due is held while it's announced: then due again, if it was never said.
+    HOLD_S = 120
+
     def due(self, now: datetime.datetime | None = None) -> list[dict]:
-        """Timers and reminders whose time has come, oldest first; taken off the list."""
+        """Timers and reminders whose time has come, oldest first (copies). They stay on the list,
+        held for HOLD_S, until said (`said`) or put back: taken off at once, one was lost if he
+        stopped mid-announcement (the code review, 2 December)."""
         now = now or datetime.datetime.now()
         ready = [i for i in self.items if datetime.datetime.fromisoformat(i.get("retry") or i["due"]) <= now]
-        if ready:
-            self.items = [i for i in self.items if i not in ready]
-            self._save()
-        return sorted(ready, key=lambda i: i["due"])
+        if not ready:
+            return []
+        out = [dict(i) for i in sorted(ready, key=lambda i: i["due"])]
+        held = (now + datetime.timedelta(seconds=self.HOLD_S)).isoformat()
+        for i in ready:
+            i["retry"] = held
+        self._save()
+        return out
+
+    def _same(self, item: dict) -> dict | None:
+        return next((i for i in self.items if (i["label"], i["due"], i["kind"]) ==
+                     (item["label"], item["due"], item["kind"])), None)
+
+    def said(self, items: list[dict]) -> None:
+        """These were announced: off the list."""
+        gone = [x for x in (self._same(i) for i in items) if x is not None]
+        self.items = [i for i in self.items if all(i is not g for g in gone)]
+        self._save()
 
     def put_back(self, items: list[dict], now: datetime.datetime | None = None) -> None:
-        """These came due but weren't announced after all (the reply failed): keep
-        them, to try again in a minute, then two, then four, up to a quarter of an
-        hour apart. Taken off the list and never said, a reminder was simply lost."""
+        """These came due but weren't announced after all (the reply failed): kept, to try again
+        in a minute, then two, then four, up to a quarter of an hour apart. Taken off the list and
+        never said, a reminder was simply lost. One cancelled meanwhile stays cancelled."""
         now = now or datetime.datetime.now()
-        for i in items:
-            tries = i.get("tries", 0)
-            self.items.append({**i, "tries": tries + 1,
-                               "retry": (now + datetime.timedelta(seconds=retry_wait(tries))).isoformat()})
+        for item in items:
+            if (i := self._same(item)) is not None:
+                tries = i.get("tries", 0)
+                i.update(tries=tries + 1, retry=(now + datetime.timedelta(seconds=retry_wait(tries))).isoformat())
         self._save()
 
     def clear(self) -> None:

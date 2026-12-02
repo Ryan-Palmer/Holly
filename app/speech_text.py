@@ -9,7 +9,9 @@ _EMOJI = re.compile(
     "[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U0001F1E6-\U0001F1FF️‍]"
 )
 _ACTION = re.compile(r"\*[^*]+\*|\[[^\]]+\]")
-_LIST_LINE = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+", re.MULTILINE)
+# A list's marker: a bullet starting a line, or a number after a line break. Not a number starting
+# the text: "42. That's the answer." lost its 42 (the code review, 2 December).
+_LIST_LINE = re.compile(r"^[ \t]*[-*+•][ \t]+|(?<=\n)[ \t]*\d+[.)][ \t]+", re.MULTILINE)
 _HEADING = re.compile(r"^\s*#+\s*", re.MULTILINE)
 _MARKDOWN_CHARS = re.compile(r"[*_`#|>~]")
 _URL = re.compile(r"https?://\S+")

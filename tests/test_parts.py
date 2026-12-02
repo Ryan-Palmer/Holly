@@ -92,7 +92,7 @@ def test_announcements_timers_first(tmp_path, make_holly):
                               "finished": dt.datetime.now().isoformat(timespec="seconds"), "summary": "Coops.",
                               "announced": False})
     first = pending(t, holly.research)
-    assert first.what == "due: pasta" and "The timer 'pasta'" in first.note and not t.items
+    assert first.what == "due: pasta" and "The timer 'pasta'" in first.note and t.items  # held till said
     first.done(False)
     assert t.items and t.items[0]["tries"] == 1  # kept, to try again
     second = pending(t, holly.research)

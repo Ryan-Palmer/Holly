@@ -62,7 +62,9 @@ def test_due_and_put_back(tmp_path):
     t.handle({"action": "set", "label": "ring Mum", "at": "12:05"}, NOW)
     assert not t.due(NOW)
     due = t.due(NOW + dt.timedelta(minutes=5))
-    assert [i["label"] for i in due] == ["ring Mum"] and not t.items
+    # Kept, on disk too, while it's announced, and not due again meanwhile (the code review, 2 December).
+    assert [i["label"] for i in due] == ["ring Mum"] and Timers(tmp_path / "t.json").items
+    assert not t.due(NOW + dt.timedelta(minutes=6))
     # The announcement failed: kept, on disk too, and not due again at once.
     t.put_back(due, NOW + dt.timedelta(minutes=5))
     assert len(t.items) == 1 and Timers(tmp_path / "t.json").items
@@ -75,6 +77,20 @@ def test_due_and_put_back(tmp_path):
     t.put_back(again, NOW + dt.timedelta(minutes=6))
     assert t.items[0]["retry"] == "2026-11-22T12:08:00"
     assert "hasn't been announced" in t.handle({"action": "list"}, NOW + dt.timedelta(minutes=7))
+    # Said: off the list, on disk too.
+    t.said(t.due(NOW + dt.timedelta(minutes=9)))
+    assert not t.items and not Timers(tmp_path / "t.json").items
+
+
+def test_one_due_is_not_lost_if_he_stops_while_announcing_it(tmp_path):
+    t = Timers(tmp_path / "t.json")
+    t.handle({"action": "set", "label": "ring Mum", "at": "12:05"}, NOW)
+    t.due(NOW + dt.timedelta(minutes=5))  # and then he stops, nothing said
+    again = Timers(tmp_path / "t.json").due(NOW + dt.timedelta(minutes=8))
+    assert [i["label"] for i in again] == ["ring Mum"]
+    t.handle({"action": "cancel", "label": "ring Mum"}, NOW + dt.timedelta(minutes=8))
+    t.put_back(again, NOW + dt.timedelta(minutes=8))  # cancelled meanwhile: stays cancelled
+    assert not t.items
 
 
 def test_announcement():

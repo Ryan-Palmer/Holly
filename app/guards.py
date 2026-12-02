@@ -173,7 +173,11 @@ CREW_ASKED = re.compile(r"\b(?:Lister|Rimmer|Kryten|Cat|status|Red Dwarf)\b", re
 # with five to go. He has no clock of his own; the timer tool knows.
 _COUNT = (r"(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|"
           r"thirty|forty|forty-five|sixty|a couple of|a few|about an?|half an)")
-COUNTDOWN = re.compile(r"\b" + _COUNT + r"\s+(?:more\s+)?(?:minutes?|mins?|seconds?|secs?|hours?)\s+"
+# Not a time to do something for: "bake for 20 minutes until golden" was cut from a recipe (the code
+# review, 2 December).
+_FOR_SO_LONG = "".join(rf"(?<!\b{w} )" for w in ("for", "take", "takes", "bake", "cook", "simmer", "boil", "roast",
+                                                  "fry", "rest", "steep", "brew", "leave it", "wait", "another"))
+COUNTDOWN = re.compile(r"\b" + _FOR_SO_LONG + _COUNT + r"\s+(?:more\s+)?(?:minutes?|mins?|seconds?|secs?|hours?)\s+"
                        r"(?:left|to go|remaining|until|till|before)\b|\b(?:left|remaining) on (?:the|that|your) timer\b",
                        re.IGNORECASE)
 
