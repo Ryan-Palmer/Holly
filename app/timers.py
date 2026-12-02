@@ -556,17 +556,22 @@ def narrowed(items: list[dict], crew: str, args: dict, now: datetime.datetime, h
 
 # Where a cancel's own words end: "Cancel Biscuit's groomer reminder, I'll ring them myself on Tuesday" (Tuesday's was
 # cancelled, for a day said of something else: the ninth review).
-_CLAUSE = re.compile(r"[.;!?]\s+|,\s+(?=(?:and\s+)?(?:i|i'll|i'm|i've|we|we'll|we're|he|he's|she|she's|they|they're|it's|"
-                     r"that's|there's)\b)|\s+(?:because|cos|since|as)\s+", re.I)
+_CLAUSE = re.compile(r"[.;!?]\s+|,\s+|\s+[-–—]+\s+|\s+and\s+(?=(?:the|my|her|his|their|that|then|also)\b|\w+'s\b)"
+                     r"|\s+(?:because|cos|since|as)\s+", re.I)
 
 
-def cancel_words(crew: str, label: str) -> str:
-    """The parts of a cancel's line about the reminder: those with a cancelling word, its label's words, or "one",
-    "reminder", "timer"; not a clause about something else ("I'll ring them myself on Tuesday")."""
+def cancel_words(crew: str, label: str, others: set[str] = frozenset()) -> str:
+    """The parts of a cancel's line about the reminder: those with its label's words, or else a cancelling word, "one",
+    "reminder", "timer"; not a clause about something else ("I'll ring them myself on Tuesday"), nor one naming another
+    reminder (`others`: the other set ones' words; "and the Tuesday one for Sam")."""
     words = label_words(label)
-    keep = [c for c in _CLAUSE.split(crew or "")
-            if re.search(r"\b(?:cancel|scrap|delete|remove|drop|clear|get rid|forget|one|ones|reminders?|timers?|alarms?)\b", c, re.I)
-            or words & label_words(c)]
+    keep = []
+    for c in _CLAUSE.split(crew or ""):
+        mine = words & label_words(c)
+        theirs = (label_words(c) & set(others)) - words
+        if mine or (not theirs and re.search(
+                r"\b(?:cancel|scrap|delete|remove|drop|clear|get rid|forget|one|ones|reminders?|timers?|alarms?)\b", c, re.I)):
+            keep.append(c)
     return " ".join(keep) if keep else (crew or "")
 
 
@@ -999,7 +1004,10 @@ class Timers:
         # The same again (moved by the tool, then set by him too): one, not two.
         if any(i["due"] == due.isoformat() and label_words(i["label"]) == label_words(label) for i in self.items):
             return f"Already set: {label}, due {say_when(due, now)}. Nothing new set; don't set it again."
-        self.items.append({"label": label, "due": due.isoformat(), "kind": kind})
+        item = {"label": label, "due": due.isoformat(), "kind": kind}
+        if kind == "timer":
+            item["seconds"] = int(duration.total_seconds())
+        self.items.append(item)
         self._save()
         return (f"Set: {label}, due {say_when(due, now)}. Tell the crew when it's due, exactly as given here, "
                 "in your own words.")
@@ -1537,6 +1545,7 @@ class TimerTool(Tool):
             return ("Not done, nothing cancelled: they asked to move one of several by that name. Check with them which, "
                     "and where to, in a few words; then cancel it and set it.")
         self.acted = why  # which of the three ways beyond his call, if any (tests: the table's invariant)
+        self.cancelled_turn = getattr(turn, "number", None)
         result = self.timers.cancel(gone, now)
         print(f"{DIM}  (timer) {result}{RESET}", flush=True)
         crew = getattr(turn, "user", "") or ""
@@ -1771,7 +1780,27 @@ class TimerTool(Tool):
             # No label, and his day: by that day ("cancel Friday's reminder" as {"day": "Friday"}, a held-out line).
             label = " ".join(str(args.get("label") or args.get("day") or "").split())
             same = self.timers._matching(label) if label else []
-            about = cancel_words(crew, label)
+            others = set().union(*(label_words(i["label"]) for i in self.timers.items if i not in same)) if self.timers.items else set()
+            about = cancel_words(crew, label, others)
+            # Which one their words name, by its label: none of his (the tenth review: "Cancel Sam's call", and he passed
+            # the vet; "ring Jo's mum", and he passed "ring Jo"). Asked, naming both.
+            said_words = label_words(re.sub(r"\b(?:cancel|scrap|delete|remove|drop|clear|get rid of|forget|all|every|everything|"
+                                            r"please|holly|could|can|you|would|that|it|this)\b", " ", about, flags=re.I))
+            covered = [i for i in self.timers.items if (lw := label_words(i["label"])) and lw <= said_words]
+            touched = [i for i in self.timers.items if label_words(i["label"]) & said_words]
+            best = max(covered, key=lambda i: len(label_words(i["label"])), default=None)
+            named_items = ([i for i in covered if label_words(i["label"]) == label_words(best["label"])] if best
+                           else touched if len({i["label"].lower() for i in touched}) == 1 else [])
+            # Or by its length: "the ten minute timer".
+            if not named_items and (length := re.search(r"\b(" + _NUM + r")[\s-]+(?:minutes?|mins?|hours?|hrs?|seconds?|secs?)\s+(?:timer|one)\b",
+                                                         about, re.I)):
+                lasts = parse_duration(length[0].rsplit(" ", 1)[0])
+                named_items = [i for i in self.timers.items if lasts and i.get("seconds") == int(lasts.total_seconds())]
+            if label.lower() != "all" and same and named_items and not any(i in same for i in named_items):
+                listed = "; ".join(f"{i['label']}, due {say_when(datetime.datetime.fromisoformat(i['due']), now)}"
+                                   for i in named_items)
+                return (f"Not done, nothing cancelled: they named {listed}, and you passed {label!r}. Cancel the one they "
+                        "named; if it isn't clear, ask them, in a few words.")
             asked = label_words(label)
             if (same and asked and str(label).lower() != "all" and not any(i["label"].lower() == label.lower() for i in same)
                     and all(label_words(i["label"]) < asked for i in same)):
@@ -1813,6 +1842,17 @@ class TimerTool(Tool):
                         "not on the day they said, and there's none then. Tell them, and ask if they mean that one.")
             if label.lower() == "all":  # all he said; of them, those their words name
                 same = list(self.timers.items)
+                qualifier = said_words - _LABEL_DAYS - {"to", "do", "with", "of", "them", "on", "in", "set", "ones", "things", "stuff",
+                                                        "those", "these", "both", "lot", "i", "need", "don", "t", "want", "s"}
+                if qualifier:
+                    hit = [i for i in same if label_words(i["label"]) & qualifier]
+                    if not hit:
+                        return (f"Not done, nothing cancelled: none set is for {' '.join(sorted(qualifier))!r}. "
+                                + self.timers.handle({"action": "list"}, now))
+                    if len(hit) < len(same):
+                        if len(hit) == 1 or all_of_them(crew) or re.search(r"\b(?:everything|reminders|timers|ones)\b", about, re.I):
+                            return self._cancel(hit, turn)
+                        same = hit
                 # His "all" for their "the reminder", one: asked which, not every one cancelled (the seventh review).
                 if len(same) > 1 and not all_of_them(crew) and not re.search(r"\b(?:reminders|timers|everything)\b", crew, re.I):
                     self.choices = same
@@ -1932,6 +1972,14 @@ class TimerTool(Tool):
         him (naming what they said and what he passed), or a question for them. Never changes his call."""
         if why_not := self._check_event(args, crew, talk, now, turn):
             return why_not
+        if re.search(r"\b(?:move|push|bring|shift|put (?:it|that|the \w+) (?:back|forward)|change it|make it (?:on|for)|"
+                     r"instead)\b", crew, re.I) and (mine := label_words(str(args.get("label") or ""))):
+            old = [i for i in self.timers.items if label_words(i["label"]) == mine]
+            if (old and not getattr(self, "no_move", False)
+                    and not (getattr(turn, "number", None) is not None and getattr(self, "cancelled_turn", None) == turn.number)):
+                listed = "; ".join(f"{i['label']}, due {say_when(datetime.datetime.fromisoformat(i['due']), now)}" for i in old)
+                return (f"Not done, nothing set: {listed} is set already, and they asked to move it. Cancel that one first, "
+                        "then set the new time; if it isn't clear which, ask them.")
         at, duration, day = str(args.get("at") or ""), str(args.get("duration") or ""), str(args.get("day") or "")
         said = said_duration(crew)
         # A time of day and how long, both: told to ask how long before 01:00, he passed "01:00" and "1 hour",

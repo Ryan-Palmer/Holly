@@ -508,9 +508,6 @@ except ImportError:
     import timer_rows_r10_answer, timer_rows_r10_cancel, timer_rows_r10_lookup, timer_rows_r10_phrasing  # noqa: E401
 # Not yet right: taken off as each is fixed.
 R10_PENDING = set("""
-r10c-all-for-jo r10c-all-my-jo r10c-everything-jo r10c-friday-vet-and-sam r10c-june-8th r10c-label-not-theirs
-r10c-label-not-theirs-jo r10c-longer-label r10c-move-it-tuesday r10c-passing-day-dash r10c-passing-day-other-label
-r10c-passing-time r10c-push-back-hour r10c-shorter-label r10c-shorter-label-vet r10c-ten-minute-timer
 r10l-an-hour-before-bed r10l-crew-said-time-before-his-start r10l-fifteen-before-sams-match-film-talk
 r10l-half-hour-before-dinner r10l-hour-before-it-ends r10l-hour-or-so-before-start
 r10l-match-kickoff-whistle-hour-before r10l-panto-hour-before-alone r10l-ringwalk-only-friday-date
