@@ -320,6 +320,14 @@ def test_how_long_before_is_asked_and_the_answer_sets_it_that_early(tmp_path):
     out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": day, "label": "the boxing"},
                                SimpleNamespace(user="Half an hour before.", number=3, talk=lambda: talk)))
     assert [i["due"] for i in tool.timers.items] == [f"{sat.isoformat()}T00:30:00"], out
+    # Passed as half an hour from now, it's refused; and a list when they asked to be reminded says so.
+    tool = TimerTool(Timers(tmp_path / "t3.json"))
+    out = asyncio.run(tool.run({"action": "set", "duration": "30 minutes", "label": "the boxing"},
+                               SimpleNamespace(user="Half an hour before.", number=3, talk=lambda: talk)))
+    assert out.startswith("Not done, nothing set") and not tool.timers.items
+    out = asyncio.run(tool.run({"action": "list"}, SimpleNamespace(user="Could you remind me about it?", number=3,
+                                                                   talk=lambda: talk)))
+    assert "set it" in out
 
 
 def test_his_weekday_alone_takes_the_date_the_talk_gave():

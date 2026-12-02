@@ -981,7 +981,19 @@ class TimerTool(Tool):
             return self._ask("how long before", f"Not done, nothing set: {args['at']} is when it starts, by what "
                                                 "you found. Ask them how long before they want reminding, in a few "
                                                 "words; then set it.", args, turn)
+        action = str(args.get("action") or "").lower()
+        # "Half an hour before" is before something, not from now: passed as a duration, a timer went
+        # off in half an hour, not before the boxing (2 December).
+        if (action == "set" and not settled and args.get("duration") and not args.get("at")
+                and _BEFORE_IT.search(turn.user or "")):
+            return ("Not done, nothing set: they said how long BEFORE something, not from now. Set 'at' the "
+                    "time it starts, if the talk says (the tool takes it that much earlier), or ask them when it is.")
         result = self.timers.handle(args)
+        # Asked to be reminded, he listed the timers instead, and then asked what for (2 December).
+        if action == "list" and not settled and re.search(r"\bremind me\b(?! (?:what|who|where|how|why|which))",
+                                                          turn.user or "", re.I):
+            result += (" They asked you to remind them of something: set it. If the talk says when it is, "
+                       "set 'at' that time; if not, ask them when.")
         print(f"{DIM}  (timer{', answered' if settled else ''}) {result.split('. Tell the crew')[0]}{RESET}",
               flush=True)
         return result

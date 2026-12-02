@@ -292,7 +292,7 @@ def test_a_claim_while_a_tool_waits_on_the_crew():
         return g.unsaid(s, "Could you close all the tabs for me?", stray=set(), researched=False, can_research=False,
                         answering_choice=False, said_no=True, waiting=waiting)
 
-    for s in ["I've cleared them.", "All gone.", "I've wiped the slate clean.", "They're gone.", "Sorted."]:
+    for s in ["I've cleared them.", "All gone.", "I've wiped the slate clean.", "They're gone.", "Sorted.", "All closed."]:
         assert why(s) == g.CLAIM_CUT, s
     for s in ["Shall I close all the tabs?", "They're not gone yet.", "Right."]:
         assert why(s) is None, s
