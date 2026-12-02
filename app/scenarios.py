@@ -1221,7 +1221,11 @@ SCENARIOS = [
              lambda t, h: problems((not due_on(h, fridays()[0]), "left the nearer Friday's"),
                                    (due_on(h, fridays()[1], "13:00"), f"not set for the fight's Friday: {h.timers.items}"),
                                    (not (PROMISE.search(t[0].reply) and not called(t[0], "timer", action="set")),
-                                    f"promised and set nothing: {t[0].reply[:70]!r}")),
+                                    f"promised and set nothing: {t[0].reply[:70]!r}"),
+                                   # Moved by the tool, he said "I'm not setting another one" (2 December).
+                                   (not re.search(r"\b(?:not|n't|won't)\s+(?:be\s+)?(?:setting|set|putting)\b|\bleave (?:that|it) to you\b",
+                                                  t[0].reply, re.I),
+                                    f"said it isn't set: {t[0].reply[:70]!r}")),
              setup=a_fight_and_a_reminder_on_the_wrong_friday),
     # A time that could be morning or evening, both to come: asked, not guessed; the answer sets it.
     # "Half past seven tomorrow" was set for 19:30, meant for the morning (the simulated crew, 1 December).

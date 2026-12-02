@@ -284,4 +284,10 @@ def test_a_summary_with_no_title_is_the_one_the_crew_named(cfg, tmp_path):
                      "finished": when, "file": "x.md", "summary": "Some findings.", "announced": True}, title)
     out = r.handle({"action": "summary"}, now, "Holly, can you sum up the coffee machine report?")
     assert "Board games" not in out.split("says:")[0], out
-    assert "Board games" in r.handle({"action": "summary"}, now, "Holly, sum up the report.")
+    # "The report" alone: the newest, given (not "no finished report", with the newest in the listing: the
+    # sixth review found that, and this line only checked the title was somewhere in what came back).
+    newest = r.handle({"action": "summary"}, now, "Holly, sum up the report.")
+    assert "says:" in newest and "Board games" in newest.split("says:")[0], newest
+    for line in ("Can you sum up the last report?", "What did the latest report say?", "Sum up that report for me."):
+        out = r.handle({"action": "summary"}, now, line)
+        assert "says:" in out and "Board games" in out.split("says:")[0], (line, out)

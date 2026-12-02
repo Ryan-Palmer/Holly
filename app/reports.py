@@ -31,7 +31,11 @@ from .persona import _DAY_WORDS
 # Words that don't say which report: "the report on heat pumps" is "heat pumps".
 REPORT_NOISE = {"the", "a", "an", "on", "about", "of", "for", "my", "that", "this", "one", "report", "reports",
                 "research", "summary", "open", "show", "me", "it", "you", "did", "do", "into", "read", "found",
-                "asked", "wrote", "written", "finished", "got", "gave", "made", "from"}
+                "asked", "wrote", "written", "finished", "got", "gave", "made", "from",
+                # Asking for one, not saying which: "Holly, sum up the report", "what did the latest one say?"
+                # read "sum" and "latest" as its subject, and found none (the sixth review, 2 December).
+                "sum", "summarise", "summarize", "gist", "say", "says", "said", "tell", "give", "holly", "please",
+                "last", "latest", "newest", "recent", "new"}
 # The best is taken as the one meant only if it scores SURE and the next best under MARGIN of it:
 # "Strength Training for Longevity" at 10.9 beat "Beginner running plans" for "getting fit", and
 # by a score alone, the wrong one would have been read. Short of that, Holly gets a shortlist,

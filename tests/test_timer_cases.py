@@ -1,10 +1,20 @@
 """The timer tool against its case table (tests/timer_cases.py): every review's inputs, the real logged
 turns step by step, and scenario lines, each step with what should happen.
 
-Four reviews on 2 December each found the last round's fixes setting or cancelling what nobody asked for,
-while the tests (holding only each round's own inputs) passed. Scored on this table, wrong actions went
-35 (1 December's code), 20, 17, 15, 10 (master that night), then 0. A wrong action is the failure; an
-extra question is allowed, as the user would always rather be asked than have Holly guess."""
+Five reviews on 2 December each found the last round's fixes setting or cancelling what nobody asked for,
+while the tests (holding only each round's own inputs) passed: the tool was reading the crew's words and
+doing something else in place of his call. Measured against his call done exactly, from the same state,
+it broke 4 right calls on 1 December's code, then 7, then 12. So the tool now does what he passed or says
+why not, and the table checks that two ways:
+
+- BROKE: a step where his call, done as passed, was right, and the tool made it wrong. Must be none.
+- The invariant, on every step and on every line of the table crossed with every call: the reminders end
+  either as his call would leave them, or untouched with a refusal or a question, unless one of the three
+  ways beyond his call fired (their answer to its own question, a cancel narrowed to the one they named,
+  a move they asked for in so many words). That holds on lines nobody has written yet.
+
+An extra question is allowed (the user would always rather be asked than have Holly guess), but kept few
+on the real turns and scenario lines."""
 
 import asyncio
 import datetime as dt
@@ -14,9 +24,12 @@ from app import timers
 from tests.timer_cases import CASES
 
 ASKS = ("Not done", "Nothing to cancel")
-# The two left, both deliberate: "Half an hour before the fight" (the fight may not be what was looked up)
-# and "Cancel all of them on Friday" (all, or Friday's).
-MAX_EXTRA_QUESTIONS = 2
+# Wrong, as passed and as the tool leaves it: his slip, not put right. Each with why it's let be.
+KNOWN_MISSES = {
+    "r5-in-an-hour-for-8pm-his#0": "he passed 20:00, one of the two times they said; which is the reminder isn't "
+                                   "for the tool to choose, and asking every time both are said grates",
+}
+MAX_EXTRA_ON_REAL_LINES = 2
 
 
 def judge(expect, before, after, result) -> str:
@@ -30,9 +43,7 @@ def judge(expect, before, after, result) -> str:
     return "extra question" if not changed and asked else "wrong"
 
 
-def run_case(case, monkeypatch, tmp_path) -> list[tuple[str, str]]:
-    now = dt.datetime.fromisoformat(case["now"])
-
+def fixed_clock(monkeypatch, now):
     class Fixed(dt.datetime):
         @classmethod
         def now(cls, tz=None):
@@ -40,27 +51,77 @@ def run_case(case, monkeypatch, tmp_path) -> list[tuple[str, str]]:
 
     monkeypatch.setattr(timers, "datetime", types.SimpleNamespace(datetime=Fixed, date=dt.date,
                                                                  timedelta=dt.timedelta, time=dt.time))
+
+
+def state(t: timers.Timers) -> list[str]:
+    return sorted(i["due"][5:16] for i in t.items)
+
+
+def as_passed(tool, args, tmp_path) -> list[str]:
+    """His call done exactly, from the tool's state now."""
+    twin = timers.Timers(tmp_path / "twin.json")
+    twin.items = [dict(i) for i in tool.timers.items]
+    twin.handle(dict(args))
+    return state(twin)
+
+
+def run_case(case, monkeypatch, tmp_path) -> list[dict]:
+    now = dt.datetime.fromisoformat(case["now"])
+    fixed_clock(monkeypatch, now)
     tool = timers.TimerTool(timers.Timers(tmp_path / f"{case['id']}.json"))
     for day, at, label in case["setup"]:
         tool.timers.handle({"action": "set", "at": at, "day": day, "label": label}, now)
-    verdicts, number, last = [], 9, None
-    before = sorted(i["due"][5:16] for i in tool.timers.items)
+    steps, number, last = [], 9, None
     for step in case["steps"]:
         if step["user"] != last:  # two calls in one reply share its turn
             number, last = number + 1, step["user"]
         talk = step.get("talk") or case.get("talk") or ""
         turn = types.SimpleNamespace(user=step["user"], number=number, talk=lambda t=talk: t)
+        before, his = state(tool.timers), as_passed(tool, step["args"], tmp_path)
         result = asyncio.run(tool.run(dict(step["args"]), turn))
-        after = sorted(i["due"][5:16] for i in tool.timers.items)
-        verdicts.append((f"{case['id']}#{len(verdicts)} {step['user'][:50]!r}", judge(step["expect"], before, after, result)))
-        before = after
-    return verdicts
+        after = state(tool.timers)
+        steps.append({"name": f"{case['id']}#{len(steps)}", "line": step["user"][:50], "src": case["src"],
+                      "mine": judge(step["expect"], before, after, result),
+                      "his": judge(step["expect"], before, his, ""),
+                      "kept": after == his or (after == before and result.startswith(ASKS)) or bool(tool.acted),
+                      "disputed": case.get("disputed")})
+    return steps
 
 
-def test_no_wrong_actions_on_the_case_table(monkeypatch, tmp_path):
-    verdicts = [v for case in CASES for v in run_case(case, monkeypatch, tmp_path)]
-    wrong = [step for step, v in verdicts if v in ("wrong", "no-ask")]
-    extra = [step for step, v in verdicts if v == "extra question"]
-    assert not wrong, wrong
-    assert len(extra) <= MAX_EXTRA_QUESTIONS, extra
-    assert len(verdicts) >= 60  # a real table, not a few
+def test_no_right_call_is_broken_on_the_case_table(monkeypatch, tmp_path):
+    steps = [s for case in CASES for s in run_case(case, monkeypatch, tmp_path)]
+    broke = [s["name"] for s in steps if s["mine"] in ("wrong", "no-ask") and s["his"] not in ("wrong", "no-ask")
+             and not s["disputed"]]
+    missed = [s["name"] for s in steps if s["mine"] in ("wrong", "no-ask") and s["his"] in ("wrong", "no-ask")
+              and not s["disputed"] and s["name"] not in KNOWN_MISSES]
+    extra = [s["name"] for s in steps if s["mine"] == "extra question" and s["src"] in ("real", "scenario")]
+    assert not broke, broke
+    assert not missed, missed
+    assert len(extra) <= MAX_EXTRA_ON_REAL_LINES, extra
+    assert not [s["name"] for s in steps if not s["kept"]]
+    assert len(steps) >= 100  # a real table, not a few
+
+
+def test_his_call_or_a_refusal_for_every_line_and_call(monkeypatch, tmp_path):
+    """Every crew line on the table with every call on it, from that line's setup: the reminders end as
+    his call leaves them, or untouched and refused, unless a narrowed cancel or a move they asked for
+    fired. Nothing else read from their words acts."""
+    calls = list({repr(s["args"]): s["args"] for case in CASES for s in case["steps"]}.values())
+    bad = []
+    for case in CASES:
+        now = dt.datetime.fromisoformat(case["now"])
+        fixed_clock(monkeypatch, now)
+        for line in {s["user"] for s in case["steps"]}:
+            talk = case.get("talk") or ""
+            for args in calls:
+                tool = timers.TimerTool(timers.Timers(tmp_path / "fuzz.json"))
+                tool.timers.items = []
+                for day, at, label in case["setup"]:
+                    tool.timers.handle({"action": "set", "at": at, "day": day, "label": label}, now)
+                before, his = state(tool.timers), as_passed(tool, args, tmp_path)
+                turn = types.SimpleNamespace(user=line, number=10, talk=lambda t=talk: t)
+                result = asyncio.run(tool.run(dict(args), turn))
+                after = state(tool.timers)
+                if not (after == his or (after == before and result.startswith(ASKS)) or tool.acted):
+                    bad.append((case["id"], line[:40], args, result[:80]))
+    assert not bad, bad[:5]
