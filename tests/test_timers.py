@@ -320,14 +320,31 @@ def test_how_long_before_is_asked_and_the_answer_sets_it_that_early(tmp_path):
     out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": day, "label": "the boxing"},
                                SimpleNamespace(user="Half an hour before.", number=3, talk=lambda: talk)))
     assert [i["due"] for i in tool.timers.items] == [f"{sat.isoformat()}T00:30:00"], out
-    # Passed as half an hour from now, it's refused; and a list when they asked to be reminded says so.
-    tool = TimerTool(Timers(tmp_path / "t3.json"))
-    out = asyncio.run(tool.run({"action": "set", "duration": "30 minutes", "label": "the boxing"},
-                               SimpleNamespace(user="Half an hour before.", number=3, talk=lambda: talk)))
-    assert out.startswith("Not done, nothing set") and not tool.timers.items
+    # Passed as half an hour from now, or with no time, or his own sum: the fight's time from the talk,
+    # less half an hour (2 December: he listed, asked when, then set half an hour from now).
+    for i, args in enumerate(({"action": "set", "duration": "30 minutes", "label": "the boxing"},
+                              {"action": "set", "label": "the boxing"},
+                              {"action": "set", "at": "16:53", "label": "the boxing"})):
+        tool = TimerTool(Timers(tmp_path / f"e{i}.json"))
+        out = asyncio.run(tool.run(args, SimpleNamespace(user="Half an hour before.", number=3, talk=lambda: talk)))
+        assert [i["due"] for i in tool.timers.items] == [f"{sat.isoformat()}T00:30:00"], out
+    # Asked to remind them about it, he listed the timers: asked how long before, the time from the talk.
+    tool = TimerTool(Timers(tmp_path / "e9.json"))
     out = asyncio.run(tool.run({"action": "list"}, SimpleNamespace(user="Could you remind me about it?", number=3,
                                                                    talk=lambda: talk)))
-    assert "set it" in out
+    assert out.startswith("Not done, nothing set: by what you found, it's at 01:00") and tool.waiting == "how long before"
+    guess = TimerTool(Timers(tmp_path / "e8.json"))  # a duration of his own: asked all the same
+    out = asyncio.run(guess.run({"action": "set", "day": "Friday", "duration": "2 weeks", "label": "the boxing"},
+                                SimpleNamespace(user="Could you remind me about it?", number=3, talk=lambda: talk)))
+    assert out.startswith("Not done, nothing set: by what you found") and not guess.timers.items
+    out = asyncio.run(tool.run({"action": "set", "duration": "30 minutes", "label": "the boxing"},
+                               SimpleNamespace(user="Half an hour before.", number=4, talk=lambda: talk)))
+    assert [(i["due"], i["label"]) for i in tool.timers.items] == [(f"{sat.isoformat()}T00:30:00", "the boxing")], out
+    # Not when they name something else, or another lookup gave a time too.
+    tool = TimerTool(Timers(tmp_path / "e10.json"))
+    out = asyncio.run(tool.run({"action": "set", "duration": "30 minutes", "label": "leaving"},
+                               SimpleNamespace(user="Half an hour before I leave.", number=3, talk=lambda: talk)))
+    assert not tool.timers.items or tool.timers.items[0]["due"][:10] != sat.isoformat(), out
 
 
 def test_his_weekday_alone_takes_the_date_the_talk_gave():
@@ -588,3 +605,44 @@ def test_the_second_reviews_cancels_dates_and_times(tmp_path, monkeypatch):
     tool.part = "evening"
     assert [tool._at_time(a) for a in ("nine thirty five", "6 or 7", "Seven thirty.")] == [None, None, "19:30"]
     assert not timers._BEFORE_IT.search("Remind me about it. I said earlier it's a 3 hour drive")
+
+
+def test_a_weekday_and_a_date_that_disagree_arent_set(tmp_path, monkeypatch):
+    """He passed "Saturday 13 December" for the fight's Saturday, the 12th (2 December): a Sunday. Not
+    set on either guess; and asked how long before, the lookup's own date is kept, not his."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool
+
+    pin_clock(monkeypatch, dt.datetime(2026, 12, 2, 15, 0))
+    tool = TimerTool(timers.Timers(tmp_path / "t.json"))
+    out = asyncio.run(tool.run({"action": "set", "at": "09:00", "day": "Saturday 13 December", "label": "Jo"},
+                               SimpleNamespace(user="Remind me to ring Jo.", number=1, talk=lambda: "")))
+    assert out.startswith("Not done, nothing set: 13 December is a Sunday") and not tool.timers.items
+    talk = "search: The ring walks are expected at 1am GMT on Saturday, December 12."
+    out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": "Saturday 13 December", "label": "boxing"},
+                               SimpleNamespace(user="Could you remind me about it?", number=2, talk=lambda: talk)))
+    assert tool.waiting == "how long before" and tool.pending["day"] == "12 December", out
+
+
+def test_the_friday_the_fight_is_on_is_the_talks_friday(tmp_path, monkeypatch):
+    """"I wanted it on the Friday the fight is on": the Friday the talk dated, not asked which (2 December:
+    "Which Friday? The 4th or the 11th?", 1 in 5)."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool
+
+    pin_clock(monkeypatch, dt.datetime(2026, 12, 2, 15, 0))
+    talk = "search: Tyson Fury and Anthony Joshua will fight on Friday, December 11, 2026, in Cardiff."
+    tool = TimerTool(timers.Timers(tmp_path / "t.json"))
+    out = asyncio.run(tool.run({"action": "set", "at": "13:00", "day": "Friday", "label": "the boxing"},
+                               SimpleNamespace(user="No, not that Friday. I wanted it on the Friday the fight is on.",
+                                               number=1, talk=lambda: talk)))
+    assert [i["due"] for i in tool.timers.items] == ["2026-12-11T13:00:00"], out
+    tool = TimerTool(timers.Timers(tmp_path / "t2.json"))  # without it, still asked
+    out = asyncio.run(tool.run({"action": "set", "at": "13:00", "day": "Friday", "label": "snacks"},
+                               SimpleNamespace(user="Remind me on Friday to get the snacks in.", number=1,
+                                               talk=lambda: talk)))
+    assert out.startswith("Not done: 'Friday' could be")

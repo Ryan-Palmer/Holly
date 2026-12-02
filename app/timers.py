@@ -402,6 +402,10 @@ def narrowed(items: list[dict], crew: str, args: dict, now: datetime.datetime) -
 # "Half an hour before", "ten minutes early": how long before the thing they want reminding.
 _BEFORE_IT = re.compile(r"\b(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s+(?:before|beforehand|early|earlier|ahead)\b",
                         re.I)
+# "The Friday the fight is on", "the Friday it's on": the day the thing talked of is on. Asked "which
+# Friday, the 4th or the 11th?" after it, 1 in 5 (2 December).
+_THE_DAY_IT_IS_ON = re.compile(r"\bthe (?:" + "|".join(_WEEKDAYS) + r") (?:that |when )?(?:it|the \w+|they)(?:'s| is| are)"
+                               r" (?:on|happening|being held)\b", re.I)
 # "Remind me then", "when it starts": the time they want is the event's own.
 _AT_THE_START = re.compile(r"\b(?:then|on the dot|at the (?:start|time)|when it (?:starts|begins|opens|kicks off)|"
                            r"that's fine|that's right|just then|at that time)\b", re.I)
@@ -451,6 +455,53 @@ def other_dates(day: str, talk: str, now: datetime.datetime) -> list[datetime.da
                 found.append(date)
                 break
     return found
+
+
+def talk_event(talk: str, now: datetime.datetime) -> tuple[str, str] | None:
+    """When the thing just looked up is, if a lookup in the talk gave one time for it: ("01:00", "12
+    December") from "ring walks at 1am GMT on Saturday, December 12", its date the one nearest the time
+    in that line ("" if none). None if no lookup gave a time, or they gave more than one: asked to
+    remind them about it, he listed the timers, asked when, and set half an hour from now (2 December)."""
+    found = set()
+    for line in (talk or "").splitlines():
+        who, _, text = line.partition(": ")
+        if who in ("crew", "holly", "timer", "clock"):
+            continue
+        dates = []
+        for m in _DATED_DAY.finditer(text):
+            dates.append((m.start(), f"{int(m[2] or m[5])} {(m[3] or m[4]).title()}"))
+        for m in _DATE.finditer(text):
+            if not any(a == m.start() or a < m.start() < a + 30 for a, _ in dates):
+                d, mo = date_of(m)
+                dates.append((m.start(), f"{d} {MONTHS[mo - 1].title()}"))
+        for m in CLOCK_TIME.finditer(text):
+            options, _exact = minutes(m[0])
+            if len(options) != 1:  # "7 o'clock": morning or evening, it can't say
+                return None
+            at = f"{next(iter(options)) // 60:02d}:{next(iter(options)) % 60:02d}"
+            day = min(dates, key=lambda d: abs(d[0] - m.start()))[1] if dates else ""
+            found.add((at, day))
+    return found.pop() if len(found) == 1 else None
+
+
+# "Half an hour before.", "ten minutes before it starts": how long before the thing itself, nothing else
+# named. Not "half an hour before I leave".
+_LEAD_ALONE = re.compile(r"^\W*(?:(?:oh|um|er|so|right|ok|okay|yes|yeah)\W+)?(?:about\s+|maybe\s+)?(.+?)\s+"
+                         r"(?:before|beforehand|early|earlier|ahead)(?:\s+(?:it|that|then|it starts|the start|hand|"
+                         r"it begins|it's on|they start))?(?:\W+(?:please|thanks|holly))*\W*$", re.I)
+# "Remind me about it", "can you remind me of that", "remind me when it's on": the thing just talked of.
+_REMIND_OF_IT = re.compile(r"\bremind (?:me|us)\s+(?:about |of )?(?:it|that|this)\b|\bremind (?:me|us)\s+when it'?s on\b",
+                           re.I)
+
+
+def lead_alone(crew: str) -> datetime.timedelta | None:
+    """How long before, if that's all the crew said ("Half an hour before.")."""
+    m = _LEAD_ALONE.match(crew or "")
+    if not m:
+        return None
+    words = re.sub(r"\b(" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r")\b",
+                   lambda w: str(_WORD_NUMBERS[w[1].lower()]), m[1], flags=re.I)
+    return parse_duration(words)
 
 
 def parse_when(at: str, day_text: str, now: datetime.datetime) -> datetime.datetime | None:
@@ -875,6 +926,8 @@ class TimerTool(Tool):
                 chosen = dict(self.pending, day=day) if day else None
             elif self.waiting == "how long before":
                 chosen = self._before(turn.user)
+                if chosen is not None and not chosen.get("label"):  # asked from a list: his label now
+                    chosen["label"] = args.get("label") or "the reminder"
             elif self.waiting == "what time":
                 at = self._at_time(turn.user)
                 chosen = dict(self.pending, at=at) if at else None
@@ -919,6 +972,33 @@ class TimerTool(Tool):
                 return self._ask("which one", f"Not done, nothing cancelled: {len(pick)} are set by that name: {named}. "
                                               "Ask them which, or whether all of them, in a few words; then cancel it.",
                                  args, turn)
+        # The thing just looked up, and when it is, read from the talk, not left to him: asked to remind
+        # them about the boxing, he listed the timers, asked when, then set "Half an hour before." for half
+        # an hour from now, or for nothing, 2 runs in 6 (2 December).
+        action = str(args.get("action") or "").lower()
+        if not settled and action in ("set", "list") and not said_time(turn.user) and not said_duration(turn.user):
+            talk = getattr(turn, "talk", lambda: "")()
+            event = talk_event(talk, now)
+            lead = lead_alone(turn.user)
+            his = (parse_when(str(args["at"]), str(args.get("day") or ""), now)
+                   if action == "set" and args.get("at") else None)
+            if event and lead and (his is None or not lookup_time(str(args["at"]), "", talk)):
+                # Theirs is how long before it: the event's time less that, whatever he made of it.
+                due = parse_when(event[0], event[1], now)
+                if due:
+                    due -= lead
+                    print(f"{DIM}  (timer: {turn.user.strip()!r}, of {event[0]} {event[1]} from the talk){RESET}",
+                          flush=True)
+                    args = {"action": "set", "at": f"{due:%H:%M}", "day": f"{due.day} {due:%B}",
+                            "label": args.get("label") or "the reminder"}
+                    settled = "how long before"
+            elif event and _REMIND_OF_IT.search(turn.user or "") and not (his and lookup_time(str(args["at"]), "", talk)):
+                # About it, and they gave no time nor how long: when it is, from the talk; how long before,
+                # asked. Whatever he passed is his guess ("2 weeks" for a fight in nine days).
+                pending = {"action": "set", "at": event[0], "day": event[1], "label": args.get("label") or ""}
+                return self._ask("how long before", f"Not done, nothing set: by what you found, it's at {event[0]}"
+                                 + (f" on {event[1]}" if event[1] else "") + ". Ask them how long before they want "
+                                 "reminding, in a few words; then set it.", pending, turn)
         # A time of day and how long, both: told to ask how long before 01:00, he passed "01:00" and "1
         # hour", meaning an hour before, and a timer went for an hour from now (1 December). Not guessed.
         if not settled and str(args.get("action") or "").lower() == "set" and args.get("at") and args.get("duration"):
@@ -961,10 +1041,14 @@ class TimerTool(Tool):
         # Friday ("Friday, December 11"). Asked, not the nearer one guessed (unsure_day).
         if (str(args.get("action") or "").lower() == "set" and args.get("day") and settled != "which day"
                 and (days := unsure_day(args, turn.user, talk, now))):
-            self.days = [d.isoformat() for d in days]
-            named = " or ".join(f"{d:%A} {d.day} {d:%B}" for d in days)
-            return self._ask("which day", f"Not done: '{args['day']}' could be {named}. Ask them which, in a few "
-                                          "words; then set it.", args, turn)
+            # "The Friday the fight is on", "the Friday it's on": the one the talk dated, said so.
+            if _THE_DAY_IT_IS_ON.search(turn.user or ""):
+                args = dict(args, day=f"{days[-1].day} {days[-1]:%B}")
+            else:
+                self.days = [d.isoformat() for d in days]
+                named = " or ".join(f"{d:%A} {d.day} {d:%B}" for d in days)
+                return self._ask("which day", f"Not done: '{args['day']}' could be {named}. Ask them which, in a few "
+                                              "words; then set it.", args, turn)
         # How long before, said, and his time the one a lookup gave: moved that much earlier. Not asked
         # first (he'd listed the timers instead), "Half an hour before." was set for the fight's own
         # start, 01:00 (2 December).
@@ -978,6 +1062,9 @@ class TimerTool(Tool):
                 args, settled = moved, "how long before"
         # A time a lookup gave, and none of theirs: when the thing starts, not when they want reminding.
         if setting and settled in ("", "which day") and lookup_time(str(args["at"]), turn.user, talk):
+            # On the day the lookup gave, not his: he passed "Saturday 13 December" for the 12th (2 December).
+            if (event := talk_event(talk, now)) and event[1] and minutes(event[0])[0] & minutes(str(args["at"]))[0]:
+                args = dict(args, day=event[1])
             return self._ask("how long before", f"Not done, nothing set: {args['at']} is when it starts, by what "
                                                 "you found. Ask them how long before they want reminding, in a few "
                                                 "words; then set it.", args, turn)
@@ -988,6 +1075,13 @@ class TimerTool(Tool):
                 and _BEFORE_IT.search(turn.user or "")):
             return ("Not done, nothing set: they said how long BEFORE something, not from now. Set 'at' the "
                     "time it starts, if the talk says (the tool takes it that much earlier), or ask them when it is.")
+        # A weekday and a date that disagree ("Saturday 13 December", a Sunday): not set on either guess.
+        day_text = str(args.get("day") or "")
+        if action == "set" and (wd := _DAY_WORD.search(day_text)) and _DATE.search(day_text) and (
+                due := parse_when(str(args.get("at") or "12:00"), day_text, now)) and \
+                _WEEKDAYS[due.weekday()] != wd[1].lower():
+            return (f"Not done, nothing set: {due.day} {due:%B} is a {due:%A}, not a {wd[1].title()}. Check the date "
+                    "they mean (or what you found says), and set it again.")
         result = self.timers.handle(args)
         # Asked to be reminded, he listed the timers instead, and then asked what for (2 December).
         if action == "list" and not settled and re.search(r"\bremind me\b(?! (?:what|who|where|how|why|which))",
