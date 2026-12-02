@@ -35,7 +35,7 @@ const chrome = {
 };
 const ctx = vm.createContext({chrome, WebSocket: FakeSocket, importScripts: noop, console,
   fetch: () => new Promise(noop), hollyFilter: noop, hollyConfirm: noop, setTimeout: noop, setInterval: noop, clearInterval: noop,
-  URL, JSON, Promise, Error, String, Math, Date});
+  URL, JSON, Promise, Error, String, Math, Date, crypto: globalThis.crypto, TextEncoder});
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), ctx);
 (async () => {
   await new Promise(r => setImmediate(r));          // the connect() the script makes as it loads
