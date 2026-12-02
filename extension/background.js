@@ -198,9 +198,12 @@ async function hollyTab() {
   return null;
 }
 
-async function needTab() {
+// `leaving`: back, close tab, close all, which take him off the page, so they're allowed on one he
+// mustn't use (the code review, 2 December: a tab taken onto the home network was stuck there).
+async function needTab(leaving = false) {
   const tab = await hollyTab();
   if (!tab) throw new Error("there's no page open yet");
+  if (leaving) return tab;
   await guardSite(tab.url || '');
   // Where the tab is now, too: a link or a redirect may have taken it onto the home network.
   if (/^https?:/.test(tab.url || '')) guardAddress(tab.url);
@@ -491,7 +494,7 @@ const OPS = {
   },
 
   async back() {
-    const tab = await needTab();
+    const tab = await needTab(true);
     await chrome.tabs.goBack(tab.id);
     await loaded(tab.id);
   },
@@ -512,7 +515,7 @@ const OPS = {
 
   // Closes all his tabs: every one in his group, or his one tab if it isn't in one.
   async closeAllTabs() {
-    const tab = await needTab();
+    const tab = await needTab(true);
     const ids = tab.groupId > -1 ? (await chrome.tabs.query({groupId: tab.groupId})).map(t => t.id) : [tab.id];
     await chrome.tabs.remove(ids);
     await chrome.storage.session.remove('tabId');
@@ -521,7 +524,7 @@ const OPS = {
 
   // Closes his tab; the next one left in his group, if any, becomes his.
   async closeTab() {
-    const tab = await needTab();
+    const tab = await needTab(true);
     const others = tab.groupId > -1 ? (await chrome.tabs.query({groupId: tab.groupId})).filter(t => t.id !== tab.id) : [];
     await chrome.tabs.remove(tab.id);
     if (others.length) {

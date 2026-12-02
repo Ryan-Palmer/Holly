@@ -447,10 +447,19 @@ def not_a_website(url: str) -> str | None:
     router's settings, and anything at all after "OPEN" was gone to (the code review, 2 December)."""
     import ipaddress
 
-    parsed = urlparse(url if "://" in url else "https://" + url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+    import unicodedata
+    from urllib.parse import unquote
+
+    # "http://[oops]/" raised, and one such link on a page stopped everything on it (the code review).
+    try:
+        parsed = urlparse(url if "://" in url else "https://" + url)
+        hostname = parsed.hostname
+    except ValueError:
         return "OPEN needs a web address, like www.example.com"
-    host = parsed.hostname.lower().rstrip(".")
+    if parsed.scheme not in ("http", "https") or not hostname:
+        return "OPEN needs a web address, like www.example.com"
+    # As a browser reads it: "127.0.0.1%2e" and full-width digits are 127.0.0.1 (the code review).
+    host = unicodedata.normalize("NFKC", unquote(hostname)).lower().rstrip(".")
     # As a browser reads an address: "127.1", "0x7f.0.0.1" and "0177.0.0.1" are all 127.0.0.1 to
     # Chrome (the code review, 2 December: they got through here).
     if re.fullmatch(r"[0-9a-fx.]+", host) and re.search(r"\d", host):

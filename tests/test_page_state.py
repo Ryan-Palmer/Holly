@@ -80,8 +80,12 @@ globalThis.document = {getElementById: () => null};
 """ + funcs + r"""
 const pay = mk('INPUT', {type: 'submit', 'aria-label': 'Close'}, {type: 'submit', value: 'Pay now'});
 const btn = mk('BUTTON', {role: 'link'}, {innerText: 'Give £5'});
-console.log(JSON.stringify([nameOf(pay), textOf(pay, nameOf(pay)), kindOf(pay), kindOf(btn)]));
+const img = mk('INPUT', {type: 'image', alt: 'Pay now', 'aria-label': 'Close'}, {type: 'image'});
+const pic = mk('BUTTON', {'aria-label': 'Close'}, {querySelector: () => ({alt: 'Pay now'})});
+console.log(JSON.stringify([nameOf(pay), textOf(pay, nameOf(pay)), kindOf(pay), kindOf(btn),
+                            textOf(img, nameOf(img)), textOf(pic, nameOf(pic))]));
 """
     out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
-    assert json.loads(out.stdout) == ["Close", {"text": "Pay now"}, "button", "button"]
+    assert json.loads(out.stdout) == ["Close", {"text": "Pay now"}, "button", "button",
+                                      {"text": "Pay now"}, {"text": "Pay now"}]  # and image buttons (review 2)

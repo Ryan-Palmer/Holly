@@ -392,8 +392,11 @@ def test_their_day_beats_his_and_a_part_of_the_day_is_kept(tmp_path):
     assert their_day({"at": "09:00", "day": "Friday"}, "Remind me on Tuesday, December 8.", wed) == "Tuesday"
     # A bare weekday names the day, not the week: his later Friday stands (the fight's, 2 December).
     fight = "No, not that Friday. Cancel it: I wanted it on the Friday the fight is on."
-    assert their_day({"at": "13:00", "day": "Friday 11 December"}, fight, wed) is None
-    assert their_day({"at": "13:00", "day": "Saturday 12 December"}, fight, wed) == "Friday"
+    dated = "search: Joshua and Fury fight on Friday, December 11, in Cardiff."
+    assert their_day({"at": "13:00", "day": "Friday 11 December"}, fight, wed, dated) is None
+    assert their_day({"at": "13:00", "day": "Saturday 12 December"}, fight, wed, dated) == "Friday"
+    # Nothing in the talk dating it: next week's Friday for "Friday" is a week late (the code review).
+    assert their_day({"at": "18:00", "day": "11 December"}, "Remind me on Friday at 6pm to ring Jo", wed) == "Friday"
     assert part_said(crew) == "evening" and part_said("Morning, Holly, remind me on Friday to ring Jo.") is None
     assert part_said("this afternoon or this evening") is None
     assert not in_part("12:00", "evening") and in_part("16:00", "evening") and in_part("00:30", "tonight")
@@ -519,3 +522,61 @@ def test_the_crews_day_and_time_read_carefully(tmp_path, monkeypatch):
     assert out.startswith("Not done, nothing set") and tool.answers("Seven thirty.", 4)
     run({"action": "set", "at": "19:00", "day": "Tuesday", "label": "the bins"}, "Seven thirty.", 4)
     assert "2026-12-08T19:30:00" in [i["due"] for i in tool.timers.items if i["label"] == "the bins"]
+
+
+def test_the_second_reviews_cancels_dates_and_times(tmp_path, monkeypatch):
+    """The second code review, 2 December: "cancel all of the Friday ones" took Tuesday's too; a label
+    of only "Friday" cancelled a pasta timer; "I don't need them" stopped "cancel them all"; answers
+    "not the Tuesday one" and "leave the other"; "December 8th" unread; "early morning"; "nine thirty
+    five" read as 21:30; "a 3 hour drive ... earlier" taken as how long before."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, part_said, their_dates
+
+    wed = dt.datetime(2026, 12, 2, 13, 32)
+    pin_clock(monkeypatch, wed)
+
+    def three() -> TimerTool:
+        tool = TimerTool(timers.Timers(tmp_path / f"t{len(list(tmp_path.iterdir()))}.json"))
+        for day, at in (("4 December", "09:00"), ("4 December", "17:00"), ("8 December", "09:00")):
+            tool.timers.handle({"action": "set", "at": at, "day": day, "label": "MOT"}, wed)
+        return tool
+
+    def run(tool, args, user):
+        return asyncio.run(tool.run(args, SimpleNamespace(user=user, number=1, talk=lambda: "")))
+
+    def left(tool):
+        return sorted(i["due"][5:16] for i in tool.timers.items)
+
+    for line in ("cancel all of the Friday ones", "cancel the Friday ones, both of them", "cancel both the Friday ones"):
+        tool = three()
+        run(tool, {"action": "cancel", "label": "MOT"}, line)
+        assert left(tool) == ["12-08T09:00"], line
+    tool = three()
+    run(tool, {"action": "cancel", "label": "all"}, "cancel all of the Friday ones")
+    assert left(tool) == ["12-08T09:00"]
+    tool = three()
+    run(tool, {"action": "cancel", "label": "MOT"}, "cancel them all, I don't need them")
+    assert not tool.timers.items
+
+    pasta = TimerTool(timers.Timers(tmp_path / "pasta.json"))
+    pasta.timers.handle({"action": "set", "duration": "20 minutes", "label": "pasta"}, wed)
+    assert run(pasta, {"action": "cancel", "label": "Friday"}, "cancel the Friday one").startswith("Not done")
+    assert len(pasta.timers.items) == 1
+
+    tool = three()
+    assert run(tool, {"action": "cancel", "label": "MOT"}, "cancel the MOT reminders").startswith("Not done")
+    picks = {a: [i["due"][5:16] for i in tool._which_one(a, wed) or []] for a in (
+        "Not the Tuesday one", "The first one, leave the other", "Both. I don't need either.")}
+    assert picks == {"Not the Tuesday one": ["12-04T09:00", "12-04T17:00"],
+                     "The first one, leave the other": ["12-04T09:00"],
+                     "Both. I don't need either.": ["12-04T09:00", "12-04T17:00", "12-08T09:00"]}
+    assert tool._which_one("No, keep them both.", wed) is None
+
+    assert their_dates("remind me December 8th to ring Jo", wed) == their_dates("remind me 8 December", wed) \
+        == {dt.date(2026, 12, 8)}
+    assert part_said("remind me Friday early morning") == "morning"
+    tool.part = "evening"
+    assert [tool._at_time(a) for a in ("nine thirty five", "6 or 7", "Seven thirty.")] == [None, None, "19:30"]
+    assert not timers._BEFORE_IT.search("Remind me about it. I said earlier it's a 3 hour drive")

@@ -23,8 +23,12 @@ globalThis.holly = (() => {
   // An input button shows its value, not text (the code review, 2 December: <input type=submit
   // value="Pay now" aria-label="Close"> went by as "Close").
   const textOf = (el, name) => {
-    const shown = el.tagName === 'INPUT' && ['submit', 'button', 'reset'].includes((el.type || '').toLowerCase())
-      ? el.value : el.innerText;
+    const type = (el.type || '').toLowerCase();
+    // An image button shows its picture's words: <input type=image alt="Pay now">, or a button that's
+    // only <img alt="Pay now"> (the code review, 2 December).
+    const shown = el.tagName === 'INPUT' && ['submit', 'button', 'reset'].includes(type) ? el.value
+      : el.tagName === 'INPUT' && type === 'image' ? el.getAttribute('alt')
+      : el.innerText || el.querySelector?.('img[alt]')?.alt;
     const t = (shown || '').replace(/\s+/g, ' ').trim().slice(0, 140);
     return t && t !== name ? {text: t} : {};
   };

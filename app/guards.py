@@ -191,7 +191,8 @@ class _Countdown:
 
     def search(self, s: str) -> re.Match | None:
         for m in _COUNTDOWN.finditer(s or ""):
-            before = re.findall(r"[\w'-]+", s[:m.start()])[-3:]
+            clause = re.split(r"[.,;:!?]", s[:m.start()])[-1]  # "Sorry for the wait, two minutes to go"
+            before = re.findall(r"[\w'-]+", clause)[-3:]
             if not _DOING_FOR.search(" ".join(before)):
                 return m
         return None
@@ -290,7 +291,9 @@ ACTION_ASKED = re.compile(
 # A question for his memory, though it starts "remind me" (the code review, 2 December).
 # Not "when", "if" or "whether": "remind me when it's six" is a reminder (the advisor, 2 December).
 _REMIND_WHAT = re.compile(r"\bremind me (?:what|who|where|how|why|which|of what|about what)\b", re.I)
-_TIMER_WORDS = re.compile(r"\b(?:timers?|remind|reminder|alarm|wake me)\b", re.I)
+_TIMER_WORDS = re.compile(r"\b(?:timers?|remind|reminder|alarm|wake me|ping me|nudge me|give me a (?:shout|nudge|call))\b"
+                          r"|\b(?:tell|let) me(?: know)? in (?:a|an|half an|\d+|[a-z]+) (?:seconds?|minutes?|mins?|hours?)\b",
+                          re.I)
 
 
 def asks_to_act(user: str) -> bool:

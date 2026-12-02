@@ -1142,3 +1142,15 @@ def test_websites_only_however_the_address_is_written():
     assert bs.not_a_website("https://1password.com") is None and bs.not_a_website("http://8.8.8.8") is None
     assert bs.risky({"kind": "link", "name": "Router settings", "href": "http://192.168.1.1/"})
     assert not bs.risky({"kind": "link", "name": "The BBC", "href": "https://www.bbc.co.uk/news"})
+
+
+def test_the_second_reviews_browser_points():
+    """The second code review, 2 December: a malformed link raised and stopped the page; "Yeah, I don't
+    mind" was a no; "127.0.0.1%2e" and full-width digits got through Python's check."""
+    from app import browser_steps as bs
+
+    for href in ("http://[oops]/", "https://[::1]x/"):
+        assert bs.risky({"kind": "link", "name": "Home", "href": href})  # refused, not raised
+    assert bs.not_a_website("http://127.0.0.1%2e/") and bs.not_a_website("http://１２７.０.０.１/")
+    assert [bt.yes_or_no(s) for s in ("Yeah, I don't mind", "Yes please, I don't want to miss it",
+                                      "Okay, why don't you", "Okay, please don't")] == [True, True, True, False]

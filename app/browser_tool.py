@@ -94,7 +94,9 @@ def yes_or_no(*texts: str) -> bool | None:
 
 # After a yes word, what takes it back, anywhere: "Okay, please don't", "Okay, actually don't". Not
 # "Sure, no problem" or "Yes, just play it" (the code review, 2 December: both were a no).
-TAKEN_BACK = re.compile(r"\b(?:don'?t|do not|leave it|never ?mind|forget it|actually,? no|not (?:now|yet|full ?screen))\b"
+# "Yeah, I don't mind", "Okay, why don't you" are still a yes (the code review, 2 December).
+TAKEN_BACK = re.compile(r"(?<!\bi )(?<!\bwhy )(?<!\byou )\b(?:don'?t|do not)\b(?!\s+(?:mind|care|worry|see why not))"
+                        r"|\b(?:leave it|never ?mind|forget it|actually,? no|not (?:now|yet|full ?screen))\b"
                         r"|^\W*(?:no|nope|nah)\b(?!\s+(?:problem|worries|rush|bother))", re.I)
 
 

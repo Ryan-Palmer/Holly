@@ -7,6 +7,7 @@ from app.guards import (CLOCK_TIME, COUNTDOWN, FORGOT, NO_CLOCK, OFFER, OFFERED_
 
 CASES = [
     (COUNTDOWN, ["Six minutes left.", "Four minutes until you're stirring that pasta.", "Two minutes to go.",
+                 "Sorry for the wait, two minutes to go.", "Timer for pasta: six minutes left.",
                  "You've got about a minute before you're back at it.", "Ten minutes left on the timer."],
      ["Two minutes. Don't let it burn.", "It's due at 22:13.", "It took me a few minutes to work out.",
       "Bake it in ten minutes.", "Bake for 20 minutes until golden.", "Simmer 10 minutes until thick.",

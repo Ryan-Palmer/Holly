@@ -125,3 +125,12 @@ def test_a_question_for_his_memory_or_chat_still_gets_one():
     assert asks_to_act("Remind me to ring Jo in a minute.") and asks_to_act("Could you pause the music?")
     assert asks_to_act("Set a timer for the fish pie.")
     assert asks_to_act("Remind me when it's six to ring Jo.") and asks_to_act("Remind me if it rains on Tuesday.")
+
+
+def test_other_ways_to_ask_for_a_reminder():
+    # The second code review, 2 December: these got a memory offered beside them.
+    from app.guards import asks_to_act
+
+    for line in ("tell me in 20 minutes to check the oven", "give me a shout in an hour about the oven",
+                 "ping me in ten minutes"):
+        assert asks_to_act(line), line
