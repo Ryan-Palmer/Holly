@@ -124,3 +124,4 @@ def test_a_question_for_his_memory_or_chat_still_gets_one():
     assert not asks_to_act("Like it's the cleverest thing in the world but it makes weird mistakes.")
     assert asks_to_act("Remind me to ring Jo in a minute.") and asks_to_act("Could you pause the music?")
     assert asks_to_act("Set a timer for the fish pie.")
+    assert asks_to_act("Remind me when it's six to ring Jo.") and asks_to_act("Remind me if it rains on Tuesday.")

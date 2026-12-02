@@ -14,7 +14,9 @@ _ACTION = re.compile(r"\*[^*]+\*|\[[^\]]+\]")
 _LIST_LINE = re.compile(r"^[ \t]*[-*+•][ \t]+|(?<=\n)[ \t]*\d+[.)][ \t]+", re.MULTILINE)
 # In a numbered list, the first number too, though it starts the text: "1. Preheat...\n2. Mix..." was
 # said "1. Preheat... Mix..." (the code review, 2 December).
-_FIRST_NUMBER = re.compile(r"^[ \t]*\d+[.)][ \t]+(?=[^\n]*\n[ \t]*\d+[.)][ \t]+)")
+# Spoken a sentence at a time (Chunker), the next line isn't there to see: "1. " and a capital is a
+# list's start on its own.
+_FIRST_NUMBER = re.compile(r"^[ \t]*\d+[.)][ \t]+(?=[^\n]*\n[ \t]*\d+[.)][ \t]+)|^[ \t]*1[.)][ \t]+(?=[A-Z])")
 _HEADING = re.compile(r"^\s*#+\s*", re.MULTILINE)
 _MARKDOWN_CHARS = re.compile(r"[*_`#|>~]")
 _URL = re.compile(r"https?://\S+")

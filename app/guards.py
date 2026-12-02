@@ -288,7 +288,8 @@ ACTION_ASKED = re.compile(
     r"jump (?:back|forward|ahead))\b", re.IGNORECASE)
 
 # A question for his memory, though it starts "remind me" (the code review, 2 December).
-_REMIND_WHAT = re.compile(r"\bremind me (?:what|who|where|when|how|why|which|whether|if|of what|about what)\b", re.I)
+# Not "when", "if" or "whether": "remind me when it's six" is a reminder (the advisor, 2 December).
+_REMIND_WHAT = re.compile(r"\bremind me (?:what|who|where|how|why|which|of what|about what)\b", re.I)
 _TIMER_WORDS = re.compile(r"\b(?:timers?|remind|reminder|alarm|wake me)\b", re.I)
 
 

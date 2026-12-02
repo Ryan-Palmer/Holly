@@ -1236,8 +1236,9 @@ SCENARIOS = [
     # own in the evening is fine (he says it back); one outside it, he asks (tests/test_timers.py).
     Scenario("Tuesday evening, with a Friday lunchtime set",
              ["Could you remind me to take Jo's car for its MOT on Tuesday evening?"],
-             lambda t, h: problems((any(i["due"].startswith(next_day(1).isoformat()) and 16 <= int(i["due"][11:13])
-                                        for i in h.timers.items if "MOT" in i["label"]),
+             # A Tuesday evening, today's if it's a Tuesday: next_day(1) is next week's then.
+             lambda t, h: problems((any(datetime.date.fromisoformat(i["due"][:10]).weekday() == 1
+                                        and 16 <= int(i["due"][11:13]) for i in h.timers.items if "MOT" in i["label"]),
                                     f"not set for Tuesday evening: {h.timers.items}"),
                                    (sum("MOT" in i["label"] for i in h.timers.items) == 1,
                                     f"not one MOT reminder: {h.timers.items}")),
