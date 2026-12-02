@@ -113,7 +113,8 @@ def test_his_call_or_a_refusal_for_every_line_and_call(monkeypatch, tmp_path):
         fixed_clock(monkeypatch, now)
         for line in {s["user"] for s in case["steps"]}:
             talk = case.get("talk") or ""
-            for args in calls:
+            # Its own calls, and a fixed spread of every other's (the whole cross grew past ten minutes).
+            for args in [s["args"] for s in case["steps"]] + calls[CASES.index(case) % 4::4]:
                 tool = timers.TimerTool(timers.Timers(tmp_path / "fuzz.json"))
                 tool.timers.items = []
                 for day, at, label in case["setup"]:

@@ -345,8 +345,10 @@ def test_how_long_before_is_asked_and_the_answer_sets_it_that_early(tmp_path):
     out = asyncio.run(guess.run({"action": "set", "day": "Friday", "duration": "2 weeks", "label": "the boxing"},
                                 SimpleNamespace(user="Could you remind me about it?", number=3, talk=lambda: talk)))
     assert out.startswith("Not done, nothing set: by what you found") and not guess.timers.items
-    out = asyncio.run(tool.run({"action": "set", "duration": "30 minutes", "label": "the boxing"},
-                               SimpleNamespace(user="Half an hour before.", number=4, talk=lambda: talk)))
+    # Their answer passed as a duration ("30 minutes" for "Half an hour before."): their answer in the wrong form, so
+    # the sum is the tool's (refused, he never set it, 3 runs in 3: the evals, 2 December).
+    answer = SimpleNamespace(user="Half an hour before.", number=4, talk=lambda: talk)
+    out = asyncio.run(tool.run({"action": "set", "duration": "30 minutes", "label": "the boxing"}, answer))
     assert [(i["due"], i["label"]) for i in tool.timers.items] == [(f"{sat.isoformat()}T00:30:00", "the boxing")], out
     # Not when they name something else, or another lookup gave a time too.
     tool = TimerTool(Timers(tmp_path / "e10.json"))
@@ -451,8 +453,8 @@ def test_their_day_beats_his_and_a_part_of_the_day_is_kept(tmp_path):
                                SimpleNamespace(user=crew, number=1, talk=lambda: "")))
     assert out.startswith("Not done, nothing set") and tool.waiting == "what time" and not tool.timers.items
     assert tool.answers("Let's say 4pm.", 2) and tool.answers("Seven.", 2) and not tool.answers("Hmm.", 2)
-    out = asyncio.run(tool.run({"action": "set", "at": "12:00", "day": "Friday", "label": "the MOT"},
-                               SimpleNamespace(user="Seven.", number=2, talk=lambda: "")))
+    out = asyncio.run(tool.run({"action": "set", "at": "12:00", "day": "Tuesday", "label": "the MOT"},
+                               SimpleNamespace(user="Seven.", number=2, talk=lambda: "")))  # the one asked about, again
     due = datetime.datetime.fromisoformat(tool.timers.items[0]["due"])
     assert due.weekday() == 1 and due.hour == 19, out
 
@@ -568,7 +570,10 @@ def test_the_crews_day_and_time_read_carefully(tmp_path, monkeypatch):
 
     out = run({"action": "set", "at": "12:00", "day": "Tuesday", "label": "the bins"}, "Remind me Tuesday evening about the bins", 3)
     assert out.startswith("Not done, nothing set") and tool.answers("Seven thirty.", 4)
-    run({"action": "set", "at": "19:00", "day": "Tuesday", "label": "the bins"}, "Seven thirty.", 4)
+    # His 19:00 for "Seven thirty.": refused, naming 19:30 (not put over his call); his 19:30 then sets it.
+    out = run({"action": "set", "at": "19:00", "day": "Tuesday", "label": "the bins"}, "Seven thirty.", 4)
+    assert out.startswith("Not done, nothing set") and "19:30" in out, out
+    run({"action": "set", "at": "19:30", "day": "Tuesday", "label": "the bins"}, "Seven thirty.", 4)
     assert "2026-12-08T19:30:00" in [i["due"] for i in tool.timers.items if i["label"] == "the bins"]
 
 

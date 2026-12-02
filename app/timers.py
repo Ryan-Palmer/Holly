@@ -96,8 +96,11 @@ def parse_duration(text: str) -> datetime.timedelta | None:
     text = re.sub(r"\bhalf (?:an )?hour\b", "30 minutes", text, flags=re.I)
     text = re.sub(r"\b(twenty|thirty|forty|fifty)[\s-]+(one|two|three|four|five|six|seven|eight|nine)\b",
                   lambda w: str(_WORD_NUMBERS[w[1].lower()] + _WORD_NUMBERS[w[2].lower()]), text, flags=re.I)
-    text = re.sub(r"\b(" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r")(?=[\s-]+(?:hours?|hrs?|minutes?|"
+    text = re.sub(r"\b(" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r")(?=(?:\s+and a half)?[\s-]+(?:hours?|hrs?|minutes?|"
                   r"mins?|seconds?|secs?)\b)", lambda w: str(_WORD_NUMBERS[w[1].lower()]), text, flags=re.I)
+    # "An hour 15", "1 hour 30"; "two and a half hours" (the eighth review: an hour, and refused).
+    text = re.sub(r"\ban (hours?|hrs?)\b", r"1 \1", text, flags=re.I)
+    text = re.sub(r"\b(\d+) and a half (hours?|hrs?|minutes?|mins?)\b", lambda m: f"{int(m[1])}.5 {m[2]}", text, flags=re.I)
     text = re.sub(r"\b(\d+)\s*(hours?|hrs?)\s+(\d{1,2})\b(?!\s*(?:minutes?|mins?|seconds?|secs?|hours?|hrs?))",
                   r"\1 hours \3 minutes", text, flags=re.I)
     text = re.sub(r"(\d)-(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b", r"\1 \2", text, flags=re.I)  # "10-minute"
@@ -344,7 +347,8 @@ _WORD_NUMBERS_TO_12 = ("one", "two", "three", "four", "five", "six", "seven", "e
 _ALL_OF_THEM = re.compile(r"\b(?:(?:all|both|each|every one) of them|them (?:all|both)|the lot|all (?:the|my|of the) "
                           r"(?:reminders|timers)|every (?:one|reminder|timer)|(?:cancel|delete|clear|scrap|remove) "
                           r"(?:them )?(?:all|both))\b"
-                          r"|^\W*(?:(?:yes|yeah|yep)\W+)?(?:all|both)(?:[\s,]+(?:of them|please|then|holly))*(?:[.!]|\W*$)",
+                          r"|^\W*(?:(?:yes|yeah|yep)\W+)?(?:all|both)(?:[\s,]+(?:of them|please|then|holly|thanks|cheers|ta))*"
+                          r"(?:[.!]|\W*$)",
                           re.I)
 # Keeping them: "keep them both", "leave them", "don't cancel", "neither". Not any "not" or "don't": "cancel
 # them all, I don't need them" is all of them (the code review, 2 December).
@@ -374,7 +378,9 @@ def a_question(said: str) -> bool:
 
 
 # Any word that leaves one out, for cancelling several: "except", "but keep", "not that one".
-_LEAVING = re.compile(r"\b(?:except|apart from|other than|besides|keep|leave|not|but (?:keep|leave|not))\b", re.I)
+# "The Tuesday one's still on", "I still need the Tuesday one" too (the eighth review: that one was cancelled).
+_LEAVING = re.compile(r"\b(?:except|apart from|other than|besides|keep|leave|not|but (?:keep|leave|not)|still (?:on|need|want)|"
+                      r"still (?:going|happening))\b", re.I)
 
 
 def all_of_them(said: str) -> bool:
@@ -497,7 +503,12 @@ def talk_event(talk: str, now: datetime.datetime) -> tuple[str, str] | None:
             if len(options) != 1:  # "7 o'clock": morning or evening, it can't say
                 return None
             at = f"{next(iter(options)) // 60:02d}:{next(iter(options)) % 60:02d}"
-            day = min(dates, key=lambda d: abs(d[0] - m.start()))[1] if dates else ""
+            # No date in it, but a day ("kick off at 3pm on Saturday", "starts at 6pm tomorrow"): that day, not today
+            # (the eighth review: told "15:00 on Wednesday").
+            words = [(w.start(), w[1]) for w in _DAY_WORDS.finditer(text)]
+            day = (min(dates, key=lambda d: abs(d[0] - m.start()))[1] if dates else
+                   re.sub(r"^(?:on|by|this)\s+", "", min(words, key=lambda d: abs(d[0] - m.start()))[1], flags=re.I)
+                   if words else "")
             found.add((at, day))
     return found.pop() if len(found) == 1 else None
 
@@ -545,11 +556,8 @@ _REMIND_OF_IT = re.compile(r"\bremind (?:me|us)\s+(?:about |of )?(?:it|that|this
 
 def a_lead(words: str) -> datetime.timedelta | None:
     """How long a lead said in words is: "half an hour", "twenty minutes", "a quarter of an hour"."""
-    words = re.sub(r"\bthree quarters of an hour\b", "45 minutes", words or "", flags=re.I)
-    words = re.sub(r"\b(?:a )?quarter of an hour\b", "15 minutes", words, flags=re.I)
-    words = re.sub(r"\b(" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r")\b",
-                   lambda w: str(_WORD_NUMBERS[w[1].lower()]), words, flags=re.I)
-    return parse_duration(words)
+    # parse_duration reads the words itself: "forty five" one at a time was 40 and 5, five minutes (the eighth review).
+    return parse_duration(words or "")
 
 
 def lead_alone(crew: str) -> datetime.timedelta | None:
@@ -568,7 +576,7 @@ _FILLER = re.compile(r"\b(?:holly|please|thanks|thank you|cheers|yes|yeah|yep|ok
 # A change of mind, or a "not": then the line isn't a plain answer, whatever else is in it. "Not the 4th, the
 # 11th" set the 4th; "Forget that. Remind me on the 4th at 9am to ring Sam" set the quiz on the 4th; "Morning.
 # Actually, make it 9" set 08:30 (the seventh review, 2 December). A leading "No," alone is fine ("No, the 11th").
-_CHANGE = re.compile(r"\b(?:not|don'?t|do not|never|forget|actually|but|instead|cancel|scrap|bother|wait|rather|"
+_CHANGE = re.compile(r"\b(?:not|no|don'?t|do not|never|forget|actually|but|instead|cancel|scrap|bother|wait|rather|"
                      r"except|apart)\b|n't\b", re.I)
 
 
@@ -1049,14 +1057,20 @@ class TimerTool(Tool):
         # "The 11th" in a short answer; "11" only as the whole of it ("at 11" is a time).
         if not short_answer(said, 6):
             return None
-        numbers = {int(n) for n in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)\b" if not short_answer(said, 3)
+        # A time said with it isn't a date: "The 11th at 4 pm" set the 4th (the eighth review).
+        words = re.sub(r"\b\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.|o'clock)\b|\bat \d{1,2}(?:[:.]\d{2})?\b", " ", words)
+        numbers = {int(n) for n in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)\b" if not short_answer(words, 3)
                                               else r"\b(\d{1,2})(?:st|nd|rd|th)?\b", words)}
         for d in self.days:
             if datetime.date.fromisoformat(d).day in numbers:
                 return d
-        if re.search(r"\bthis\b|\bnearer\b|\bfirst\b|\bsooner\b|\bthis week\b", words):
+        # A day of theirs ("the one tomorrow", "Friday week"): the one that is it, if one is.
+        if named := [d for d in self.days if datetime.date.fromisoformat(d) in their_dates(said, datetime.datetime.now())]:
+            return named[0] if len(named) == 1 else None
+        if re.search(r"\bthis\b|\bnearer\b|\bnearest\b|\bfirst\b|\bsooner\b|\bsoonest\b|\bthis week\b", words):
             return self.days[0]
-        if re.search(r"\bother\b|\blater\b|\bsecond\b|\bthe one\b|\bit's on\b|\bits on\b|\bthe day\b|\bnext week\b", words):
+        # Not "the one": "The one tomorrow" and "The one coming up" were the later (the eighth review).
+        if re.search(r"\bother\b|\blater\b|\bsecond\b|\bit's on\b|\bits on\b|\bthe day\b|\bnext week\b|\bweek after\b", words):
             return self.days[-1]
         return None
 
@@ -1072,7 +1086,9 @@ class TimerTool(Tool):
         # hour." alone is how long before, too (the seventh review).
         alone = re.fullmatch(r"\W*(?:(?:about|maybe|around|oh|um|er|so|ok|okay|yes|yeah)\W+)*(" + _A_DURATION
                              + r")(?:\W+(?:please|thanks|holly))*\W*", said or "", re.I)
-        if lead := lead_alone(said) or (a_lead(alone[1]) if alone else None):
+        # "Ten minutes before the curtain goes up": how long before, of the thing asked about (the eighth review).
+        named = re.match(r"\W*(" + _A_DURATION + r")\s+before\b", said or "", re.I) if short_answer(said, 8) else None
+        if lead := lead_alone(said) or (a_lead(alone[1]) if alone else None) or (a_lead(named[1]) if named else None):
             if start:
                 due = start - lead
                 return dict(self.pending, at=f"{due:%H:%M}", day=f"{due.day} {due:%B}")
@@ -1083,9 +1099,13 @@ class TimerTool(Tool):
         # set for 21:00 after the darts, which start at 20:00).
         if re.search(r"\b(?:day|night|evening|morning|week) before\b", said or "", re.I):
             return None
-        if len(times := said_time(said) or []) == 1:
-            at = parse_when(times[0], str(self.pending.get("day") or ""), now)
-            return dict(self.pending, at=times[0]) if at and (not start or at <= start) else None
+        # A time, before the thing: of two readings ("Half one", the darts at 14:00), the one before it.
+        times = [t for t in said_time(said) or []
+                 if (at := parse_when(t, str(self.pending.get("day") or ""), now)) and (not start or at <= start)]
+        if len(times) == 1:
+            return dict(self.pending, at=times[0])
+        if said_time(said):
+            return None
         if _AT_THE_START.search(said or ""):
             return dict(self.pending)
         return None
@@ -1104,8 +1124,21 @@ class TimerTool(Tool):
             return narrowed(self.choices, said, {}, now) or list(self.choices)
         if _KEEP.search(said or ""):  # "no, keep them both": nothing to cancel, and not an answer
             return None
+        # One, said as one ("The Friday one"), and two fit: asked again, not both cancelled (the eighth review).
+        # (Of the ones wanted: in "Not the Tuesday one", the one is the one left.)
+        wanted_words = _NOT_THAT.sub(" ", said or "")
+        one = re.search(r"\bone\b", wanted_words, re.I) and not re.search(r"\bones\b|\bboth\b|\ball\b", said or "", re.I)
         if pick := narrowed(self.choices, said, {}, now):
-            return pick
+            return pick if not (one and len(pick) > 1) else None
+        # "The one on the 4th", "the morning one" (the eighth review: asked again).
+        days = {int(n) for n in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)\b", said or "")}
+        part = part_said(said) or next((p for p in ("morning", "afternoon", "evening", "night", "lunchtime")
+                                         if re.search(rf"\b{p}\b", said or "", re.I)), None)
+        if days or part:
+            pick = [i for i in self.choices if (not days or int(i["due"][8:10]) in days)
+                    and (not part or in_part(i["due"][11:16], part))]
+            if 0 < len(pick) < len(self.choices) and not (one and len(pick) > 1):
+                return pick
         ordered = sorted(self.choices, key=lambda i: i["due"])
         wanted = _NOT_THAT.sub(" ", said or "")  # "the first one, leave the other": the first
         if re.search(r"\b(?:first|earlier|sooner|nearer|this week)\b", wanted, re.I):
@@ -1117,9 +1150,15 @@ class TimerTool(Tool):
     def _at_time(self, said: str) -> str | None:
         """Their answer to "what time?", in the part of the day they'd said (self.part): "4pm", "half
         seven", "seven", "7". None if they gave no one time."""
-        if not short_answer(said, 3) or not plain_answer(said):  # "At seven, no wait, eight" (the fifth review)
+        # "At seven, no wait, eight" (the fifth review). A whole time said out, up to six words ("Half past six in
+        # the evening": the eighth review asked it again).
+        if not plain_answer(said) or not (short_answer(said, 3) or (short_answer(said, 6) and len(said_time(said) or []) == 1)):
             return None
         times = said_time(said) or []
+        # Their own half of the day, said in it, over the one asked about: "Make it eight in the morning", asked
+        # about an evening, was 20:00 (the eighth review).
+        part = ("morning" if _MORNING.search(said or "") and not _LATER.search(said or "") else
+                "evening" if _LATER.search(said or "") and not _MORNING.search(said or "") else self.part)
         # "Seven thirty": as "at seven thirty", when the answer is a time and nothing else ("nine thirty
         # five" and "6 or 7" aren't one time: the code review, 2 December).
         # Every word read, or asked again: "Seven thirty, Holly." was 19:00, "Seven forty-five." nothing
@@ -1153,7 +1192,7 @@ class TimerTool(Tool):
                 return None
             h = _hour(hours[0])
             times = [f"{h % 12:02d}:00", f"{h % 12 + 12:02d}:00"]
-        fitting = [t for t in times if in_part(t, self.part)] if self.part else []
+        fitting = [t for t in times if in_part(t, part)] if part else []
         if len(fitting) == 1:
             return fitting[0]
         return times[0] if len(times) == 1 else None
@@ -1163,9 +1202,15 @@ class TimerTool(Tool):
         # "Forget it, remind me at 8pm tonight to ring Sam"; "Not the morning."; "Morning. Actually, make it 9."
         if not short_answer(said) or a_question(said) or not plain_answer(said):
             return None
-        morning, later = bool(_MORNING.search(said or "")), bool(_LATER.search(said or ""))
+        # "PM." alone, or "AM." (the eighth review: asked again).
+        morning = bool(_MORNING.search(said or "") or re.fullmatch(r"\W*(?:am|a\.m\.)\W*", said or "", re.I))
+        later = bool(_LATER.search(said or "") or re.fullmatch(r"\W*(?:pm|p\.m\.)\W*", said or "", re.I))
+        times = said_time(said) or []
         if morning == later:
-            times = said_time(said) or []
+            return dict(self.pending, at=times[0]) if len(times) == 1 else None
+        # A time of their own with it ("Evening, at nine"): that one, not the one asked about (the eighth review:
+        # 20:45 was set over "at nine").
+        if times:
             return dict(self.pending, at=times[0]) if len(times) == 1 else None
         return dict(self.pending, at=self.halves[1 if later else 0])
 
@@ -1194,6 +1239,13 @@ class TimerTool(Tool):
             if moved.startswith("Already set:"):
                 return result + " One was already set where they asked; nothing more to set."
         return result
+
+    @staticmethod
+    def _due(args: dict, now: datetime.datetime) -> datetime.datetime | None:
+        """When a set would be due: its duration from now, or its time on its day; None if it can't be read."""
+        if lasts := parse_duration(str(args.get("duration") or "")):
+            return now + lasts
+        return parse_when(str(args.get("at") or ""), str(args.get("day") or ""), now) if args.get("at") else None
 
     def _ask(self, why: str, question: str, args: dict, turn: Turn) -> str:
         """Asks him to ask them, and waits on their answer (tools.Tool.waiting)."""
@@ -1234,10 +1286,15 @@ class TimerTool(Tool):
                 label = " ".join(str(args.get("label") or "").split())
                 # No words of its own and no day ("reminder", "that"): the one asked about. "Cancel that, and set
                 # me one for Friday lunchtime" took a Friday one set for the vet (the seventh review).
-                named_day = set(re.findall(r"[a-z]+", label.lower())) & _LABEL_DAYS or args.get("day")
+                # Or a day they said of one ("Forget that. Cancel the Friday one instead": the eighth review was told
+                # there was nothing to cancel).
+                # Not "set me one for Friday lunchtime", the new one (the seventh review's row).
+                of_one = " ".join(m[0] for m in re.finditer(r"\bthe (?:" + "|".join(_WEEKDAYS) + r")(?:'s)? (?:one|reminder)\b",
+                                                            crew, re.I))
+                named_day = set(re.findall(r"[a-z]+", label.lower())) & _LABEL_DAYS or args.get("day") or of_one
                 set_one = (self.timers._matching(label) if label_words(label) else
                            [i for i in self.timers.items if datetime.date.fromisoformat(i["due"][:10])
-                            in their_dates(f"{label} {args.get('day') or ''}", now)] if named_day else [])
+                            in their_dates(f"{label} {args.get('day') or ''} {of_one}", now)] if named_day else [])
                 if not set_one:
                     return ("Nothing to cancel: that one was never set (it was waiting on their answer), and it's "
                             "dropped. If they asked for another, set that.")
@@ -1261,8 +1318,10 @@ class TimerTool(Tool):
                     at = self._at_time(crew)
                     chosen = dict(pending, at=at) if at else None
                     # Past midnight, in a night they named: "Tuesday night", "Midnight." is the Wednesday's 00:00.
+                    # Only past midnight in a part that runs past it: "6pm" for "tomorrow afternoon" was rolled to the
+                    # day after (the eighth review).
                     start, end = _PARTS.get(self.part or "", (0, 24))
-                    if (at and pending.get("day") and not start <= int(at[:2]) < end
+                    if (at and pending.get("day") and end > 24 and int(at[:2]) + 24 < end and int(at[:2]) < start
                             and (due := parse_when(at, str(pending["day"]), now))):
                         due += datetime.timedelta(days=1)
                         chosen["day"] = f"{due.day} {due:%B}"
@@ -1278,8 +1337,39 @@ class TimerTool(Tool):
                 # Sam" set the quiz on the 4th).
                 if chosen is not None and action == "set" and theirs and his_label and not theirs & his_label:
                     chosen = None
+                # His call says when, and not just what was asked about again: checked against their answer, not
+                # replaced by it. The same moment: his, as passed. Another: asked, naming both. Replaced, a right
+                # call of his was broken whenever the answer was misread: 12 times in 43 lines (the eighth review:
+                # "The 11th at 4 pm" set the 4th; "Evening, at nine" set 20:45 over his 21:00).
+                if chosen is not None and action == "set" and (args.get("at") or args.get("duration")):
+                    his_due, want = self._due(args, now), self._due(chosen, now)
+                    # His time, with the day left out ("Evening." and he passed 19:30 alone): the time is checked,
+                    # and the day asked about is what he left out, filled in.
+                    # Or a bare weekday that is the asked-about date's ("Saturday" for the fight's, the 12th: his
+                    # "00:30 Saturday" was refused as the 5th, 3 runs in 5, the evals).
+                    bare = _BARE_DAY.match(str(args.get("day") or ""))
+                    asked_day = parse_when(str(chosen.get("at") or "12:00"), str(chosen.get("day") or ""), now)
+                    if (args.get("at") and chosen.get("day") and not args.get("duration")
+                            and (not args.get("day") or (bare and asked_day and _WEEKDAYS[asked_day.weekday()] == bare[1].lower()))
+                            and _hhmm(str(args["at"]), now) == _hhmm(str(chosen.get("at") or ""), now)):
+                        his_due = None
+                    # Asked how long before, he passed their answer as a duration ("30 minutes" for "Half an hour
+                    # before."): their answer, in the wrong form, not another; the sum is the tool's. Refused, he
+                    # never set it, 3 runs in 3 (the evals, 2 December).
+                    start = self._due(pending, now)
+                    if (why == "how long before" and args.get("duration") and start and want
+                            and parse_duration(str(args["duration"])) == start - want):
+                        his_due = None
+                    if his_due and his_due != self._due(pending, now):
+                        if want and abs(his_due - want) <= datetime.timedelta(minutes=1):
+                            chosen, settled = None, why  # his, as passed: it is their answer
+                        else:
+                            return self._ask(why, f"Not done, nothing set: their answer, {crew.strip()!r}, reads as "
+                                             + (say_when(want, now) if want else "something else")
+                                             + f", and you passed {say_when(his_due, now)}. Set the one their answer means; "
+                                             "if it isn't clear, ask them, in a few words.", dict(pending), turn)
                 # A timer for how long ("Actually, just put a ten minute timer on") is a new one, not asked again.
-                if (chosen is None and action == "set" and args.get("at") and not args.get("duration")
+                if (chosen is None and not settled and action == "set" and args.get("at") and not args.get("duration")
                         and short_answer(crew, 8) and not a_question(crew)
                         and (not theirs or not his_label or theirs & his_label)):
                     again = {"which half": "Ask them again: morning or evening? In a few words; then set it.",
