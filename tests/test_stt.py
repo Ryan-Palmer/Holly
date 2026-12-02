@@ -43,6 +43,22 @@ def test_noise_is_dropped(text):
     "Didn't you say that there was only Lister and the Cat, where, how did Rimmer get there?",
     "Rimmer's a smeghead, isn't he, Holly?",
     "Rimmer, Kochanski, Cat, Red Dwarf, Starbug: I'm testing the names, Holly.",
+    # said to him, with crew names in it: all dropped, his own name counting as one (the code review, 2 December)
+    "Holly, where's Lister and the Cat?",
+    "Holly, where's Lister and Rimmer?",
+    "Holly, find Kryten and Lister.",
+    "Holly, Lister or Rimmer?",
+    "Holly, compare Lister, Rimmer and the Cat.",
+    "Holly, listen to Lister.",
+    "Holly, add milk, eggs, bread, cat food.",
+    "Holly, shopping list, milk, eggs, cat food.",
+    "Holly, Lister, Rimmer, Kryten, who's best?",
+    # and the same while he's awake, no name needed
+    "Where's Lister and the Cat?",
+    "Compare Lister, Rimmer and the Cat.",
+    "Lister, Rimmer, Kryten, who's best?",
+    "Add milk, eggs, bread, cat food and biscuits.",
+    "Listen to Lister and Rimmer.",
 ])
 def test_speech_is_kept(text):
     assert not hallucinated(text, HOTWORDS)
