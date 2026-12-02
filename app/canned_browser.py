@@ -173,7 +173,7 @@ class CannedBrowser:
         if not (self.video() or self.playing):
             return {"found": False}  # as the page script says it, with no video
         return {"found": True, "playing": self.playing, "fullscreen": self.fullscreen, "muted": self.muted,
-                "volume": self.volume}
+                "volume": self.volume, "seconds": getattr(self, "seconds", 300)}
 
     def show_media(self):
         self._check()
@@ -200,6 +200,8 @@ class CannedBrowser:
             self.volume, self.muted = min(100, self.volume + 20), False
         elif name in ("mute", "unmute"):
             self.muted = name == "mute"
+        elif name == "seek":
+            self.seconds = max(0, getattr(self, "seconds", 300) + int(url))
         elif name == "fullscreen":
             self.fullscreen = True
         elif name == "exit_fullscreen":

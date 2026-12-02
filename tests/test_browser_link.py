@@ -61,6 +61,8 @@ class FakeExtension:
                 v["muted"] = m["which"] == "mute"
             else:
                 v["volume"] = max(5, min(100, v["volume"] + (20 if m["which"] == "up" else -20)))
+        elif op == "seek":
+            v["seconds"] = max(0, v.get("seconds", 300) + m["seconds"])
         elif op == "scroll":
             self.y = (2100 if m["down"] else 0) if m["end"] else max(0, min(2100, self.y + (700 if m["down"] else -700)))
 

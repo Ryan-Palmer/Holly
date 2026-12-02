@@ -126,7 +126,9 @@ PLAIN_COMMAND = re.compile(
 
 
 def plain_command(said: str) -> bool:
-    return bool(PLAIN_COMMAND.match(said))
+    # Back or on in the video, and all the tabs closed, read as the steps read them: "Go back one
+    # minute" had him call the clock and say "Done. One minute back." (1 December).
+    return bool(PLAIN_COMMAND.match(said)) or bs.seek_said(said) is not None or bs.close_all_said(said)
 
 
 # What's on: answered from the page's title and the video's state, no model. Asked, he once named

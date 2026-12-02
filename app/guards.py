@@ -257,7 +257,8 @@ ACTION_ASKED = re.compile(
     r"(?:just\s+)?(?:play|pause|stop|resume|skip|turn|set|cancel|open|close|start|put|post|subscribe|unsubscribe|"
     # Not "search", "find" or "make": lookups and words, which say nothing was done to anything.
     r"like|click|press|tap|scroll|go back|mute|unmute|switch|change|remind|queue|shuffle|"
-    r"lower|raise|bring|exit|leave|delete|remove|add)\b", re.IGNORECASE)
+    r"lower|raise|bring|exit|leave|delete|remove|add|rewind|fast[- ]?forward|go (?:back|forward)|"
+    r"jump (?:back|forward|ahead))\b", re.IGNORECASE)
 
 
 # "I'll set it", "I'll put some on", "I'll cancel that": a tool's action, promised for now. Not

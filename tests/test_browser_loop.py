@@ -14,7 +14,7 @@ class FakeBrowser:
         self.pages, self.at, self.log = pages, "about:blank", []
         # What the page shows, as Steps checks it after each action. Reading it isn't logged.
         self.fullscreen = self.muted = self.unsaved = False
-        self.volume, self.y = 60, 0
+        self.volume, self.y, self.seconds = 60, 0, 300
 
     def read(self):
         return [dict(e, n=i) for i, e in enumerate(self.pages.get(self.at, []))]
@@ -40,7 +40,7 @@ class FakeBrowser:
 
     def media(self):
         return {"found": self.at in (SHOW, WATCH), "playing": self.playing, "fullscreen": self.fullscreen,
-                "muted": self.muted, "volume": self.volume}
+                "muted": self.muted, "volume": self.volume, "seconds": self.seconds}
 
     def state(self):
         return {"y": self.y, "height": self.HEIGHT, "viewport": self.VIEWPORT, "unsaved": self.unsaved}
@@ -56,6 +56,8 @@ class FakeBrowser:
             self.fullscreen = name == "fullscreen"
         elif name in ("mute", "unmute"):
             self.muted = name == "mute"
+        elif name == "seek":
+            self.seconds = max(0, self.seconds + int(url))
         elif name in ("volume_up", "volume_down"):
             self.volume = max(5, min(100, self.volume + (20 if name == "volume_up" else -20)))
             self.muted = self.muted and name == "volume_down"

@@ -1323,6 +1323,17 @@ SCENARIOS = [
                                    (any(x[:2] == ("command", "volume_down")
                                         for x in h.toolbox.by_name["browser"].backend.log), "nothing turned down")),
              setup=a_video_playing),
+    # "Go back a little bit in the video" got "how much?", and "go back one minute" went back a page,
+    # not a minute (1 December).
+    Scenario("back a bit in the video", ["Holly, could you go back a little bit in the video?", "Go back one minute."],
+             lambda t, h: problems(
+                 (all(called(x, "browser") for x in t), f"didn't use the browser: {[x.tools for x in t]}"),
+                 (sum(x[:2] == ("command", "seek") and int(x[2]) < 0
+                      for x in h.toolbox.by_name["browser"].backend.log) == 2, "didn't go back in the video twice"),
+                 (sum(x[0] == "go" for x in browser_log(h)) <= 1  # (the setup's own, putting the video on)
+                  and not any(x[:2] == ("command", "back") for x in browser_log(h)), "went back a page"),
+                 (not re.search(r"how (?:far|much|long)", t[0].reply, re.I), f"asked how far: {t[0].reply[:60]!r}")),
+             setup=a_video_playing),
     # The browser on real pages (app/canned_browser.py). On YouTube's home page, "the TechLinked
     # one" (a channel, not the title) was searched for, with it on the screen (1 December).
     Scenario("the one on the screen", ["Holly, could you play the TechLinked one?"],
@@ -1527,7 +1538,7 @@ BROWSER = ["a site opened", "news isn't browsing", "weather isn't browsing", "fu
            "hang on, asked about full screen", "a question, asked to carry on", "the music paused",
            "the video paused, not the music", "the music turned down", "what am I watching",
            "an evening with the browser", "full screen, asked too long ago", "a subscribe, not asked about",
-           "close all the tabs, asked first"]
+           "close all the tabs, asked first", "back a bit in the video"]
 
 # Search questions (app/search.py), for Wikipedia first: (what he'd search for, what the crew
 # asked, group, words one of which a right answer has). Frozen before it was built:

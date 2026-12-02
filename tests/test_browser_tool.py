@@ -535,10 +535,12 @@ def test_not_done_is_what_the_evals_count_as_told_not_done():
 def test_the_canned_browser_shows_what_changed():
     c = bt.CannedBrowser()
     c.go("https://www.youtube.com/watch?v=lithium")
-    assert c.media() == {"found": True, "playing": True, "fullscreen": False, "muted": False, "volume": 60}
+    assert c.media() == {"found": True, "playing": True, "fullscreen": False, "muted": False, "volume": 60,
+                         "seconds": 300}
     for name in ("pause", "fullscreen", "volume_down", "mute"):
         c.command(name)
-    assert c.media() == {"found": True, "playing": False, "fullscreen": True, "muted": True, "volume": 40}
+    assert c.media() == {"found": True, "playing": False, "fullscreen": True, "muted": True, "volume": 40,
+                         "seconds": 300}
     c.command("volume_up")
     assert c.media()["volume"] == 60 and not c.media()["muted"]
     assert c.state()["y"] == 0 and c.state()["height"] > c.state()["viewport"]
@@ -1015,3 +1017,37 @@ def test_close_all_goes_by_the_crews_words():
     asked = t.handle("close tab", "Could you close all the tabs for me?")
     assert "close all the tabs" in asked
     assert t.handle("yes").startswith("Done") and ("command", "close_all_tabs", "") in b.log
+
+
+def test_back_or_on_in_the_video_by_so_long():
+    # "Go back a little bit in the video" was asked "how much?", and "go back one minute" went back a
+    # page (1 December). Done as said when there's a video; "a bit" is ten seconds.
+    from app import browser_steps as bs
+
+    said = {"Holly, could you go back a little bit in the video?": -10, "Go back one minute": -60,
+            "rewind 30 seconds": -30, "skip forward two minutes": 120, "fast forward a minute": 60,
+            "jump back half a minute": -30, "go back a minute and a half": -90, "take it back a few seconds": -10}
+    for words, seconds in said.items():
+        assert bs.seek_said(words) == seconds, words
+    for words in ["go back", "go back to the homepage", "go back a page", "Go back to the search results",
+                  "go forward to the next page"]:
+        assert bs.seek_said(words) is None, words
+    t, b = checked(at=SHOW)  # no model scripted: none asked
+    assert t.handle("go back one minute", "Go back one minute").startswith("Done") and b.seconds == 240
+    assert ("command", "seek", "-60") in b.log and not any(x[0] == "go" or x == ("command", "back", "") for x in b.log)
+    assert t.handle("skip forward two minutes").startswith("Done") and b.seconds == 360
+    b.seconds = 0
+    assert t.handle("rewind 30 seconds").startswith("Not done: it's already at the start")
+
+
+def test_go_back_a_bit_with_no_video_isnt_a_seek():
+    t, b = checked("BROWSER back", at=HOME)  # no video: the model's, as before
+    t.handle("go back a bit")
+    assert not any(x[:2] == ("command", "seek") for x in b.log)
+
+
+def test_back_in_the_video_and_close_all_are_plain_commands():
+    # "Go back one minute" had him call the clock and say "Done. One minute back." (1 December).
+    for said in ["Go back one minute.", "rewind 30 seconds please", "Could you close all the tabs for me?"]:
+        assert bt.plain_command(said), said
+    assert not bt.plain_command("go back to what we were saying")

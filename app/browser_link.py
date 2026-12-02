@@ -242,6 +242,9 @@ class ExtensionBackend:
                 "close_all_tabs": "closeAllTabs"}
 
     def command(self, name: str, url: str = "") -> None:
+        if name == "seek":  # `url` carries the seconds, back negative
+            self.link.ask("seek", seconds=int(url))
+            return
         if name in VOLUMES:
             self.link.ask("volume", which=VOLUMES[name])
             return

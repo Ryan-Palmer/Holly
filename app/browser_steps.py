@@ -313,6 +313,44 @@ def volume_said(request: str) -> list[str] | None:
     return [name] * (2 if VOLUME_LOTS.search(request) else 1)
 
 
+# Back or on in the video, by so long: "go back a little bit in the video" was asked "how much?", and
+# "go back one minute" went back a page (1 December). Done as said, with no model, when the page has
+# a video; "a bit" is ten seconds. Not "go back to the homepage", nor "back a page".
+SEEK_SAID = re.compile(
+    r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:just\s+)?"
+    r"(?:(?:go|skip|jump|wind|move|take (?:it|us))\s+(back(?:wards?)?|forwards?|ahead|on)|(rewind)|(fast[- ]?forward))\b"
+    r"(?P<rest>.*)$", re.I)
+_SEEK_NOT = re.compile(r"\b(page|home ?page|tab|site|website|results|list|search|channel|previous|top|bottom)\b",
+                       re.I)
+_A_BIT = re.compile(r"\b(?:a (?:little )?bit|a little|a touch|slightly|a few seconds|a tad)\b", re.I)
+SEEK_BIT_S = 10
+
+
+def seek_said(request: str) -> int | None:
+    """Seconds to move the video (back is negative), if the request is only that; None if it isn't."""
+    m = SEEK_SAID.match(request or "")
+    if not m or _SEEK_NOT.search(m["rest"]):
+        return None
+    back = bool(m.group(2)) or bool(m.group(1) and m.group(1).lower().startswith("back"))
+    rest = re.sub(r"\b(in|of) (the|this|that) (video|clip|programme|show|film)\b|\b(please|holly|for me|then)\b",
+                  "", m["rest"], flags=re.I)
+    from .timers import _WORD_NUMBERS, parse_duration  # (no import cycle: timers doesn't import this)
+
+    words = re.sub(r"\b(" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r")\b",
+                   lambda w: str(_WORD_NUMBERS[w[1].lower()]), rest, flags=re.I)
+    words = re.sub(r"\bhalf an? minute\b", "30 seconds", words, flags=re.I)
+    words = re.sub(r"\ba (minute|second|hour)\b", r"1 \1", words, flags=re.I)
+    if amount := parse_duration(words):
+        seconds = int(amount.total_seconds())
+    elif _A_BIT.search(rest) or not rest.strip(" ,.!?") or m.group(2) or m.group(3):
+        if not (_A_BIT.search(rest) or m.group(2) or m.group(3)):
+            return None  # "go back", "go forward" alone: a page, not the video
+        seconds = SEEK_BIT_S
+    else:
+        return None
+    return -seconds if back else seconds
+
+
 def scroll_said(request: str) -> tuple[bool, bool] | None:
     """(down, end) if the request is only a scroll, None if it's more than one."""
     if m := SCROLL_END.match(request):
@@ -617,6 +655,25 @@ class Steps:
         if not moved():
             raise NotDone("the volume changed, then the page put it back")
 
+    def seek(self, seconds: int) -> None:
+        """Back or on in the video, then checked: its place moved that way (playing, it moves on by
+        itself, so on is checked as at least half as far)."""
+        before = self.b.media().get("seconds")
+        self.b.command("seek", str(seconds))
+
+        def moved() -> bool:
+            now = self.b.media().get("seconds")
+            if now is None or before is None:
+                return False
+            return now < before if seconds < 0 else now >= before + seconds / 2
+
+        if not self.until(moved, self.SETTLE_S):
+            if before is None:
+                raise NotDone("the page didn't say where the video is, so it can't be told it moved")
+            if seconds < 0 and before <= 1:
+                raise NotDone("it's already at the start")
+            raise NotDone(f"it was told to go {'back' if seconds < 0 else 'on'}, but it didn't move")
+
     def scroll(self, down: bool, end: bool = False) -> None:
         """A scroll, then checked: the page moved. To the top or the bottom, being there is what was
         asked. A screenful, already at that end, or a page that doesn't scroll, is said as it is
@@ -704,6 +761,12 @@ class Steps:
                 self.say(f"  [said] {media}")
                 self.command(media)
                 done.append(media.replace("_", " "))
+                return "Done."
+            if ((seek := seek_said(request) or seek_said(self.heard)) is not None
+                    and self.b.media().get("found")):
+                self.say(f"  [said] seek {seek:+d} s")
+                self.seek(seek)
+                done.append(f"went {'back' if seek < 0 else 'on'} {abs(seek)} seconds")
                 return "Done."
             if (volume := volume_said(request) or volume_said(self.heard)) is not None:
                 self.say(f"  [said] {' '.join(volume)}")

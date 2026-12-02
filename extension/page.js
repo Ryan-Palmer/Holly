@@ -286,6 +286,16 @@ globalThis.holly = (() => {
       return true;
     },
 
+    // Back or on in the video, by so many seconds (back negative): where it is after.
+    seek(seconds) {
+      const v = mainVideo().video;
+      if (!v) throw new Error('no video on the page');
+      const end = Number.isFinite(v.duration) ? v.duration - 1 : Infinity;
+      v.currentTime = Math.min(end, Math.max(0, v.currentTime + Number(seconds)));
+      note((seconds < 0 ? 'back ' : 'on ') + Math.abs(seconds) + ' s');
+      return Math.round(v.currentTime);
+    },
+
     pause() {
       const v = mainVideo().video;
       if (!v) throw new Error('nothing playing on the page');

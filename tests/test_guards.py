@@ -291,3 +291,10 @@ def test_a_claim_while_a_tool_waits_on_the_crew():
     for s in ["Shall I close all the tabs?", "They're not gone yet.", "Right."]:
         assert why(s) is None, s
     assert why("All gone.", waiting=False) is None  # not waiting: only CLAIMS_DONE's own words
+
+
+def test_going_back_in_a_video_is_an_action_asked():
+    from app import guards as g
+
+    for said in ["Go back one minute.", "Rewind a bit", "Jump forward two minutes", "fast forward it"]:
+        assert g.ACTION_ASKED.search(said), said

@@ -429,6 +429,14 @@ const OPS = {
     return result ?? inPage(tab.id, 'volume', [which]);
   },
 
+  // Back or on in the video, by so many seconds (back negative).
+  async seek({seconds}) {
+    if (!Number.isFinite(Number(seconds))) throw new Error('no such seek: ' + seconds);
+    const tab = await needTab();
+    await inPage(tab.id, 'media');
+    return inPage(tab.id, 'seek', [Number(seconds)]);
+  },
+
   async back() {
     const tab = await needTab();
     await chrome.tabs.goBack(tab.id);
