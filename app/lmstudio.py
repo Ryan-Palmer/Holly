@@ -51,8 +51,13 @@ class LmStudio:
     def __init__(self, cfg: LlmConfig):
         self.cfg = cfg
         self.http = httpx.Client(base_url=cfg.base_url, timeout=300)
-        self.openai = OpenAI(base_url=f"{cfg.base_url}/v1", api_key="lm-studio")
-        self.aopenai = AsyncOpenAI(base_url=f"{cfg.base_url}/v1", api_key="lm-studio")
+        # The client's own defaults were 600 s and two retries, unseen (the code review, 2 December): a
+        # retry after the engine crashed had LM Studio load the model with its defaults, before
+        # _load_after_failure could load it as he does; and a dead LM Studio was waited on for half an hour.
+        timeout = httpx.Timeout(300, connect=10)
+        self.openai = OpenAI(base_url=f"{cfg.base_url}/v1", api_key="lm-studio", timeout=timeout, max_retries=0)
+        self.aopenai = AsyncOpenAI(base_url=f"{cfg.base_url}/v1", api_key="lm-studio", timeout=timeout,
+                                   max_retries=0)
         self._loading = threading.Lock()  # a reply's check and a background job's, not both loading
         # The evals' window on a yes or no (scenarios.memory_check, side_checks): with keep_odds
         # on, each ask also brings back the odds of its answer's first word, in `odds`.

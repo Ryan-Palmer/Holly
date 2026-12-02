@@ -131,18 +131,23 @@ def forecast(place: str, cfg: SearchConfig) -> Lookup:
     lines = [f"Weather for {label}. Temperatures in degrees Celsius, wind in miles an hour.",
              f"Local time there: {local:%H:%M} on {local:%A}, UTC{data['utc_offset_seconds'] / 3600:+g}.",
              f"Right now: {CONDITIONS.get(now['weather_code'], 'unknown')}, "
-             f"{now['temperature_2m']:.0f} degrees, wind {now['wind_speed_10m']:.0f}."]
+             f"{_whole(now['temperature_2m'])} degrees, wind {_whole(now['wind_speed_10m'])}."]
     today = datetime.date.fromisoformat(daily["time"][0])
     for i, day in enumerate(daily["time"]):
         rain = daily["precipitation_probability_max"][i]
         lines.append(
             f"{_day_name(datetime.date.fromisoformat(day), today)}: "
             f"{CONDITIONS.get(daily['weather_code'][i], 'unknown')}, "
-            f"{daily['temperature_2m_min'][i]:.0f} to {daily['temperature_2m_max'][i]:.0f} degrees, "
-            + (f"{rain:.0f} per cent chance of rain, " if rain is not None else "")
-            + f"wind up to {daily['wind_speed_10m_max'][i]:.0f}, gusts {daily['wind_gusts_10m_max'][i]:.0f}, "
+            f"{_whole(daily['temperature_2m_min'][i])} to {_whole(daily['temperature_2m_max'][i])} degrees, "
+            + (f"{_whole(rain)} per cent chance of rain, " if rain is not None else "")
+            + f"wind up to {_whole(daily['wind_speed_10m_max'][i])}, gusts {_whole(daily['wind_gusts_10m_max'][i])}, "
             f"sunrise {daily['sunrise'][i][-5:]}, sunset {daily['sunset'][i][-5:]}.")
     return done("\n".join(lines), True)
+
+
+def _whole(x: float) -> int:
+    """A figure to the nearest whole one: -0.3 is 0, not "-0" (the code review, 2 December)."""
+    return int(round(x))
 
 
 class WeatherTool(LookupTool):

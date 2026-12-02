@@ -82,8 +82,13 @@ def yes_or_no(*texts: str) -> bool | None:
             return full
         if NO.search(text):
             return False
-        if YES.search(text):
-            return True
+        if yes := YES.search(text):
+            # What follows a yes word may take it back: "Okay, don't", "Yeah, leave it" (the code
+            # review, 2 December: both were a yes).
+            rest = text[yes.end():]
+            if NOT_YET.search(rest):
+                continue
+            return not (NO.search(rest) or re.match(r"\W*(?:never ?mind|forget it|actually,? no)\b", rest, re.I))
     return None
 
 

@@ -277,6 +277,9 @@ SCROLL_END = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:scroll|go|move|j
 VOLUME_SAID = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:(turn|put|bring)\b(?: (?:it|the video|the sound|"
                          r"the volume|this|that))? (down|up)|(quieter|louder|mute|unmute)\b|volume (down|up)\b)", re.I)
 VOLUME_LOTS = re.compile(r"\b(a lot|lots|loads|much|right|way)\b", re.I)
+_VOLUME_FILLER = {"a", "bit", "little", "touch", "tad", "slightly", "please", "for", "me", "us", "holly", "now", "then",
+                  "more", "again", "louder", "quieter", "down", "up", "it", "the", "volume", "sound", "video", "too",
+                  "just", "notch", "few", "notches"}
 
 
 # A plain media command, done as said with no model: "pause", with nothing playing, went to the
@@ -306,7 +309,13 @@ def volume_said(request: str) -> list[str] | None:
     m = VOLUME_SAID.match(request)
     if not m:
         return None
-    word = (m.group(2) or m.group(4) or m.group(3)).lower()
+    # Up to the first stop, only how much: "bring up the menu", "put up the subtitles" were the volume
+    # (the code review, 2 December). "Turn it up, I can't hear it" still is.
+    after = re.split(r"[,.;!?]", request[m.end():], maxsplit=1)[0]
+    after = VOLUME_LOTS.sub(" ", after)
+    if any(w not in _VOLUME_FILLER for w in after.lower().split()):
+        return None
+    word =(m.group(2) or m.group(4) or m.group(3)).lower()
     if word in ("mute", "unmute"):
         return [word]
     name = "volume_down" if word in ("down", "quieter") else "volume_up"

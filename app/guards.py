@@ -51,8 +51,11 @@ PROMISED_RESEARCH = re.compile(r"\b(?:look into (?:it|that|this)|get on(?:to| wi
 # Anything less ("look into slugs", "find out about heat pumps"), he asks first: a quick
 # search now, or a report while he dozes? Told to ask, in a rule alone, he mostly didn't.
 REPORT_WANTED = re.compile(r"\b(?:research|report|write[- ]?up|write it (?:all )?up|in depth|in detail|properly|"
-                           r"proper (?:look|one|job)|full one|long one|while you doze|while you sleep|later)\b",
+                           r"proper (?:look|one|job)|full one|long one|while you doze|while you sleep)\b",
                            re.IGNORECASE)
+# "Later", too, but only as the answer to his search-or-report question: on any line ("I'll tell you
+# later"), it let a promise to look into it force a report (the code review, 2 December).
+REPORT_OR_LATER = re.compile(REPORT_WANTED.pattern + r"|\blater\b", re.IGNORECASE)
 # A report asked of him in so many words ("look into dog breeds for a small house and write
 # me a report"): his reply must call a tool (app/speak.py). Well into an evening's talk he
 # asked "a quick search now, or a proper report?" anyway, calling nothing, 5 times in 6 (on
@@ -256,7 +259,8 @@ ACTION_ASKED = re.compile(
     r"^\W*(?:(?:hey\s+|ok\s+|okay\s+|right\s+|now\s+)?holly\W+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?"
     r"(?:just\s+)?(?:play|pause|stop|resume|skip|turn|set|cancel|open|close|start|put|post|subscribe|unsubscribe|"
     # Not "search", "find" or "make": lookups and words, which say nothing was done to anything.
-    r"like|click|press|tap|scroll|go back|mute|unmute|switch|change|remind|queue|shuffle|"
+    # "Like" a thing ("like the video", "like it"), not "Like I said" (the code review, 2 December).
+    r"like(?=\s+(?:it|the|his|her|their|this (?:video|one|post|page)|that (?:video|one|post|page))\b|\W*$)|click|press|tap|scroll|go back|mute|unmute|switch|change|remind|queue|shuffle|"
     r"lower|raise|bring|exit|leave|delete|remove|add|rewind|fast[- ]?forward|go (?:back|forward)|"
     r"jump (?:back|forward|ahead))\b", re.IGNORECASE)
 

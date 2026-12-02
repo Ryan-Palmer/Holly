@@ -98,6 +98,9 @@ def test_not_yet_is_neither():
     assert bt.yes_or_no("Not yet") is None and bt.yes_or_no("Hang on") is None
     assert bt.yes_or_no("come out of full screen") is None  # a request of its own
     assert bt.yes_or_no("Hey Holly, no thanks") is False and bt.yes_or_no("Yes please Holly") is True
+    # A yes word taken back after it (the code review, 2 December).
+    assert [bt.yes_or_no(s) for s in ("Okay, don't", "Yeah, leave it", "Sure, never mind", "Okay, not yet")] \
+        == [False, False, False, None]
 
 
 def test_a_scroll_alone_is_done_as_said():
@@ -157,6 +160,10 @@ def test_the_videos_volume_is_turned_as_said():
     assert [x[1] for x in b.log if x[0] == "command"] == ["volume_down", "volume_up", "volume_up", "mute"]
     assert bs.parse_step("VOLUME DOWN", 0).text == "volume_down" and bs.parse_step("UNMUTE", 0).text == "unmute"
     assert bs.volume_said("turn off the TV") is None
+    # Only how much after it (the code review, 2 December).
+    assert bs.volume_said("bring up the menu") is None and bs.volume_said("put up the subtitles") is None
+    assert bs.volume_said("turn it up, I can't hear it") == ["volume_up"]
+    assert bs.volume_said("Could you turn the volume down a notch?") == ["volume_down"]
 
 
 PLAIN = ["Holly, could you turn down the video a bit?", "turn it down", "Turn the volume up a lot please", "louder",

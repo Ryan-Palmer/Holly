@@ -32,7 +32,7 @@ CASES = [
                          "You'll have it when I wake."],
      ["Heat pumps move heat.", "Slugs like beer."]),
     (REPORT_WANTED, ["A proper report, please.", "Write it up.", "Do it properly.", "Research it while you doze."],
-     ["Just a quick search.", "Search it now."]),
+     ["Just a quick search.", "Search it now.", "I'll tell you later."]),  # "later" only as an answer
     (OFFERED_REPORT, ["Quick search now, or shall I dig into it while I doze?", "Want a proper write-up?"],
      ["Shall I search for it?"]),
     (NO_CLOCK, ["I've no clock of my own.", "I can't tell you the time.", "No idea what time it is.",
@@ -222,10 +222,12 @@ def test_action_asked_is_a_request_not_a_question():
     from app import guards as g
 
     for s in ["Holly, start brewing the loose-leaf tea for six minutes.", "Pause it.", "Could you turn the music down?",
-              "Turn it off completely", "Please set a timer for ten minutes", "OK Holly, play some jazz"]:
+              "Turn it off completely", "Please set a timer for ten minutes", "OK Holly, play some jazz",
+              "Like the video, please.", "Holly, like it."]:
         assert g.ACTION_ASKED.search(s), s
     for s in ["Is the timer set?", "What's playing?", "I set the table earlier.", "The Tom Scott one.",
-              "[The timer 'tea': it's due now.]", "Did you pause it?"]:
+              "[The timer 'tea': it's due now.]", "Did you pause it?",
+              "Like I said, the boiler's broken."]:  # (the code review, 2 December)
         assert not g.ACTION_ASKED.search(s), s
 
 

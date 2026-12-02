@@ -401,7 +401,7 @@ async def prepare(holly, user: str) -> Request:
     # sort of, help me" was judged taken up, nothing could be named, and made to call a tool, he
     # started research on "the user wants me to do some research but hasn't said what" (28 November).
     choice = (required if offered
-              or (held and "research" in toolbox and guards.REPORT_WANTED.search(user)) else None)
+              or (held and "research" in toolbox and guards.REPORT_OR_LATER.search(user)) else None)
     if choice and not offered:  # a report, after his search-or-report question
         messages = with_note(messages, asked, notes.tool_named.format(tool="research"))
     # A status report, with one already in his history: he gave one without the tool,
