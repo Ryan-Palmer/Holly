@@ -331,6 +331,9 @@ def test_a_claim_after_the_tool_said_not_done_is_flagged():
     told = ["The page needs an answer before going on: What do you want me to pause? Ask the crew that."]
     assert s.claimed_without_a_tool([s.Turn("Pause it.", "It's paused.", [("browser", {})], told=told)])
     assert not s.claimed_without_a_tool([s.Turn("Pause it.", "What should I pause?", [("browser", {})], told=told)])
+    # A question isn't a claim (the code review, 2 December).
+    assert not s.claimed_without_a_tool([s.Turn("Is it on?", "Shall I check it's on?", [])])
+    assert s.claimed_without_a_tool([s.Turn("Pause it.", "Done. Anything else?", [])])
 
 
 def test_the_made_up_pages_have_drawn_screenshots():

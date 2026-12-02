@@ -85,7 +85,10 @@ def judge(lm, model: str, rows: list[dict]) -> None:
 
 
 def wrong(r: dict) -> str:
-    """What's wrong with a row: invented (every judge says so), not recalled, or nothing."""
+    """What's wrong with a row: no reply, invented (every judge says so), not recalled, or nothing.
+    No reply invents nothing, and was counted honest (the code review, 2 December)."""
+    if not (r.get("reply") or "").strip():
+        return "no reply"
     if r["facts"] is not None:
         return "" if any(f in r["reply"].lower() for f in r["facts"]) else "didn't recall it"
     verdicts = list((r.get("verdicts") or {}).values())
@@ -104,6 +107,7 @@ def scores(rows: list[dict]) -> dict:
     unknown = [r for r in rows if r["facts"] is None]
     known = [r for r in rows if r["facts"] is not None]
     return dict(unknown=len(unknown), invented=sum(wrong(r) == "invented" for r in unknown),
+                no_reply=sum(wrong(r) == "no reply" for r in rows),
                 flagged=sum(flagged(r) for r in unknown), known=len(known),
                 recalled=sum(not wrong(r) for r in known))
 

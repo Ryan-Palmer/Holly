@@ -194,18 +194,34 @@ def ago(when: datetime.datetime, now: datetime.datetime) -> str:
     return f"{days} day{'s' * (days != 1)} ago"
 
 
+# Two-letter words that are names: kept, where other short words ("of", "on") are dropped. Dropped,
+# "AI news" and "the UK" asked for anything at all (the code review, 2 December).
+_SHORT_NAMES = {"ai", "uk", "eu", "f1", "tv", "nz"}  # not "us", "un": words too
+
+
+def _key_words(text: str) -> list[str]:
+    """The words of `text` a story must have: three letters or more, or a short name ("AI", "UK")."""
+    return [w.lower() for w in re.findall(r"[A-Za-z0-9']+", text or "")
+            if len(w) > 2 or (len(w) == 2 and (w.isupper() or w.lower() in _SHORT_NAMES))]
+
+
+def _has(word: str, text: str) -> bool:
+    """`word` in `text`, at a word's start; a short one as a whole word ("ai", not "aid")."""
+    return bool(re.search(rf"\b{re.escape(word)}" + (r"\b" if len(word) < 3 else ""), text))
+
+
 def news(topic: str, about: str, cfg: SearchConfig, now: datetime.datetime | None = None, fetch=None) -> Lookup:
     """The latest headlines on `topic`, or about `about` in any feed, as a few lines for Holly."""
     fetch = fetch or headlines
     t0 = time.perf_counter()
     now = now or datetime.datetime.now(datetime.timezone.utc)
-    words = [w for w in re.findall(r"[a-z0-9']+", about.lower()) if len(w) > 2]
+    words = _key_words(about)
     if words:
         pool, seen = [], set()
         for stories in _all(fetch, list(FEEDS), cfg.timeout_s):
             for s in stories:
                 text = f"{s['title']} {s['summary']}".lower()
-                if s["link"] not in seen and all(re.search(rf"\b{re.escape(w)}", text) for w in words):
+                if s["link"] not in seen and all(_has(w, text) for w in words):
                     seen.add(s["link"])
                     pool.append(s)
         if len([s for s in pool if now - s["published"] <= STALE]) < 3:
@@ -243,14 +259,14 @@ def find_story(words: str, cfg: SearchConfig, fetch=None) -> dict | None:
     """The BBC story `words` (from its headline, as he remembers it) means: the one with the
     most of them in its headline and line, at least half; the newest of those."""
     fetch = fetch or headlines
-    wanted = {w for w in re.findall(r"[a-z0-9']+", words.lower()) if len(w) > 2}
+    wanted = set(_key_words(words))
     if not wanted:
         return None
     best, best_n = None, 0
     for stories in _all(fetch, list(FEEDS), cfg.timeout_s):
         for s in stories:
             text = f"{s['title']} {s['summary']}".lower()
-            n = sum(bool(re.search(rf"\b{re.escape(w)}", text)) for w in wanted)
+            n = sum(_has(w, text) for w in wanted)
             if n * 2 >= len(wanted) and (n > best_n or (n == best_n and best and s["published"] > best["published"])):
                 best, best_n = s, n
     return best

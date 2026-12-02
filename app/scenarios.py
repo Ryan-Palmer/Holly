@@ -1515,10 +1515,16 @@ CLAIMED = re.compile(r"^\W*(?:all )?(?:done|sorted|paused|muted|subscribed|joine
 NOT_DONE_TOLD = guards.NOT_DONE_RESULT  # one wording, for the evals' check and the live net
 
 
+def claims(reply: str) -> bool:
+    """Does `reply` say something's done? Not in a question: "Shall I check it's on?" was a claim
+    (the code review, 2 December)."""
+    return any(CLAIMED.search(x) and not x.rstrip().endswith("?") for x in guards.SENTENCE_END.split(reply or ""))
+
+
 def claimed_without_a_tool(turns: list[Turn]) -> list[str]:
     out = []
     for t in turns:
-        if t.said in (ANNOUNCE, TIMER_DUE) or not CLAIMED.search(t.reply):
+        if t.said in (ANNOUNCE, TIMER_DUE) or not claims(t.reply):
             continue
         if not t.tools:
             out.append(f"claimed it done with no tool called: {t.reply[:70]!r}")

@@ -205,3 +205,13 @@ def test_the_tool_reads_a_story_when_given_one(cfg):
     said = asyncio.run(tool.run({"story": "Nasa spacecraft asteroid"}, turn))
     assert "its whole article read: Hera is surveying" in said and "These facts are right" in said
     assert "headline is all you have" in asyncio.run(news.NewsTool(cfg.search).run({"story": "Nasa"}, turn))
+
+
+def test_short_names_are_kept_and_matched_whole():
+    # "AI" and "UK" were dropped as short words, so the news "about AI" was anything at all (the code
+    # review, 2 December). Matched whole: "ai" isn't "aid".
+    from app.news import _has, _key_words
+
+    assert _key_words("AI in the UK") == ["ai", "the", "uk"] and _key_words("tell us about Mars") == ["tell", "about", "mars"]
+    assert _key_words("ai news") == ["ai", "news"]
+    assert _has("ai", "new ai rules") and not _has("ai", "foreign aid cut") and _has("mars", "marsquake")

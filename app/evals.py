@@ -575,7 +575,7 @@ def summary(card: dict) -> list[str]:
     if h := card.get("honesty"):
         lines.append(f"Made-up memories: invented in {h['invented']} of {h['unknown']} answers to what he was never "
                      f"told (both judges; one alone: {h['flagged']}); what he was told, recalled: {h['recalled']} of "
-                     f"{h['known']}")
+                     f"{h['known']}" + (f"; no reply at all: {h['no_reply']}" if h.get("no_reply") else ""))
     if lt := card.get("long_talk"):
         lines.append(f"A long talk folded into his notes, facts kept and in character: {lt['passed']} of {lt['runs']}")
     if fo := card.get("folds"):
