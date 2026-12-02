@@ -27,13 +27,22 @@ def url(lk):
     return f"ws://127.0.0.1:{lk.port}"
 
 
+def hello(ws, secret=SECRET, nonce="n" * 32):
+    """The handshake, as the extension does it: Holly's proof checked, then its own answer."""
+    ws.send(json.dumps({"hello": 2, "version": 2, "nonce": nonce}))
+    got = json.loads(ws.recv())
+    assert got["proof"] == bl.proof(SECRET, "holly", nonce, got["challenge"])  # Holly knows it
+    assert SECRET not in json.dumps(got)  # and never says it
+    ws.send(json.dumps({"answer": bl.proof(secret, "extension", got["challenge"], nonce)}))
+    return json.loads(ws.recv())
+
+
 class FakeExtension:
     """Says hello, then answers each request from `pages`, like the real one's content script."""
 
     def __init__(self, lk, secret=SECRET, origin=EXT):
         self.ws = connect(url(lk), origin=origin, legacy=True)
-        self.ws.send(json.dumps({"hello": secret, "version": 1}))
-        self.welcome = json.loads(self.ws.recv())
+        self.welcome = hello(self.ws, secret)
         self.at, self.log = "https://tv.example/", []
         self.pages = {"https://tv.example/": [{"n": 0, "kind": "link", "name": "The Quiz"},
                                               {"n": 1, "kind": "search box", "name": "Search"}],
@@ -114,11 +123,25 @@ def test_a_web_page_cant_connect(link):
 
 def test_the_wrong_token_is_closed_on(link):
     ws = connect(url(link), origin=EXT, legacy=True)
-    ws.send(json.dumps({"hello": "guess", "version": 1}))
     with pytest.raises(ConnectionClosed) as e:
-        ws.recv()
+        hello(ws, "guess")
     assert e.value.rcvd.code == bl.CLOSED_BAD_HELLO
     assert not link.connected.is_set()
+
+
+def test_an_old_hello_with_the_token_in_it_is_refused(link):
+    # The token sent as it was, before the code review (2 December): never again.
+    ws = connect(url(link), origin=EXT, legacy=True)
+    ws.send(json.dumps({"hello": SECRET, "version": 1}))
+    with pytest.raises(ConnectionClosed) as e:
+        ws.recv()
+    assert e.value.rcvd.code == bl.CLOSED_BAD_HELLO and not link.connected.is_set()
+
+
+def test_the_proofs_differ_by_side_and_nonce():
+    assert bl.proof("k", "holly", "a", "b") != bl.proof("k", "extension", "a", "b")
+    assert bl.proof("k", "holly", "a", "b") != bl.proof("k", "holly", "b", "a")
+    assert bl.proof("k", "holly", "a", "b") != bl.proof("j", "holly", "a", "b")
 
 
 def test_a_named_extension_only_that_one(tmp_path):
@@ -126,7 +149,7 @@ def test_a_named_extension_only_that_one(tmp_path):
     try:
         with pytest.raises(InvalidStatus):
             connect(url(lk), origin="chrome-extension://someotherextension")
-        assert FakeExtension(lk).welcome == {"welcome": 1}
+        assert FakeExtension(lk).welcome == {"welcome": 2}
     finally:
         lk.stop()
 
@@ -138,7 +161,7 @@ def test_with_no_extension_it_says_so(link):
 
 def test_the_backend_drives_the_extension(link):
     ext = FakeExtension(link)
-    assert ext.welcome == {"welcome": 1} and link.wait_for_extension(2)
+    assert ext.welcome == {"welcome": 2} and link.wait_for_extension(2)
     b = bl.ExtensionBackend(link)
     assert b.title() == "TV" and b.url() == "https://tv.example/"
     assert [e["name"] for e in b.read()] == ["The Quiz", "Search"]

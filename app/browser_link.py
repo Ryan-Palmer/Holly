@@ -2,13 +2,21 @@
 on 127.0.0.1 that the extension connects to, and ExtensionBackend, browser_steps.Backend over it.
 
 Who may connect: only a Chrome extension (its Origin is chrome-extension://..., which no web
-page can claim), and only with the token in data/browser_link.token, written here the first
-time and pasted once into the extension's options. A web page can't connect at all; another
+page can claim), and only one that knows the token in data/browser_link.token, written here the
+first time and pasted once into the extension's options. A web page can't connect at all; another
 program on the PC can fake the Origin, but not know the token. Holly listens on 127.0.0.1
 only, and checks the Host header too, so a web page can't reach it through a DNS trick.
 
-The protocol, JSON both ways:
-  extension, first:  {"hello": TOKEN, "version": 1}       Holly: {"welcome": 1}, or closes
+The token itself is never sent, either way. Each side proves it knows it, Holly first: the
+extension sent it to whatever answered on 127.0.0.1:8766, and acted on what that asked before
+any welcome (the code review, 2 December), so a program there while Holly was off could have
+had the token, and the pages in his tab. Now it obeys only once Holly has proved himself.
+
+The protocol, JSON both ways (proof(who, a, b) = HMAC-SHA256 of "who|a|b" with the token, in hex):
+  extension, first:  {"hello": 2, "version": 2, "nonce": N}
+  Holly:             {"challenge": C, "proof": proof("holly", N, C)}   (the extension checks it)
+  extension:         {"answer": proof("extension", C, N)}
+  Holly:             {"welcome": 2}, or closes (4401)
   Holly asks:        {"id": 7, "op": "read" | "title" | "url" | "go" | "click" | "type"
                        | "scroll" | "screenshot" | "media" | "state" | ..., ...its arguments}
   extension answers: {"id": 7, "ok": true, "result": ...}  or  {"id": 7, "ok": false, "error": "..."}
@@ -24,6 +32,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import hmac
 import json
 import secrets
@@ -34,7 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TOKEN_FILE = ROOT / "data" / "browser_link.token"
 HOST = "127.0.0.1"
 PORT = 8766
-VERSION = 1
+VERSION = 2
 HELLO_TIMEOUT_S = 5.0
 ANSWER_TIMEOUT_S = 20.0  # a page load can take a while
 CLOSED_BAD_HELLO = 4401
@@ -65,6 +74,11 @@ def token(path: Path = TOKEN_FILE) -> str:
     t = secrets.token_urlsafe(24)
     path.write_text(t + "\n", encoding="utf-8")
     return t
+
+
+def proof(secret: str, who: str, a: str, b: str) -> str:
+    """What proves `who` knows the token, for these two nonces, without sending it."""
+    return hmac.new(secret.encode(), f"{who}|{a}|{b}".encode(), hashlib.sha256).hexdigest()
 
 
 def allowed_origin(origin: str | None, extension_id: str | None = None) -> bool:
@@ -142,7 +156,19 @@ class Link:
         except Exception:
             await conn.close(CLOSED_BAD_HELLO, "no hello")
             return
-        if not isinstance(hello, dict) or not hmac.compare_digest(str(hello.get("hello", "")), self.secret):
+        nonce = hello.get("nonce") if isinstance(hello, dict) else None
+        if not isinstance(nonce, str) or not 16 <= len(nonce) <= 128:
+            await conn.close(CLOSED_BAD_HELLO, "an old extension: reload it")
+            return
+        mine = secrets.token_hex(16)
+        await conn.send(json.dumps({"challenge": mine, "proof": proof(self.secret, "holly", nonce, mine)}))
+        try:
+            answer = json.loads(await asyncio.wait_for(conn.recv(), HELLO_TIMEOUT_S))
+        except Exception:
+            await conn.close(CLOSED_BAD_HELLO, "no answer")
+            return
+        if not isinstance(answer, dict) or not hmac.compare_digest(
+                str(answer.get("answer", "")), proof(self.secret, "extension", mine, nonce)):
             await conn.close(CLOSED_BAD_HELLO, "wrong token")
             return
         if self.conn is not None:  # a new extension (Chrome restarted, say) replaces the old

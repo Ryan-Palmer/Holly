@@ -4,7 +4,8 @@
 // take a screenshot with the numbers on. It never touches your other tabs. What's safe to do is
 // decided by Holly (app/browser_steps.py); this side only carries it out.
 //
-// The badge on its icon: "key" no token yet, "off" Holly not reachable, "…" acting, blank ready.
+// The badge on its icon: "key" no token yet (or the wrong one), "off" Holly not reachable, "!" something
+// else answered on his port and was ignored, "…" acting, blank ready.
 
 const LINK = 'ws://127.0.0.1:8766';
 const PING_MS = 20000;          // keeps Chrome's background worker awake while connected
@@ -79,24 +80,58 @@ async function connect() {
   }
 }
 
+// The token is never sent. Each side proves it knows it (app/browser_link.py, proof): Holly first,
+// and nothing he asks is done until he has. It was sent to whatever answered on 127.0.0.1:8766,
+// and what that asked was done before any welcome (the code review, 2 December).
+async function proof(token, who, a, b) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(token), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(`${who}|${a}|${b}`));
+  return [...new Uint8Array(sig)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+function sameText(a, b) {  // compared in full, whatever differs first
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 function listen(sock, token) {
-  sock.onopen = () => sock.send(JSON.stringify({hello: token, version: 1}));
-  sock.onmessage = event => {
-    const m = JSON.parse(event.data);
-    if (m.welcome) {
-      retryMs = 1000;
-      badge('', '#000');
-      clearInterval(pingTimer);
-      pingTimer = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('{"ping":1}'), PING_MS);
-    } else if (m.id !== undefined) {
-      handle(m);
+  const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  let proven = false;   // Holly has shown he knows the token
+  let trusted = false;  // and welcomed this side's answer: only now is anything he asks done
+  let notHolly = false;  // what answered couldn't prove it
+  sock.onopen = () => sock.send(JSON.stringify({hello: 2, version: 2, nonce}));
+  sock.onmessage = async event => {
+    let m;
+    try { m = JSON.parse(event.data); } catch (e) { return; }
+    if (!trusted) {
+      if (!proven && typeof m.challenge === 'string' && m.challenge.length >= 16) {
+        if (!sameText(m.proof, await proof(token, 'holly', nonce, m.challenge))) {
+          notHolly = true;
+          sock.close(4403, 'not Holly');  // something else on Holly's port: told nothing, does nothing
+          return;
+        }
+        proven = true;
+        sock.send(JSON.stringify({answer: await proof(token, 'extension', m.challenge, nonce)}));
+      } else if (proven && m.welcome) {
+        trusted = true;
+        retryMs = 1000;
+        badge('', '#000');
+        clearInterval(pingTimer);
+        pingTimer = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('{"ping":1}'), PING_MS);
+      }
+      return;
     }
+    if (m.id !== undefined) handle(m);
   };
   sock.onclose = event => {
     if (ws !== sock) return;  // an old socket, already replaced: not his link now
     clearInterval(pingTimer);
     ws = null;
-    badge(event.code === 4401 ? 'key' : 'off', '#888');  // 4401: the token was wrong
+    // 4401: Holly said the token was wrong; "!": what answered wasn't Holly (tried again later).
+    badge(event.code === 4401 ? 'key' : notHolly ? '!' : 'off', notHolly ? '#c00' : '#888');
     if (event.code !== 4401) retry();
   };
   sock.onerror = () => {};
