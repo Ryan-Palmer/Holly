@@ -5,9 +5,11 @@
 globalThis.hollyFilter = patterns => {
   const re = key => new RegExp(patterns[key], 'i');
   const name = re('name'), href = re('href'), money = re('money'), moneyButton = re('money_button');
+  // Its name, and its text where that's another (browser_steps._words).
+  const words = el => [el.name || ''].concat(el.text ? [el.text] : []);
   return el => Boolean(
-    name.test(el.name || '') || money.test(el.name || '') || href.test(el.href || '')
-    || (el.kind !== 'link' && moneyButton.test(el.name || ''))
+    words(el).some(w => name.test(w) || money.test(w)) || href.test(el.href || '')
+    || (el.kind !== 'link' && words(el).some(w => moneyButton.test(w)))
     || el.type === 'password' || (el.autocomplete || '').startsWith('cc-') || el.download);
 };
 
@@ -16,5 +18,6 @@ globalThis.hollyFilter = patterns => {
 // needs_confirming() is the same; the extension refuses a click on one unless Holly says it's confirmed.
 globalThis.hollyConfirm = patterns => {
   const confirm = new RegExp(patterns.confirm.join('|'), 'i');
-  return el => Boolean(el.kind !== 'link' && !(el.kind || '').endsWith('box') && confirm.test(el.name || ''));
+  return el => Boolean(el.kind !== 'link' && !(el.kind || '').endsWith('box')
+                       && [el.name || ''].concat(el.text ? [el.text] : []).some(w => confirm.test(w)));
 };

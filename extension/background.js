@@ -43,6 +43,22 @@ async function guardSite(url) {
   }
 }
 
+// A website, not this PC or the home network: a page could have had him open Holly's own monitor
+// (127.0.0.1:8765) or the router's settings (the code review, 2 December). As app/browser_steps.py's
+// not_a_website, here too.
+function guardAddress(url) {
+  let host;
+  try { host = new URL(url).hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, ''); } catch (e) { return; }
+  const v4 = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  const local = !host.includes('.') && !host.includes(':')
+    || /\.(localhost|local|lan|home|internal|arpa)$/.test(host)
+    || (v4 && (+v4[1] === 10 || +v4[1] === 127 || +v4[1] === 0 || (+v4[1] === 169 && +v4[2] === 254)
+               || (+v4[1] === 172 && +v4[2] >= 16 && +v4[2] <= 31) || (+v4[1] === 192 && +v4[2] === 168)
+               || (+v4[1] === 100 && +v4[2] >= 64 && +v4[2] <= 127)))
+    || (host.includes(':') && (host === '::1' || host === '::' || /^(fc|fd|fe8|fe9|fea|feb)/.test(host)));
+  if (local) throw new Error("that's an address on this PC or the home network, not a website");
+}
+
 // Checked against the page itself just before acting: never anything risky.
 async function guardElement(tabId, n) {
   const el = await inPage(tabId, 'describe', [n]);
@@ -312,6 +328,7 @@ const OPS = {
   // Opens the page in his tab, making the tab (in the "Holly" group) if there isn't one yet.
   async go({url}) {
     if (!/^https?:\/\//i.test(url)) throw new Error('only web pages: ' + url);
+    guardAddress(url);
     await guardSite(url);
     let tab = await hollyTab();
     if (tab) {
@@ -481,6 +498,7 @@ const OPS = {
   // A new tab in his group, which becomes his: a blank one, or a page.
   async newTab({url}) {
     if (url && !/^https?:\/\//i.test(url)) throw new Error('only web pages: ' + url);
+    if (url) guardAddress(url);
     if (url) await guardSite(url);
     const old = await hollyTab();
     const tab = await chrome.tabs.create({url: url || 'about:blank', active: true, windowId: old?.windowId});

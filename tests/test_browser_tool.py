@@ -1103,3 +1103,26 @@ def test_the_full_screen_question_says_nothing_is_done_yet():
     t, b = tool("CLICK 1", at=SHOW)
     asked = t.handle("play the quiz and expand it")
     assert asked.startswith("Not started yet") and "nothing else is done yet" in asked
+
+
+def test_open_and_new_tab_go_to_websites_only():
+    # Anything after OPEN was gone to: Holly's own monitor, a router's settings (the code review, 2 December).
+    from app import browser_steps as bs
+
+    for line in ["OPEN 127.0.0.1:8765/state", "OPEN http://192.168.1.1", "NEW TAB localhost:8765", "OPEN router.lan"]:
+        a = bs.parse_step(line, 3)
+        assert a.kind == "BAD" and "home network" in a.why, line
+    assert bs.parse_step("OPEN www.bbc.co.uk", 3).kind == "OPEN"
+    assert bs.parse_step("NEW TAB youtube.com", 3).text == "new_tab https://youtube.com"
+
+
+def test_the_filters_gaps_from_the_review():
+    # The code review, 2 December: "Authorize" and "Approve" got through; so did a button whose
+    # aria-label said "Close" over the words "Pay now".
+    from app import browser_steps as bs
+
+    assert bs.risky({"kind": "button", "name": "Authorize app"}) and bs.risky({"kind": "button", "name": "Approve"})
+    assert bs.risky({"kind": "button", "name": "Close", "text": "Pay now"})
+    assert bs.risky({"kind": "button", "name": "Close", "text": "Give £5"})
+    assert bs.needs_confirming({"kind": "button", "name": "Tidy", "text": "Clear watch history"})
+    assert not bs.risky({"kind": "button", "name": "Close", "text": "Close"})

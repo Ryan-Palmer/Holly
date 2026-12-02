@@ -19,6 +19,12 @@ globalThis.holly = (() => {
     return n.replace(/\s+/g, ' ').trim().slice(0, 140);
   };
 
+  // Its visible text, if that isn't its name (an aria-label can say "Close" on a "Pay now" button).
+  const textOf = (el, name) => {
+    const t = (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    return t && t !== name ? {text: t} : {};
+  };
+
   const kindOf = el => {
     const t = el.tagName.toLowerCase(), type = (el.getAttribute('type') || '').toLowerCase();
     const role = el.getAttribute('role');
@@ -28,6 +34,9 @@ globalThis.holly = (() => {
       return (type === 'search' || role === 'searchbox' || /search/i.test(nameOf(el) + el.name)) ? 'search box' : 'text box';
     }
     if (t === 'select') return 'list';
+    // <a role=button>: a button, as it acts (the code review, 2 December: it went as a link, past
+    // the checks for buttons).
+    if (role === 'button') return 'button';
     if (t === 'a' || role === 'link') return 'link';
     return role === 'tab' ? 'tab' : 'button';
   };
@@ -107,7 +116,7 @@ globalThis.holly = (() => {
         const key = k + '|' + n + '|' + href;
         if (seen.has(key)) continue;
         seen.add(key);
-        const item = {el, kind: k, name: n, href, type: (el.getAttribute('type') || '').toLowerCase(),
+        const item = {el, kind: k, name: n, ...textOf(el, n), href, type: (el.getAttribute('type') || '').toLowerCase(),
                       autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(),
                       download: el.hasAttribute('download'), below: r.top > innerHeight, top: r.top, left: r.left,
                       // opens another tab: Holly's own page doesn't move, so his check on a link skips it
@@ -150,7 +159,7 @@ globalThis.holly = (() => {
     describe(n) {
       const el = find(n);
       if (!el) throw new Error('that one has gone from the page');
-      return {kind: kindOf(el), name: nameOf(el), href: el.href ? String(el.href).split('#')[0] : '',
+      return {kind: kindOf(el), name: nameOf(el), ...textOf(el, nameOf(el)), href: el.href ? String(el.href).split('#')[0] : '',
               type: (el.getAttribute('type') || '').toLowerCase(),
               autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(), download: el.hasAttribute('download')};
     },

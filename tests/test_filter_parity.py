@@ -24,6 +24,10 @@ MADE_UP = [
     {"kind": "link", "name": "Get it", "href": "https://x.example/setup.exe"},
     {"kind": "button", "name": "Subscribe"}, {"kind": "button", "name": "Enter full screen"},
     {"kind": "link", "name": "Postcode"}, {"kind": "button", "name": "Submit"},
+    # The code review, 2 December: these got through.
+    {"kind": "button", "name": "Authorise"}, {"kind": "button", "name": "Approve request"},
+    {"kind": "button", "name": "Close", "text": "Pay now"}, {"kind": "button", "name": "Close", "text": "Give £5"},
+    {"kind": "button", "name": "Tidy", "text": "Clear watch history"}, {"kind": "button", "name": "Close", "text": "Close"},
 ]
 
 

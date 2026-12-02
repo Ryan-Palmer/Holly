@@ -86,9 +86,15 @@ MONEY = re.compile(FILTER["money"], re.I)
 MONEY_BUTTON = re.compile(FILTER["money_button"], re.I)
 
 
+def _words(el: dict) -> list[str]:
+    """What a person reads on it: its name, and its text where that's another (an aria-label of
+    "Close" on a button reading "Pay now": the code review, 2 December)."""
+    return [el["name"]] + ([el["text"]] if el.get("text") else [])
+
+
 def risky(el: dict) -> bool:
-    return bool(RISKY.search(el["name"]) or MONEY.search(el["name"]) or RISKY_HREF.search(el.get("href") or "")
-                or (el["kind"] != "link" and MONEY_BUTTON.search(el["name"]))
+    return bool(any(RISKY.search(w) or MONEY.search(w) for w in _words(el)) or RISKY_HREF.search(el.get("href") or "")
+                or (el["kind"] != "link" and any(MONEY_BUTTON.search(w) for w in _words(el)))
                 or el.get("type") == "password" or el.get("autocomplete", "").startswith("cc-")
                 or el.get("download"))
 
@@ -109,7 +115,8 @@ def needs_confirming(el: dict) -> bool:
     """A button on the ask-first list (CONFIRM): one-way, like a comment's Comment button or Clear
     watch history. Follow, subscribe and like aren't on it. Not a link (it only goes somewhere),
     nor a box (typing in one is undone by deleting it)."""
-    return el["kind"] != "link" and not el["kind"].endswith("box") and bool(CONFIRM.search(el["name"]))
+    return (el["kind"] != "link" and not el["kind"].endswith("box")
+            and any(CONFIRM.search(w) for w in _words(el)))
 
 
 class NotDone(Exception):
@@ -429,6 +436,26 @@ def fullscreen_said(request: str) -> bool | None:
     return True if SAYS_FULL.search(request) else None
 
 
+def not_a_website(url: str) -> str | None:
+    """Why `url` isn't a website to open, or None if it is: a web address on the internet, not this
+    PC or the home network. A page could have had him open his own monitor (127.0.0.1:8765) or the
+    router's settings, and anything at all after "OPEN" was gone to (the code review, 2 December)."""
+    import ipaddress
+
+    parsed = urlparse(url if "://" in url else "https://" + url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return "OPEN needs a web address, like www.example.com"
+    host = parsed.hostname.lower().rstrip(".")
+    try:
+        if not ipaddress.ip_address(host).is_global:
+            return "that's an address on this PC or the home network, not a website"
+    except ValueError:
+        if host == "localhost" or "." not in host or host.endswith((".localhost", ".local", ".lan", ".home",
+                                                                    ".internal", ".arpa")):
+            return "that's an address on this PC or the home network, not a website"
+    return None
+
+
 def parse_step(text: str, n: int, items: list[dict] | None = None) -> Action:
     line = text.strip().splitlines()[0].strip().strip("`*") if text.strip() else ""
     if c := BROWSER_COMMAND.match(line):
@@ -439,6 +466,8 @@ def parse_step(text: str, n: int, items: list[dict] | None = None) -> Action:
         url = c.group(2).strip("<>\"' ")
         if url and not url.startswith("http"):
             url = "https://" + url
+        if url and (why := not_a_website(url)):
+            return Action("BAD", text=line, why=why)
         return Action("BROWSER", text=command if not url else f"{command} {url}")
     m = re.match(r"(OPEN|CLICK|TYPE|SCROLL|DONE|ASK)\b[:\s]*(.*)", line, re.I)
     if not m:
@@ -462,6 +491,8 @@ def parse_step(text: str, n: int, items: list[dict] | None = None) -> Action:
         url = rest.strip("<>\"' ")
         if not re.match(r"(https?://)?[\w-]+(\.[\w-]+)+", url):
             return Action("BAD", text=line, why="OPEN needs a web address, like www.example.com")
+        if why := not_a_website(url):
+            return Action("BAD", text=line, why=why)
         return Action(kind, text=url if url.startswith("http") else "https://" + url)
     if kind == "SCROLL":
         words = rest.upper()

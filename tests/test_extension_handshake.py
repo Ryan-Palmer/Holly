@@ -71,3 +71,20 @@ def test_with_anything_else_on_the_port_it_does_nothing_and_goes():
     assert TOKEN not in json.dumps(seen[0])
     assert not any(isinstance(m, dict) and ("id" in m or "answer" in m) for m in seen[1:]), seen
     assert ("closed", 4403) in seen and "badge !" in printed, (seen, printed)
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_the_extension_opens_websites_not_this_pc_or_the_home_network():
+    # As browser_steps.not_a_website (the code review, 2 December).
+    from app.browser_steps import not_a_website
+
+    urls = ["https://www.bbc.co.uk/", "http://127.0.0.1:8765/state", "http://192.168.1.1", "http://localhost:8765",
+            "http://router.lan", "http://[::1]/", "http://8.8.8.8", "http://172.20.0.1", "https://youtube.com/watch"]
+    script = ("const src = require('fs').readFileSync(process.argv[1], 'utf8');"
+              r"eval(src.match(/function guardAddress[\s\S]*?\r?\n}\r?\n/)[0]);"
+              "for (const u of JSON.parse(process.argv[2])) { let ok = true; try { guardAddress(u) } catch (e) { ok = false }"
+              " console.log(ok) }")
+    out = subprocess.run([NODE, "-e", script, str(WORKER.parent.parent / "extension" / "background.js"), json.dumps(urls)],
+                         capture_output=True, text=True, timeout=20)
+    assert out.stdout.split() == [str(not_a_website(u) is None).lower() for u in urls], out.stderr
+    assert out.stdout.split()[:2] == ["true", "false"]
