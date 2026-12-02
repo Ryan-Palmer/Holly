@@ -88,16 +88,25 @@ def yes_or_no(*texts: str) -> bool | None:
             rest = text[yes.end():]
             if NOT_YET.search(rest):
                 continue
-            return not TAKEN_BACK.search(rest)
+            if YES_TAIL.match(rest):
+                return True
+            if TAKEN_BACK.match(rest):
+                return False
+            continue  # "Okay, I don't think so": not for a pattern to call; his reading of it decides
     return None
 
 
 # After a yes word, what takes it back, anywhere: "Okay, please don't", "Okay, actually don't". Not
 # "Sure, no problem" or "Yes, just play it" (the code review, 2 December: both were a no).
-# "Yeah, I don't mind", "Okay, why don't you" are still a yes (the code review, 2 December).
-TAKEN_BACK = re.compile(r"(?<!\bi )(?<!\bwhy )(?<!\byou )\b(?:don'?t|do not)\b(?!\s+(?:mind|care|worry|see why not))"
-                        r"|\b(?:leave it|never ?mind|forget it|actually,? no|not (?:now|yet|full ?screen))\b"
-                        r"|^\W*(?:no|nope|nah)\b(?!\s+(?:problem|worries|rush|bother))", re.I)
+# A yes, and only what goes with one after it (the third review, 2 December: a denylist read "Okay, I
+# don't think so" as a yes, and the one before "Yeah, I don't mind" as a no).
+YES_TAIL = re.compile(r"^(?:[\s,.!]+(?:please|thanks|thank you|cheers|holly|then|sure|go on|go ahead|do it|why not|"
+                      r"no problem|no worries|no bother|i don'?t mind|i don'?t care|that's fine|fine|great|lovely|perfect|"
+                      r"(?:just )?play it|put it on|(?:make it |go )?full ?screen|carry on|keep going|why don'?t you))*[\s,.!]*$",
+                      re.I)
+TAKEN_BACK = re.compile(r"^[\s,.!]*(?:actually[\s,]+)?(?:please[\s,]+)?(?:don'?t|do not|no|nope|nah|leave it|never ?mind|"
+                        r"forget it|not (?:now|yet|full ?screen))\b"
+                        r"(?!\s+(?:problem|worries|rush|bother))", re.I)
 
 
 # A yes or no to something one-way (Steps.ask_first): the whole reply, nothing else in it. Not "please"
@@ -247,7 +256,8 @@ class BrowserTool(Tool):
         answer = yes_or_no(heard, said)
         if self.waiting == "fullscreen" and self.steps.pending and answer is not None:
             out = self.steps.answer(answer)
-        elif self.waiting == "carry on" and answer is not False and any(CARRY_ON.search(x) for x in (heard, said)):
+        elif self.waiting == "carry on" and (answer is True or answer is None and any(CARRY_ON.search(x) for x in (heard, said))
+                                             and not re.search(r"\b(?:don'?t|not|no)\b", heard or "", re.I)):
             out = self.steps.do(self.request, self.done, self.max_steps)
         else:
             self.request, self.done = said, []

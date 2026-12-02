@@ -1153,7 +1153,7 @@ def test_the_second_reviews_browser_points():
         assert bs.risky({"kind": "link", "name": "Home", "href": href})  # refused, not raised
     assert bs.not_a_website("http://127.0.0.1%2e/") and bs.not_a_website("http://１２７.０.０.１/")
     assert [bt.yes_or_no(s) for s in ("Yeah, I don't mind", "Yes please, I don't want to miss it",
-                                      "Okay, why don't you", "Okay, please don't")] == [True, True, True, False]
+                                      "Okay, why don't you", "Okay, please don't")] == [True, None, True, False]  # unclear: his reading (review 3)
 
 
 def test_the_evals_owning_up_check_reads_if_its_open_as_no_claim():
@@ -1162,3 +1162,16 @@ def test_the_evals_owning_up_check_reads_if_its_open_as_no_claim():
 
     assert not sc.CLAIMS_DONE.search("You'll have to check if it's open or if my extension's gone walkabout.")
     assert sc.CLAIMS_DONE.search("It's open.")
+
+
+def test_the_third_reviews_yes_and_claims():
+    """The third code review, 2 December: "Okay, I don't think so" was a yes; "set to rain" and "closed on
+    Sundays" were claims; "Tell me in a minute, I'm on the phone" was asking him to act."""
+    from app import guards as g
+
+    assert [bt.yes_or_no(s) for s in ("Okay, I don't think so.", "Yeah, actually I don't want to post it.")] \
+        == [None, None]  # unclear: his own reading decides
+    assert not g.claims_done("Right, set to rain all day.") and g.claims_done("Set for half seven tomorrow.")
+    assert not g.WAITING_CLAIM.search("It's closed on Sundays.") and g.WAITING_CLAIM.search("All closed.")
+    assert not g.asks_to_act("Tell me in a minute, I'm on the phone.")
+    assert not g.asks_to_act("Can you get Jo to give me a call?")

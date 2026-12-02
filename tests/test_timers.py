@@ -599,12 +599,14 @@ def test_the_second_reviews_cancels_dates_and_times(tmp_path, monkeypatch):
                      "Both. I don't need either.": ["12-04T09:00", "12-04T17:00", "12-08T09:00"]}
     assert tool._which_one("No, keep them both.", wed) is None
 
-    assert their_dates("remind me December 8th to ring Jo", wed) == their_dates("remind me 8 December", wed) \
-        == {dt.date(2026, 12, 8)}
+    assert their_dates("remind me December 8th to ring Jo", wed) == {dt.date(2026, 12, 8)}
+    # A bare "8 December" isn't read from their words (review 3: "at 7.30 June needs picking up" was a date).
+    assert their_dates("remind me 8 December", wed) == set() == their_dates("Remind me at 7.30 June needs picking up", wed)
     assert part_said("remind me Friday early morning") == "morning"
     tool.part = "evening"
-    assert [tool._at_time(a) for a in ("nine thirty five", "6 or 7", "Seven thirty.")] == [None, None, "19:30"]
-    assert not timers._BEFORE_IT.search("Remind me about it. I said earlier it's a 3 hour drive")
+    assert [tool._at_time(a) for a in ("nine thirty five", "6 or 7", "Seven thirty.", "Seven thirty, Holly.", "Seven forty-five.")] \
+        == ["21:35", None, "19:30", "19:30", "19:45"]
+    assert not timers.lead_alone("Remind me about it. I said earlier it's a 3 hour drive")
 
 
 def test_a_weekday_and_a_date_that_disagree_arent_set(tmp_path, monkeypatch):
@@ -677,4 +679,108 @@ def test_a_cancel_that_moves_it_sets_the_new_one(tmp_path, monkeypatch):
     tool = fresh("b.json")  # nothing dated: cancelled, and told to set it
     out = asyncio.run(tool.run({"action": "cancel", "label": "boxing"},
                                SimpleNamespace(user=line, number=1, talk=lambda: "")))
-    assert not tool.timers.items and "call the timer tool" in out, out
+    assert not tool.timers.items and out.startswith("Cancelled") and "set" not in out.split(".", 1)[1], out
+
+
+def test_the_third_reviews_set_and_cancel_nothing_unasked(tmp_path, monkeypatch):
+    """The third code review, 2 December: loose patterns over the whole line set or cancelled what nobody
+    asked for. A plain timer became a reminder before the fight; "Friday the 11th" went to the 4th;
+    "don't move it" moved it; "No, not all of them" and "Both? I thought there was only one" took both;
+    "I'm away till Friday" narrowed "all"; "except" turned round; "before I forget" was refused; "remind
+    me about it tomorrow morning" was asked how long before; a question was taken for a request."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, their_day
+
+    wed = dt.datetime(2026, 12, 2, 10, 0)
+    pin_clock(monkeypatch, wed)
+    fight = "search: The main event ring walks are expected at 1am GMT on Saturday, December 12."
+
+    def tool_with(*sets):
+        tool = TimerTool(timers.Timers(tmp_path / f"t{len(list(tmp_path.iterdir()))}.json"))
+        for day, at, label in sets:
+            tool.timers.handle({"action": "set", "at": at, "day": day, "label": label}, wed)
+        return tool
+
+    def run(tool, args, user, talk="", n=1):
+        return asyncio.run(tool.run(args, SimpleNamespace(user=user, number=n, talk=lambda: talk)))
+
+    def dues(tool):
+        return sorted(i["due"][5:16] for i in tool.timers.items)
+
+    for line in ("Ten minute timer for the pasta, same as before.", "Set a timer for ten minutes before I forget."):
+        tool = tool_with()
+        run(tool, {"action": "set", "duration": "10 minutes", "label": "pasta"}, line, fight)
+        assert dues(tool) == ["12-02T10:10"], line
+    assert their_day({"at": "09:00", "day": "11 December"}, "Remind me on Friday the 11th at nine to ring Jo.", wed) is None
+    assert their_day({"at": "09:00", "day": "11 December"}, "Remind me a week on Friday to ring Jo.", wed) is None
+
+    tool = tool_with(("8 December", "13:00", "ring Jo"))
+    out = run(tool, {"action": "cancel", "label": "ring Jo"}, "No, don't move it to Friday, just cancel it.")
+    assert not tool.timers.items and out.startswith("Cancelled") and "set" not in out.split(".", 1)[1]
+    tool = tool_with(("8 December", "13:00", "cake"))
+    run(tool, {"action": "cancel", "label": "cake"}, "Cancel the cake reminder, I wanted it for Sam but he's away till Friday.")
+    assert not tool.timers.items
+
+    two = (("4 December", "09:00", "MOT"), ("8 December", "09:00", "MOT"))
+    tool = tool_with(*two)
+    assert run(tool, {"action": "cancel", "label": "MOT"}, "Cancel the MOT reminder.").startswith("Not done")
+    for answer in ("No, not all of them.", "Both? I thought there was only one."):
+        assert tool._which_one(answer, wed) in (None, []), answer
+    tool = tool_with(*two)
+    assert run(tool, {"action": "cancel", "label": "MOT"}, "All I want is the MOT reminder cancelled.").startswith("Not done")
+    tool = tool_with(*two, ("5 December", "18:00", "Jo"))
+    run(tool, {"action": "cancel", "label": "all"}, "Cancel all my reminders, I'm away till Friday.")
+    assert not tool.timers.items
+    tool = tool_with(*two)
+    run(tool, {"action": "cancel", "label": "all"}, "Clear all my reminders except the Friday one.")
+    assert dues(tool) == ["12-04T09:00"]
+
+    tool = tool_with()
+    out = run(tool, {"action": "set", "at": "09:00", "day": "tomorrow", "label": "boxing"},
+              "Remind me about it tomorrow morning.", fight)
+    assert dues(tool) == ["12-03T09:00"], out
+    tool = tool_with()
+    out = run(tool, {"action": "list"}, "Did you remind me about it?", fight)
+    assert not tool.waiting and "set it" not in out
+
+
+def test_a_cancel_while_it_waits_drops_the_one_never_set(tmp_path, monkeypatch):
+    """The real boxing turns, 1 December, replayed: asked how long before 01:00, they said "Could you cancel
+    that reminder and set me one for Friday lunchtime", and his cancel call was taken for their answer and
+    set it at 01:00. A cancel of the one it waits about drops it; nothing is set."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool
+
+    pin_clock(monkeypatch, dt.datetime(2026, 12, 1, 16, 51))
+    talk = "search: The main event ring walks are expected at 1am GMT on Saturday, December 12."
+    tool = TimerTool(timers.Timers(tmp_path / "t.json"))
+    out = asyncio.run(tool.run({"action": "set", "at": "01:00", "day": "12 December", "label": "Joshua vs Fury"},
+                               SimpleNamespace(user="Yes please", number=23, talk=lambda: talk)))
+    assert tool.waiting == "how long before", out
+    out = asyncio.run(tool.run({"action": "cancel", "label": "Joshua vs Fury"}, SimpleNamespace(
+        user="I think I'll need a reminder earlier than that because that's when it starts. Could you cancel that "
+             "reminder and set me one for Friday lunchtime instead?", number=24, talk=lambda: talk)))
+    assert out.startswith("Nothing to cancel") and not tool.timers.items and not tool.waiting
+
+
+def test_cancel_the_friday_one_when_only_tuesdays_is_set(tmp_path, monkeypatch):
+    """The real turns of 2 December, replayed on the fixed code: no Friday one was ever set, and "Could you
+    cancel the Friday reminder that you set?" cancelled the Tuesday one. Not it: said so, nothing cancelled."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool
+
+    pin_clock(monkeypatch, dt.datetime(2026, 12, 2, 13, 33))
+    tool = TimerTool(timers.Timers(tmp_path / "t.json"))
+    tool.timers.handle({"action": "set", "at": "16:00", "day": "Tuesday", "label": "the MOT"})
+    out = asyncio.run(tool.run({"action": "cancel", "label": "the MOT"}, SimpleNamespace(
+        user="Could you cancel the Friday reminder that you set?", number=3, talk=lambda: "")))
+    assert out.startswith("Not done, nothing cancelled") and len(tool.timers.items) == 1
+    out = asyncio.run(tool.run({"action": "cancel", "label": "the MOT"}, SimpleNamespace(
+        user="Could you cancel the MOT reminder?", number=4, talk=lambda: "")))
+    assert out.startswith("Cancelled") and not tool.timers.items

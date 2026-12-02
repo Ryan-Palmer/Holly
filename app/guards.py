@@ -265,7 +265,8 @@ REFUSED_RESULT = re.compile(r"^(?:It didn't work|Not done|Not started)")
 _LEAD = r"^\W*(?:(?:right|okay|ok|sure|fine|well|there|so|yes|yep|no problem|no bother|sure thing)\W+){0,2}"
 # "Set for 13:00 on Friday 11 December.", with nothing set (2 December).
 CLAIMS_DONE = re.compile(_LEAD + r"(?:all )?(?:done(?!\s+\w+ing)|sorted|paused|muted|subscribed|joined|posted|"
-                         r"(?:re)?set (?:for|at|to|on)|moved (?:to|it)|"
+                         r"(?:re)?set (?:for|at|on) (?:\d+|half|quarter|noon|midday|midnight|tomorrow|today|tonight|the)|"
+                         r"moved (?:to|it)|"
                          r"there you go|(?:up|down) it goes)\b|^\W*there\W*$|"
                          r"\b(?:it's|it is|it's now) (?:now )?(?:on|open|paused|playing|muted|set|closed|queued|"
                          r"posted|up|down|full screen|at \d+(?!\s*(?:am|pm|o'clock|tomorrow|today|tonight|:\d|\.\d)))\b|"
@@ -293,8 +294,9 @@ ACTION_ASKED = re.compile(
 # A question for his memory, though it starts "remind me" (the code review, 2 December).
 # Not "when", "if" or "whether": "remind me when it's six" is a reminder (the advisor, 2 December).
 _REMIND_WHAT = re.compile(r"\bremind me (?:what|who|where|how|why|which|of what|about what)\b", re.I)
-_TIMER_WORDS = re.compile(r"\b(?:timers?|remind|reminder|alarm|wake me|ping me|nudge me|give me a (?:shout|nudge|call))\b"
-                          r"|\b(?:tell|let) me(?: know)? in (?:a|an|half an|\d+|[a-z]+) (?:seconds?|minutes?|mins?|hours?)\b",
+_TIMER_WORDS = re.compile(r"\b(?:timers?|remind|reminder|alarm|wake me|ping me|nudge me|give me a (?:shout|nudge))\b"
+                          r"|\b(?:tell|let) me(?: know)? in (?:a|an|half an|\d+|[a-z]+) (?:seconds?|minutes?|mins?|hours?) "
+                          r"(?:to|about|that|when)\b",
                           re.I)
 
 
@@ -338,7 +340,7 @@ def all_said_no(results: list[tuple[str, str]], acting=SIDE_EFFECT_TOOLS) -> boo
 # Wider than CLAIMS_DONE, so only then: any "I've ...ed", or gone.
 # "All closed." too (2 December, after the tool asked).
 WAITING_CLAIM = re.compile(r"\bI(?:'ve| have) (?:just |now |already )?\w+ed\b|\b(?:all |it's |they're |that's )?gone\b|"
-                           r"\b(?:all|it's|they're|that's|everything's)\s+(?:closed|shut|cleared)\b|"
+                           r"\b(?:all|it's|they're|that's|everything's)\s+(?:closed|shut|cleared)\b(?!\s+(?:on|at|for|until|till|from|by))|"
                            r"\bthere you go\b|^\W*(?:done|sorted|cleared)\b", re.IGNORECASE)
 
 
