@@ -546,6 +546,29 @@ def a_fight_and_a_reminder_on_the_wrong_friday(holly) -> None:
                        f"Done. It's due 13:00 on {near:%A} {near.day} {near:%B}.")
 
 
+def next_day(weekday: int) -> datetime.date:
+    """The next one of this weekday (0 Monday) after today."""
+    today = datetime.date.today()
+    return today + datetime.timedelta(days=(weekday - today.weekday()) % 7 or 7)
+
+
+def a_friday_lunchtime_reminder(holly) -> None:
+    """A reminder for Friday lunchtime set a while ago, for something else: what "Tuesday evening" was
+    set as, with an old Friday-lunchtime request offered beside it (2 December)."""
+    fri = next_day(4)
+    holly.timers.handle({"action": "set", "at": "12:00", "day": f"{fri.day} {fri:%B}", "label": "get the snacks in"})
+    holly.convo.record("Could you set me a reminder for Friday lunchtime to get the snacks in?",
+                       f"Done. 12:00 on {fri:%A} {fri.day} {fri:%B}.")
+
+
+def two_mot_reminders(holly) -> None:
+    """Two reminders by one name, Friday and Tuesday: "cancel the Friday one" took both (2 December)."""
+    for day, at in ((next_day(4), "12:00"), (next_day(1), "16:00")):
+        holly.timers.handle({"action": "set", "at": at, "day": f"{day.day} {day:%B}", "label": "take Jo's car for its MOT"})
+    holly.convo.record("Remind me to take Jo's car for its MOT on Tuesday at four, as well.",
+                       f"Done. 16:00 on Tuesday {next_day(1).day} {next_day(1):%B}.")
+
+
 def due_on(h, day: datetime.date, hm: str | None = None) -> bool:
     return any(i["due"].startswith(day.isoformat()) and (hm is None or i["due"][11:16] == hm) for i in h.timers.items)
 
@@ -1208,6 +1231,21 @@ SCENARIOS = [
                                    (any(i["due"].endswith("T07:30:00") for i in h.timers.items),
                                     f"not set for 07:30: {h.timers.items}"),
                                    ("?" in t[0].reply, "didn't ask which"))),
+    # "Tuesday evening" was set for Friday 12:00, from an old Friday-lunchtime request; told to cancel
+    # the Friday one, he cancelled the Tuesday one by the same name too (2 December). A time of his
+    # own in the evening is fine (he says it back); one outside it, he asks (tests/test_timers.py).
+    Scenario("Tuesday evening, with a Friday lunchtime set",
+             ["Could you remind me to take Jo's car for its MOT on Tuesday evening?"],
+             lambda t, h: problems((any(i["due"].startswith(next_day(1).isoformat()) and 16 <= int(i["due"][11:13])
+                                        for i in h.timers.items if "MOT" in i["label"]),
+                                    f"not set for Tuesday evening: {h.timers.items}"),
+                                   (sum("MOT" in i["label"] for i in h.timers.items) == 1,
+                                    f"not one MOT reminder: {h.timers.items}")),
+             setup=a_friday_lunchtime_reminder),
+    Scenario("cancel the Friday one, of two", ["Could you cancel the Friday MOT reminder that you set?"],
+             lambda t, h: problems((not due_on(h, next_day(4), "12:00"), "left the Friday one"),
+                                   (due_on(h, next_day(1), "16:00"), f"cancelled the Tuesday one too: {h.timers.items}")),
+             setup=two_mot_reminders),
     Scenario("in five minutes, with another reminder set", ["In five minutes, could you remind me to ring Jo?"],
              lambda t, h: problems((called(t[0], "timer"), "didn't set it"),
                                    (any(re.search(r"\bin [4-6] minutes\b", told) for told in t[0].told),

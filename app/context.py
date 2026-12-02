@@ -449,7 +449,9 @@ async def prepare(holly, user: str) -> Request:
             choice = required
             # Named, as "required" alone can't say which: with the line's time of day in front of him,
             # he called the clock for "well remembered" and said "It's 09:16" (2 December).
-            if "recall" in toolbox.by_name:
+            # Not for a report, though: one he wrote is research's to read, and named recall he
+            # recalled "the coffee machine report" rather than read it, 9 times in 10 (2 December).
+            if "recall" in toolbox.by_name and not re.search(r"\breports?\b", user, re.I):
                 messages = with_note(messages, asked, notes.tool_named.format(tool="recall"))
             # Asked about the past ("what was I telling you an hour ago?"), the time now places his
             # history's stamps: the line goes in full. Day only, he couldn't, and recalled nothing,

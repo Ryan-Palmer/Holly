@@ -434,6 +434,17 @@ def test_asked_about_the_past_in_other_words_he_must_look(make_holly):
     assert judged[1].startswith("Just before: What did we do yesterday? / Lasagne")  # for follow-ups
 
 
+def test_asked_about_a_report_he_wrote_recall_isnt_named(make_holly):
+    """A report he wrote is research's to read: named recall, he recalled "the coffee machine
+    report" instead of reading it, 9 times in 10 (2 December). He must still call a tool."""
+    lm = FakeLm([[("recall", {"query": "coffee machine report"})], "Grinders matter."],
+                side=lambda system, user: "PAST" if system == archive.PAST_PROMPT else "")
+    holly = make_holly(lm)
+    respond(holly, "Holly, can you sum up the coffee machine report?")
+    assert lm.requests[0]["tool_choice"] == "required"
+    assert "That's for the recall tool" not in lm.requests[0]["messages"][-1]["content"]
+
+
 def test_a_status_reports_sections_get_a_longer_pause(make_holly, monkeypatch):
     from app import news
     from app.search import Lookup

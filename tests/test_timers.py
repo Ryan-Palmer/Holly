@@ -384,6 +384,10 @@ def test_their_day_beats_his_and_a_part_of_the_day_is_kept(tmp_path):
     assert their_day({"at": "09:00", "day": "Friday"}, "Remind me on the 8th of December.", wed) == "8 December"
     assert their_day({"at": "09:00", "day": "Friday"}, "Remind me on December 8th.", wed) == "8 December"
     assert their_day({"at": "09:00", "day": "Friday"}, "Remind me on Tuesday, December 8.", wed) == "Tuesday"
+    # A bare weekday names the day, not the week: his later Friday stands (the fight's, 2 December).
+    fight = "No, not that Friday. Cancel it: I wanted it on the Friday the fight is on."
+    assert their_day({"at": "13:00", "day": "Friday 11 December"}, fight, wed) is None
+    assert their_day({"at": "13:00", "day": "Saturday 12 December"}, fight, wed) == "Friday"
     assert part_said(crew) == "evening" and part_said("Morning, Holly, remind me on Friday to ring Jo.") is None
     assert part_said("this afternoon or this evening") is None
     assert not in_part("12:00", "evening") and in_part("16:00", "evening") and in_part("00:30", "tonight")
@@ -399,7 +403,27 @@ def test_their_day_beats_his_and_a_part_of_the_day_is_kept(tmp_path):
     assert due.weekday() == 1 and due.hour == 19, out
 
 
-def test_cancel_by_a_name_two_share_takes_the_one_they_said_or_asks(tmp_path):
+def pin_clock(monkeypatch, when: dt.datetime) -> None:
+    """app.timers's clock stopped at `when`."""
+    import types
+
+    class Fixed(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls.fromisoformat(when.isoformat())
+
+    monkeypatch.setattr(timers, "datetime", types.SimpleNamespace(
+        datetime=Fixed, date=dt.date, timedelta=dt.timedelta, time=dt.time))
+
+
+import pytest  # noqa: E402
+
+
+# A Wednesday; a Friday morning, the Friday one due today; a Tuesday morning, the Tuesday one today
+# (the code review, 2 December: the weekday said on its own day was always next week's).
+@pytest.mark.parametrize("when", [dt.datetime(2026, 12, 2, 13, 32), dt.datetime(2026, 12, 4, 9, 0),
+                                  dt.datetime(2026, 12, 8, 9, 0)])
+def test_cancel_by_a_name_two_share_takes_the_one_they_said_or_asks(tmp_path, monkeypatch, when):
     """"Cancel the Friday reminder": he passed its label, and the Tuesday one by that name went too
     (2 December). Their words single one out; if they don't, he's to ask; "both" cancels both."""
     import asyncio
@@ -407,6 +431,8 @@ def test_cancel_by_a_name_two_share_takes_the_one_they_said_or_asks(tmp_path):
     from types import SimpleNamespace
 
     from app.timers import TimerTool, Timers
+
+    pin_clock(monkeypatch, when)
 
     def two() -> TimerTool:
         tool = TimerTool(Timers(tmp_path / f"t{len(list(tmp_path.iterdir()))}.json"))
@@ -435,3 +461,55 @@ def test_cancel_by_a_name_two_share_takes_the_one_they_said_or_asks(tmp_path):
     tool = two()
     out = run(tool, dict(cancel, day="Tuesday"), "Cancel the MOT reminder.")  # his day narrows it
     assert [datetime.datetime.fromisoformat(i["due"]).weekday() for i in tool.timers.items] == [4], out
+    # "No, keep them both" isn't an answer, and "that's all" isn't all of them (the code review).
+    tool = two()
+    run(tool, cancel, "Cancel the MOT reminder.")
+    assert not tool.answers("No, keep them both.", 2)
+    tool = two()
+    out = run(tool, cancel, "Cancel the Friday MOT reminder, that's all.")
+    assert out.startswith("Cancelled:") and len(tool.timers.items) == 1, out
+    # A label that's only which one ("the Friday one") still finds it (2 December).
+    tool = two()
+    out = run(tool, {"action": "cancel", "label": "Friday MOT reminder"}, "Could you cancel the Friday MOT reminder?")
+    assert out.startswith("Cancelled:") and [datetime.datetime.fromisoformat(i["due"]).weekday()
+                                             for i in tool.timers.items] == [1], out
+    tool = two()
+    out = run(tool, {"action": "cancel", "label": "Friday one"}, "Cancel the Friday one.")
+    assert out.startswith("Cancelled:") and len(tool.timers.items) == 1, out
+
+
+def test_the_crews_day_and_time_read_carefully(tmp_path, monkeypatch):
+    """The code review, 2 December: "June 10 minutes" isn't 10 June; the crew's day stands through
+    "morning or evening?"; "seven thirty" is 19:30, not 19:00; "for dinner" or "good morning" isn't a
+    part of the day; and on a Tuesday, "Tuesday evening" is today's, not his Friday."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.timers import TimerTool, part_said, their_dates, their_day
+
+    wed = dt.datetime(2026, 12, 2, 13, 32)
+    assert their_dates("Remind me in the morning to ring June 10 minutes before she leaves", wed) == set()
+    assert their_dates("Remind me at 7 June needs picking up", wed) == set()
+    assert their_dates("Remind me on December 8th", wed) == their_dates("the 8th of December", wed) == {dt.date(2026, 12, 8)}
+    assert their_day({"at": "19:00", "day": "Friday"}, "Remind me Tuesday evening", dt.datetime(2026, 12, 8, 9)) == "Tuesday"
+    for line in ("remind me on Friday to book a table for dinner", "Remind me tomorrow to buy cereal for breakfast",
+                 "Holly, good morning, remind me at 5", "Okay, morning Holly, remind me", "Night, Holly. Remind me"):
+        assert part_said(line) is None, line
+    assert part_said("Remind me Friday lunchtime") == "lunchtime" and part_said("remind me tonight") == "tonight"
+
+    pin_clock(monkeypatch, dt.datetime(2026, 12, 2, 9, 0))
+    tool = TimerTool(timers.Timers(tmp_path / "t.json"))
+
+    def run(args, user, number):
+        return asyncio.run(tool.run(args, SimpleNamespace(user=user, number=number, talk=lambda: "")))
+
+    out = run({"action": "set", "at": "07:30", "day": "Friday", "label": "the MOT"},
+              "Remind me on Tuesday at half seven about the MOT", 1)
+    assert "?" in out or "morning" in out.lower(), out  # asked which half
+    run({"action": "set", "at": "19:30", "label": "the MOT"}, "Evening.", 2)
+    assert [i["due"] for i in tool.timers.items] == ["2026-12-08T19:30:00"]
+
+    out = run({"action": "set", "at": "12:00", "day": "Tuesday", "label": "the bins"}, "Remind me Tuesday evening about the bins", 3)
+    assert out.startswith("Not done, nothing set") and tool.answers("Seven thirty.", 4)
+    run({"action": "set", "at": "19:00", "day": "Tuesday", "label": "the bins"}, "Seven thirty.", 4)
+    assert "2026-12-08T19:30:00" in [i["due"] for i in tool.timers.items if i["label"] == "the bins"]
