@@ -79,12 +79,17 @@ def test_the_extension_opens_websites_not_this_pc_or_the_home_network():
     from app.browser_steps import not_a_website
 
     urls = ["https://www.bbc.co.uk/", "http://127.0.0.1:8765/state", "http://192.168.1.1", "http://localhost:8765",
-            "http://router.lan", "http://[::1]/", "http://8.8.8.8", "http://172.20.0.1", "https://youtube.com/watch"]
-    script = ("const src = require('fs').readFileSync(process.argv[1], 'utf8');"
+            "http://router.lan", "http://[::1]/", "http://8.8.8.8", "http://172.20.0.1", "https://youtube.com/watch",
+            # Written other ways (the code review, 2 December: Python and the extension disagreed).
+            "http://127.1/", "http://0x7f.0.0.1/", "http://0177.0.0.1/", "http://[::ffff:127.0.0.1]/",
+            "http://[::ffff:192.168.1.1]/", "http://[::ffff:8.8.8.8]/"]
+    script = ("require(process.argv[3]);"
+              "const src = require('fs').readFileSync(process.argv[1], 'utf8');"
               r"eval(src.match(/function guardAddress[\s\S]*?\r?\n}\r?\n/)[0]);"
               "for (const u of JSON.parse(process.argv[2])) { let ok = true; try { guardAddress(u) } catch (e) { ok = false }"
               " console.log(ok) }")
-    out = subprocess.run([NODE, "-e", script, str(WORKER.parent.parent / "extension" / "background.js"), json.dumps(urls)],
+    ext = WORKER.parent.parent / "extension"
+    out = subprocess.run([NODE, "-e", script, str(ext / "background.js"), json.dumps(urls), str(ext / "filter.js")],
                          capture_output=True, text=True, timeout=20)
     assert out.stdout.split() == [str(not_a_website(u) is None).lower() for u in urls], out.stderr
     assert out.stdout.split()[:2] == ["true", "false"]

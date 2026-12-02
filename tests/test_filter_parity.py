@@ -28,6 +28,11 @@ MADE_UP = [
     {"kind": "button", "name": "Authorise"}, {"kind": "button", "name": "Approve request"},
     {"kind": "button", "name": "Close", "text": "Pay now"}, {"kind": "button", "name": "Close", "text": "Give £5"},
     {"kind": "button", "name": "Tidy", "text": "Clear watch history"}, {"kind": "button", "name": "Close", "text": "Close"},
+    # A link onto this PC or the home network (the code review, 2 December).
+    {"kind": "link", "name": "Router settings", "href": "http://192.168.1.1/"},
+    {"kind": "link", "name": "Monitor", "href": "http://127.0.0.1:8765/state"},
+    {"kind": "link", "name": "Mapped", "href": "http://[::ffff:127.0.0.1]/"},
+    {"kind": "link", "name": "The BBC", "href": "https://www.bbc.co.uk/news"},
 ]
 
 

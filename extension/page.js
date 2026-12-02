@@ -20,8 +20,12 @@ globalThis.holly = (() => {
   };
 
   // Its visible text, if that isn't its name (an aria-label can say "Close" on a "Pay now" button).
+  // An input button shows its value, not text (the code review, 2 December: <input type=submit
+  // value="Pay now" aria-label="Close"> went by as "Close").
   const textOf = (el, name) => {
-    const t = (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const shown = el.tagName === 'INPUT' && ['submit', 'button', 'reset'].includes((el.type || '').toLowerCase())
+      ? el.value : el.innerText;
+    const t = (shown || '').replace(/\s+/g, ' ').trim().slice(0, 140);
     return t && t !== name ? {text: t} : {};
   };
 
@@ -37,7 +41,8 @@ globalThis.holly = (() => {
     // <a role=button>: a button, as it acts (the code review, 2 December: it went as a link, past
     // the checks for buttons).
     if (role === 'button') return 'button';
-    if (t === 'a' || role === 'link') return 'link';
+    // A link only if it is one: <button role=link> is a button, with a button's checks (the code review).
+    if (t === 'a' || (role === 'link' && !['button', 'input'].includes(t))) return 'link';
     return role === 'tab' ? 'tab' : 'button';
   };
 

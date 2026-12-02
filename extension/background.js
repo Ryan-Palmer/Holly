@@ -47,16 +47,7 @@ async function guardSite(url) {
 // (127.0.0.1:8765) or the router's settings (the code review, 2 December). As app/browser_steps.py's
 // not_a_website, here too.
 function guardAddress(url) {
-  let host;
-  try { host = new URL(url).hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, ''); } catch (e) { return; }
-  const v4 = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-  const local = !host.includes('.') && !host.includes(':')
-    || /\.(localhost|local|lan|home|internal|arpa)$/.test(host)
-    || (v4 && (+v4[1] === 10 || +v4[1] === 127 || +v4[1] === 0 || (+v4[1] === 169 && +v4[2] === 254)
-               || (+v4[1] === 172 && +v4[2] >= 16 && +v4[2] <= 31) || (+v4[1] === 192 && +v4[2] === 168)
-               || (+v4[1] === 100 && +v4[2] >= 64 && +v4[2] <= 127)))
-    || (host.includes(':') && (host === '::1' || host === '::' || /^(fc|fd|fe8|fe9|fea|feb)/.test(host)));
-  if (local) throw new Error("that's an address on this PC or the home network, not a website");
+  if (hollyLocalAddress(url)) throw new Error("that's an address on this PC or the home network, not a website");
 }
 
 // Checked against the page itself just before acting: never anything risky.
@@ -66,9 +57,10 @@ async function guardElement(tabId, n) {
   return el;
 }
 
-function badge(text, colour) {
+function badge(text, colour, title = 'Holly') {
   chrome.action.setBadgeText({text});
   chrome.action.setBadgeBackgroundColor({color: colour});
+  chrome.action.setTitle?.({title});
 }
 
 // The link -----------------------------------------------------------------------------
@@ -146,8 +138,13 @@ function listen(sock, token) {
     if (ws !== sock) return;  // an old socket, already replaced: not his link now
     clearInterval(pingTimer);
     ws = null;
-    // 4401: Holly said the token was wrong; "!": what answered wasn't Holly (tried again later).
-    badge(event.code === 4401 ? 'key' : notHolly ? '!' : 'off', notHolly ? '#c00' : '#888');
+    // 4401: Holly said the token was wrong. "!": what answered couldn't prove it knows this token:
+    // the token pasted here isn't Holly's (the likelier), or something else is on his port. This
+    // side can't tell which (the code review, 2 December: it only ever said "not Holly").
+    if (event.code === 4401) badge('key', '#888', "Holly says the token is wrong: paste his again in the options");
+    else if (notHolly) badge('!', '#c00', "The token here isn't Holly's, or something else is on his port: "
+                                          + "check the token in the options");
+    else badge('off', '#888', "Holly isn't running");
     if (event.code !== 4401) retry();
   };
   sock.onerror = () => {};
@@ -205,6 +202,8 @@ async function needTab() {
   const tab = await hollyTab();
   if (!tab) throw new Error("there's no page open yet");
   await guardSite(tab.url || '');
+  // Where the tab is now, too: a link or a redirect may have taken it onto the home network.
+  if (/^https?:/.test(tab.url || '')) guardAddress(tab.url);
   return tab;
 }
 
@@ -347,6 +346,7 @@ const OPS = {
     const tab = await hollyTab();
     if (!tab || !/^https?:/.test(tab.url || '')) return [];
     await guardSite(tab.url);
+    guardAddress(tab.url);
     return inPage(tab.id, 'read', [90]);
   },
 
@@ -446,6 +446,7 @@ const OPS = {
     const tab = await hollyTab();
     if (!tab || !/^https?:/.test(tab.url || '')) return {found: false};
     await guardSite(tab.url);
+    guardAddress(tab.url);
     const m = await inPage(tab.id, 'media');
     if (!m.playing && (await chrome.tabs.get(tab.id)).audible) {
       return {...m, found: true, playing: true, audible: true, seen: !!m.found};

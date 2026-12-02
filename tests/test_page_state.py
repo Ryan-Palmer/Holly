@@ -65,3 +65,23 @@ def test_typing_marks_the_box():
     page = (ROOT / "extension" / "page.js").read_text(encoding="utf-8")
     typing = page[page.index("    type(n, words, enter) {"):page.index("el.focus();", page.index("    type(n, words, enter) {"))]
     assert "data-holly-typed" in typing
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_an_input_buttons_value_and_a_button_called_a_link():
+    """The code review, 2 December: <input type=submit value="Pay now" aria-label="Close"> went by
+    as "Close" (its value unread), and <button role=link> as a link, past the checks for buttons."""
+    page = (ROOT / "extension" / "page.js").read_text(encoding="utf-8")
+    funcs = page[page.index("  const nameOf = "):page.index("  // The page and every shadow root")]
+    script = r"""
+const mk = (tag, attrs, props) => ({tagName: tag, attrs, innerText: '', value: '', isContentEditable: false,
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, querySelector() { return null; }, ...props});
+globalThis.document = {getElementById: () => null};
+""" + funcs + r"""
+const pay = mk('INPUT', {type: 'submit', 'aria-label': 'Close'}, {type: 'submit', value: 'Pay now'});
+const btn = mk('BUTTON', {role: 'link'}, {innerText: 'Give £5'});
+console.log(JSON.stringify([nameOf(pay), textOf(pay, nameOf(pay)), kindOf(pay), kindOf(btn)]));
+"""
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == ["Close", {"text": "Pay now"}, "button", "button"]

@@ -1130,3 +1130,15 @@ def test_the_filters_gaps_from_the_review():
     assert bs.risky({"kind": "button", "name": "Close", "text": "Give £5"})
     assert bs.needs_confirming({"kind": "button", "name": "Tidy", "text": "Clear watch history"})
     assert not bs.risky({"kind": "button", "name": "Close", "text": "Close"})
+
+
+def test_websites_only_however_the_address_is_written():
+    """The code review, 2 December: "127.1" and "0x7f.0.0.1" got through Python's check, and a link
+    on a page to the router could be clicked. Both refused now (the extension too: the parity tests)."""
+    from app import browser_steps as bs
+
+    for url in ("http://127.1/", "http://0x7f.0.0.1/", "http://0177.0.0.1/", "http://[::ffff:127.0.0.1]/"):
+        assert bs.not_a_website(url), url
+    assert bs.not_a_website("https://1password.com") is None and bs.not_a_website("http://8.8.8.8") is None
+    assert bs.risky({"kind": "link", "name": "Router settings", "href": "http://192.168.1.1/"})
+    assert not bs.risky({"kind": "link", "name": "The BBC", "href": "https://www.bbc.co.uk/news"})

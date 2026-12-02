@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+import socket
 from pathlib import Path
 import time
 from dataclasses import dataclass
@@ -93,7 +94,11 @@ def _words(el: dict) -> list[str]:
 
 
 def risky(el: dict) -> bool:
-    return bool(any(RISKY.search(w) or MONEY.search(w) for w in _words(el)) or RISKY_HREF.search(el.get("href") or "")
+    # A link to this PC or the home network too ("http://192.168.1.1/"): never offered, and the
+    # extension refuses it (the code review, 2 December: one on a page could be clicked).
+    href = el.get("href") or ""
+    return bool(any(RISKY.search(w) or MONEY.search(w) for w in _words(el)) or RISKY_HREF.search(href)
+                or (re.match(r"https?://", href, re.I) and not_a_website(href))
                 or (el["kind"] != "link" and any(MONEY_BUTTON.search(w) for w in _words(el)))
                 or el.get("type") == "password" or el.get("autocomplete", "").startswith("cc-")
                 or el.get("download"))
@@ -446,6 +451,13 @@ def not_a_website(url: str) -> str | None:
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         return "OPEN needs a web address, like www.example.com"
     host = parsed.hostname.lower().rstrip(".")
+    # As a browser reads an address: "127.1", "0x7f.0.0.1" and "0177.0.0.1" are all 127.0.0.1 to
+    # Chrome (the code review, 2 December: they got through here).
+    if re.fullmatch(r"[0-9a-fx.]+", host) and re.search(r"\d", host):
+        try:
+            host = socket.inet_ntoa(socket.inet_aton(host))
+        except OSError:
+            pass
     try:
         if not ipaddress.ip_address(host).is_global:
             return "that's an address on this PC or the home network, not a website"
