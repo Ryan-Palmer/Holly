@@ -1,5 +1,5 @@
 """The ship, turning, for the face window while Holly starts up: the monitor's green wireframe
-(app/monitor_ship.js, kept local and out of git), drawn as the monitor page draws it.
+(app/monitor_ship.js), drawn as the monitor page draws it.
 
 The line set is JavaScript, made for the page, so node runs it once and hands back the points;
 without the file or node there's no ship, and the window shows his still as it did before."""

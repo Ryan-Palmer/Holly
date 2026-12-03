@@ -683,7 +683,7 @@ function tick() {
   }
 }
 setInterval(tick, 1000);
-if (window.SHIP) {  // kept local (app/monitor_ship.js): without it, the bar as it was
+if (window.SHIP) {  // app/monitor_ship.js: without it, the bar as it was
   const ship = shipCanvas(window.SHIP, 2.5, 0.12);
   ship.className = "mast-ship";
   ship.setAttribute("aria-hidden", "true");

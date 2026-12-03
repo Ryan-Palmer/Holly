@@ -41,7 +41,7 @@ from . import citations, context, events as ev
 from .config import load_config
 
 PAGE = Path(__file__).with_name("monitor.html")
-SHIP = Path(__file__).with_name("monitor_ship.js")  # the waiting screen's ship; the page does without it
+SHIP = Path(__file__).with_name("monitor_ship.js")  # the ship beside his name; the page does without it
 POLL_S = 0.3
 # A day's log by name: a date and nothing else. "?day=../.." read any .jsonl file (the code review,
 # 2 December).

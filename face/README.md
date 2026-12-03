@@ -37,9 +37,8 @@ does his face, until someone speaks. Its log is `face/data/server.log`.
 
 While the rest of Holly starts up, the window shows the monitor's green
 wireframe ship turning (`ship.py`). When he's listening, it cuts to black and
-he fades in over half a second. The ship's line set (`app/monitor_ship.js`) is
-kept out of git, and node reads it. Without either, the window shows his still
-until he's up.
+he fades in over half a second. node reads the ship's line set from
+`app/monitor_ship.js`. Without node, the window shows his still until he's up.
 
 By default he's on an old monitor: curved glass in a bezel, scanlines, a
 phosphor mask, a soft glow round bright parts, reflections and a bar rolling
