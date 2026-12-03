@@ -269,6 +269,8 @@ class PlaywrightBackend:
             self._page_call(f"holly.media(); return holly.volume('{which}');")
         elif name == "seek":  # `url` carries the seconds, back negative
             self._page_call(f"holly.media(); return holly.seek({int(url)});")
+        elif name == "volume_set":  # `url` carries the level, 0 to 100
+            self._page_call(f"holly.media(); return holly.volume('set', {int(url)});")
         elif name in ("exit_fullscreen", "pause", "resume"):
             js = {"exit_fullscreen": "exitFullscreen", "pause": "pause", "resume": "resume"}[name]
             self._page_call(f"holly.media(); return await holly.{js}();")

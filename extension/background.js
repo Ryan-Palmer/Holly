@@ -293,10 +293,12 @@ const PLAYER_FULL_SCREEN = `(() => {
 // Run in the page's own world: the volume through the player's own controls, where the page has
 // a player that keeps its own level (YouTube's): set on the video alone, YouTube put its level
 // back straight after (1 December). null where there's no such player: page.js sets the video's.
-function playerVolume(which) {
+function playerVolume(which, level) {
   const p = document.getElementById('movie_player');
   if (!p || typeof p.getVolume !== 'function' || typeof p.setVolume !== 'function') return null;
-  if (which === 'mute') p.mute();
+  if (which === 'set') {  // to a level, 0 to 100: 0 is muted
+    if (level > 0) { p.unMute(); p.setVolume(level); } else p.mute();
+  } else if (which === 'mute') p.mute();
   else if (which === 'unmute') p.unMute();
   else {
     if (which === 'up' && p.isMuted()) p.unMute();  // turned down, a muted video stays muted
@@ -475,14 +477,17 @@ const OPS = {
     await inPage(tab.id, 'resume');
   },
 
-  // The video's volume: up, down, mute or unmute.
-  async volume({which}) {
-    if (!['up', 'down', 'mute', 'unmute'].includes(which)) throw new Error('no such volume: ' + which);
+  // The video's volume: up, down, mute or unmute, or set to a level (0 to 100).
+  async volume({which, level}) {
+    if (!['up', 'down', 'mute', 'unmute', 'set'].includes(which)) throw new Error('no such volume: ' + which);
+    if (which === 'set' && !(Number.isInteger(level) && level >= 0 && level <= 100)) {
+      throw new Error('no such level: ' + level);
+    }
     const tab = await needTab();
     await inPage(tab.id, 'media');
     const [{result} = {}] = await chrome.scripting.executeScript(
-      {target: {tabId: tab.id}, world: 'MAIN', func: playerVolume, args: [which]});
-    return result ?? inPage(tab.id, 'volume', [which]);
+      {target: {tabId: tab.id}, world: 'MAIN', func: playerVolume, args: [which, level ?? null]});
+    return result ?? inPage(tab.id, 'volume', [which, level ?? null]);
   },
 
   // Back or on in the video, by so many seconds (back negative).

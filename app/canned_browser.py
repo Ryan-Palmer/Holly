@@ -200,6 +200,8 @@ class CannedBrowser:
             self.volume, self.muted = min(100, self.volume + 20), False
         elif name in ("mute", "unmute"):
             self.muted = name == "mute"
+        elif name == "volume_set":  # as the page script sets it: 0 is muted
+            self.volume, self.muted = int(url), int(url) == 0
         elif name == "seek":
             self.seconds = max(0, getattr(self, "seconds", 300) + int(url))
         elif name == "fullscreen":

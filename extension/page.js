@@ -333,10 +333,12 @@ globalThis.holly = (() => {
 
     // The video's own volume, as its slider sets it: up or down a fifth, mute or unmute. Its
     // level after, 0 to 100.
-    volume(which) {
+    volume(which, level) {
       const v = mainVideo().video;
       if (!v) throw new Error('no video on the page');
-      if (which === 'mute') v.muted = true;
+      if (which === 'set') {  // to a level, 0 to 100: 0 is muted
+        if (level > 0) { v.muted = false; v.volume = level / 100; } else v.muted = true;
+      } else if (which === 'mute') v.muted = true;
       else if (which === 'unmute') v.muted = false;
       else {
         if (which === 'up') v.muted = false;  // turned down, a muted video stays muted: not made louder

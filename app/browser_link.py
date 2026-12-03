@@ -274,6 +274,9 @@ class ExtensionBackend:
         if name in VOLUMES:
             self.link.ask("volume", which=VOLUMES[name])
             return
+        if name == "volume_set":  # `url` carries the level, 0 to 100
+            self.link.ask("volume", which="set", level=int(url))
+            return
         self.link.ask(self.COMMANDS[name], **({"url": url} if url else {}))
 
     def screenshot(self, pairs: list[list]) -> bytes:

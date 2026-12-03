@@ -221,6 +221,7 @@ SCROLL TOP, or SCROLL BOTTOM: right to the top or the bottom of the page
 FULLSCREEN, or EXIT FULLSCREEN: the video on the page
 PAUSE, or RESUME: the video or sound on the page
 VOLUME UP, VOLUME DOWN, MUTE, or UNMUTE: the video's own volume, as its slider sets it
+VOLUME <0 to 100>: the video's volume set to that level, a percentage ("half" is VOLUME 50)
 BACK: the page before
 NEW TAB, or NEW TAB <web address>: open another tab
 CLOSE TAB: close the tab you're on
@@ -314,6 +315,55 @@ def media_said(request: str) -> str | None:
     if said in ("unpause", "resume"):
         return "resume"
     return "exit_fullscreen" if re.match(r"(come out|exit|leave|get out)", said) else "fullscreen"
+
+
+_UNITS = "one|two|three|four|five|six|seven|eight|nine"
+_TEENS = "ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
+_TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
+_NUMBER = {w: n for n, w in enumerate(["zero", *_UNITS.split("|"), *_TEENS.split("|")])}
+_NUMBER.update({w: 20 + 10 * i for i, w in enumerate(_TENS.split("|"))}, **{"a hundred": 100, "one hundred": 100})
+
+# The video's volume set to a level, said plainly, done as said with no model: "set the video volume
+# to 10%" had the steps' model ask "how do you want me to set the volume to 10?" three times, and
+# "to 50" went in as a step down, told "Done" (3 December). The level: a number (a percentage),
+# "half", "a quarter", "three quarters", "full" or "max".
+VOLUME_TO = re.compile(r"^\W*(?:(?:i said|yeah|hey holly|holly)\W+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?"
+                       r"(?:set|put|turn|make|bring|change|have|get)\b(?P<what>[^.?!]{0,40}?)\s(?:to|at|on)\s+"
+                       r"(?P<level>three quarters|(?:a )?(?:half|quarter)|full|max(?:imum)?|\d{1,3}|"
+                       rf"(?:{_TENS})(?:[- ](?:{_UNITS}))?|{_TEENS}|{_UNITS}|zero|a hundred|one hundred)\b"
+                       r"(?P<pc>\s*(?:%|per ?cent))?(?P<rest>[^.?!]*)[.?!]*\s*$", re.I)
+_LEVEL_WORDS = {"half": 50, "a half": 50, "quarter": 25, "a quarter": 25, "three quarters": 75, "full": 100,
+                "max": 100, "maximum": 100}
+_LEVEL_FILLER = {"the", "a", "of", "on", "in", "its", "video", "volume", "sound", "level", "please", "holly", "for",
+                 "me", "us", "thanks", "thank", "you", "cheers", "now", "then", "this", "it"}
+_NOT_THE_VIDEO = re.compile(r"\b(?:timer|alarm|reminder|heating|thermostat|oven|lights?|spotify|music|song)\b", re.I)
+
+
+def volume_level_said(request: str) -> int | None:
+    """The level, 0 to 100, a plain "set the volume to ..." request asks for; None if it isn't one.
+    About the volume or the sound, or the video (or "it") with a percentage or a fraction: "set a
+    timer to 10", "turn the heating to 20" aren't."""
+    m = VOLUME_TO.match(request or "")
+    if not m:
+        return None
+    what, rest, said = m["what"].lower(), m["rest"].lower(), m["level"].lower()
+    if any(w.strip(" ,") not in _LEVEL_FILLER for w in rest.split()):
+        return None
+    if said in _LEVEL_WORDS:
+        level, fraction = _LEVEL_WORDS[said], True
+    else:
+        level = int(said) if said.isdigit() else _NUMBER.get(said, None)
+        if level is None:  # "seventy five", "twenty-one"
+            level = sum(_NUMBER[w] for w in re.split(r"[- ]", said))
+        fraction = False
+    about = f"{what} {rest}"
+    if _NOT_THE_VIDEO.search(about) or not 0 <= level <= 100:
+        return None
+    if re.search(r"\b(?:volume|sound|loudness)\b", about):
+        return level
+    if re.search(r"\b(?:video|it|this)\b", about) and (m["pc"] or fraction):
+        return level
+    return None
 
 
 def volume_said(request: str) -> list[str] | None:
@@ -479,6 +529,10 @@ def not_a_website(url: str) -> str | None:
 
 def parse_step(text: str, n: int, items: list[dict] | None = None) -> Action:
     line = text.strip().splitlines()[0].strip().strip("`*") if text.strip() else ""
+    if v := re.match(r"VOLUME\s*(?:TO\s*)?(\d{1,3})\s*%?\s*$", line, re.I):
+        if int(v[1]) > 100:
+            return Action("BAD", text=line, why="a volume is 0 to 100")
+        return Action("BROWSER", text=f"volume_set {int(v[1])}")
     if c := BROWSER_COMMAND.match(line):
         words = c.group(1).upper().replace(" ", "")
         command = {"FULLSCREEN": "fullscreen", "EXITFULLSCREEN": "exit_fullscreen", "PAUSE": "pause",
@@ -688,6 +742,8 @@ class Steps:
         """A browser command, then checked on the page where it can be (NotDone if it didn't take)."""
         if name in ("volume_up", "volume_down"):
             return self.volume([name])
+        if name == "volume_set":
+            return self.set_volume(int(url))
         if name == "fullscreen":
             self.expand_small_player()
         saw = False
@@ -742,6 +798,28 @@ class Steps:
         if self.HOLD_S:
             time.sleep(self.HOLD_S)
         if not moved():
+            raise NotDone("the volume changed, then the page put it back")
+
+    def set_volume(self, level: int) -> None:
+        """The video's volume set to `level` (0 to 100; 0 is muted), then checked: the page shows it
+        there, and still there a moment later (YouTube puts its own level back)."""
+        if not self.b.media().get("found"):
+            raise NotDone("there's no video on the page")
+        self.b.command("volume_set", str(level))
+
+        def there() -> bool:
+            m = self.b.media()
+            if level == 0:
+                return bool(m.get("muted")) or m.get("volume") == 0
+            return not m.get("muted") and m.get("volume") is not None and abs(m["volume"] - level) <= 2
+
+        if not self.until(there, self.SETTLE_S):
+            if self.b.media().get("volume") is None:
+                raise NotDone("the page didn't say what the video's volume is, so it can't be told it changed")
+            raise NotDone(f"the volume was set to {level}, but the video shows {self.b.media().get('volume')}")
+        if self.HOLD_S:
+            time.sleep(self.HOLD_S)
+        if not there():
             raise NotDone("the volume changed, then the page put it back")
 
     def seek(self, seconds: int) -> None:
@@ -857,6 +935,12 @@ class Steps:
                 self.seek(seek)
                 done.append(f"went {'back' if seek < 0 else 'on'} {abs(seek)} seconds")
                 return "Done."
+            level = volume_level_said(request)
+            if (level := level if level is not None else volume_level_said(self.heard)) is not None:
+                self.say(f"  [said] volume {level}")
+                self.set_volume(level)
+                done.append(f"volume set to {level}")
+                return "Done."
             if (volume := volume_said(request) or volume_said(self.heard)) is not None:
                 self.say(f"  [said] {' '.join(volume)}")
                 self.volume(volume)
@@ -916,7 +1000,7 @@ class Steps:
                 self.command(name, url)
                 done.append(name.replace("_", " ") + (f" {url}" if url else ""))
                 if name in ("fullscreen", "exit_fullscreen", "pause", "resume",
-                            "volume_up", "volume_down", "mute", "unmute"):
+                            "volume_up", "volume_down", "volume_set", "mute", "unmute"):
                     return "Done."
             else:
                 el = items[a.n]

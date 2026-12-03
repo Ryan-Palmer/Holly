@@ -1175,3 +1175,42 @@ def test_the_third_reviews_yes_and_claims():
     assert not g.WAITING_CLAIM.search("It's closed on Sundays.") and g.WAITING_CLAIM.search("All closed.")
     assert not g.asks_to_act("Tell me in a minute, I'm on the phone.")
     assert not g.asks_to_act("Can you get Jo to give me a call?")
+
+
+def test_the_videos_volume_is_set_to_a_level():
+    # "Set the video volume to 10%": the steps' model asked "how do you want me to set the volume to 10?"
+    # three times, and "to 50" went in as a step down, told "Done" (3 December).
+    from app import browser_steps as bs
+
+    t, b = checked(at=SHOW)
+    assert t.handle("set the video volume to 10%", "Could you set it to 10% please?").startswith("Done") and b.volume == 10
+    assert t.handle("set the volume to half").startswith("Done") and b.volume == 50 and not b.muted
+    assert t.handle("set the video volume to 1").startswith("Done") and b.volume == 1
+    assert t.handle("set the volume to zero").startswith("Done") and b.muted
+    assert t.handle("put the sound on full").startswith("Done") and b.volume == 100 and not b.muted
+    said = {"Could you please set the volume to half on the video?": 50, "set the video volume to 10%": 10,
+            "I said, could you set it to half a volume please?": 50, "Could you set it to 10% please?": 10,
+            "Yeah, could you set the video to half the volume please?": 50, "set the volume to ten percent": 10,
+            "Could you turn the volume down to one please?": 1, "turn the volume up to seventy five": 75}
+    assert {s: bs.volume_level_said(s) for s in said} == said
+    for s in ["set a timer to 10", "turn the heating to 20", "set it to 20", "change the video to 1080",
+              "set the spotify volume to 50", "set the volume to 200"]:
+        assert bs.volume_level_said(s) is None, s
+    assert bs.parse_step("VOLUME 30", 0).text == "volume_set 30" and bs.parse_step("VOLUME 300", 0).kind == "BAD"
+    assert bt.plain_command("Yeah, could you set the video to half the volume please?")  # he must call a tool
+
+
+def test_a_volume_level_the_page_doesnt_show_isnt_claimed():
+    class Reverts(FakeBrowser):
+        def media(self):
+            m = super().media()
+            if any(x[1] == "volume_set" for x in self.log):
+                self.looks = getattr(self, "looks", 0) + 1
+                if self.looks > 1:  # set, seen once, then the page's own level back
+                    m["volume"] = 60
+            return m
+
+    t, b = checked(at=SHOW, backend=Reverts)
+    assert t.handle("set the volume to 10%").startswith("Not done: the volume changed, then the page put it back")
+    t, b = checked(at=SHOW, backend=Stuck)
+    assert t.handle("set the volume to 10%").startswith("Not done: the volume was set to 10, but the video shows")

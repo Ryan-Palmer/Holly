@@ -150,7 +150,10 @@ PLAIN_COMMAND = re.compile(
 def plain_command(said: str) -> bool:
     # Back or on in the video, and all the tabs closed, read as the steps read them: "Go back one
     # minute" had him call the clock and say "Done. One minute back." (1 December).
-    return bool(PLAIN_COMMAND.match(said)) or bs.seek_said(said) is not None or bs.close_all_said(said)
+    # The volume to a level too: "set the video to half the volume" had him say "it's the browser's volume,
+    # not mine", calling nothing (3 December).
+    return (bool(PLAIN_COMMAND.match(said)) or bs.seek_said(said) is not None or bs.close_all_said(said)
+            or bs.volume_level_said(said) is not None)
 
 
 # What's on: answered from the page's title and the video's state, no model. Asked, he once named
