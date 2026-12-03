@@ -290,6 +290,7 @@ class ListeningHolly(Holly):
 
     async def run(self) -> None:
         await self.start()
+        self.player.ready()  # the face's ship gives way to him
         self.deaf_until = 0.0
         try:
             while True:

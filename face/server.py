@@ -63,6 +63,7 @@ POSE_HANG = 25  # frames the head keeps moving after speech (1 s)
 POSE_AHEAD = 5  # frames it starts moving before it (as far ahead as is known)
 POSE_STEP = 1 / 12  # ~0.5 s from still to moving
 POSE_OUT_S = 1.5  # back to the idle sway after speaking: slower, or he snapped back to idle
+BLACK_S, FADE_S = 0.25, 0.5  # once he's up: the cut to black, then his fade-in
 WINDOW_HEIGHT = 720  # the window opens this tall; it can then be any size
 CRT_REDRAW_S = 1 / 60  # while the CRT look's bar rolls, the picture is redrawn this often, frame or
 # no frame: asleep, redrawn only as each frame came due, it stuttered
@@ -449,6 +450,7 @@ class Link:
         self.conn = None
         self.send_lock = threading.Lock()
         self.timeline_ref = timeline_ref
+        self.on_ready = lambda: None  # he's up (or speaking already): the ship gives way to him
 
     def send(self, msg):
         data = json.dumps(msg).encode()
@@ -492,7 +494,10 @@ class Link:
             payload = self._recv(conn, size) if size else b""
             if kind == b"R":
                 rate = struct.unpack("<I", payload)[0]
+            elif kind == b"L":
+                self.on_ready()
             elif kind == b"B":
+                self.on_ready()
                 timeline.begin(struct.unpack("<I", payload)[0])
             elif kind == b"A":
                 timeline.audio(np.frombuffer(payload, np.float32).copy(), rate)
@@ -647,6 +652,10 @@ def main():
 
     timeline = None
     link = Link(args.port, lambda: timeline)
+    # While the rest of Holly starts, the ship turns (face/ship.py); once he's listening, a cut
+    # to black and he fades in. Without the ship's file or node, his still, as before.
+    intro = {"ready": None, "done": False, "drawn": 0.0, "black": False, "t0": time.perf_counter()}
+    link.on_ready = lambda: intro["ready"] or intro.update(ready=time.perf_counter())
     timeline = Timeline(sdk, args.lead, link.send, args.idle_head, args.sleep_after)
     frames.chunk_offset = timeline.chunk_offset  # before the feeder sends Ditto anything
 
@@ -712,8 +721,50 @@ def main():
         window.flip()
         shown["shown_at"] = time.perf_counter()
 
+    from ship import Ship, load as load_ship
+
+    got = load_ship()
+    ship = Ship(*got) if got else None
+    log("The ship turns until Holly's up" if ship else "No ship (app/monitor_ship.js or node): his still until he's up")
+
+    def phase(now):
+        """'ship', 'black', 'fade' (with how far in, 0 to 1) or 'face'."""
+        if ship is None or intro["done"]:
+            return "face", 1.0
+        if intro["ready"] is None:
+            return "ship", 0.0
+        gone = now - intro["ready"]
+        if gone < BLACK_S:
+            return "black", 0.0
+        if gone < BLACK_S + FADE_S:
+            return "fade", (gone - BLACK_S) / FADE_S
+        return "face", 1.0
+
+    def dimmed(img, a):
+        return (img.astype(np.uint16) * round(a * 256) >> 8).astype(np.uint8)
+
     def draw(img):
-        show(np.ascontiguousarray(img))  # Ditto's frames aren't always laid out in one block
+        img = np.ascontiguousarray(img)  # Ditto's frames aren't always laid out in one block
+        intro["last"] = img
+        if phase(time.perf_counter())[0] == "face":
+            show(img)
+
+    def intro_tick(now):
+        """The ship, the cut to black and his fade-in, drawn while they last."""
+        stage, a = phase(now)
+        if stage == "ship" and now - intro["drawn"] >= 0.04:  # 25 frames a second
+            show(ship.draw(now - intro["t0"], (fw, fh)))
+            intro["drawn"] = now
+        elif stage == "black" and not intro["black"]:
+            show(np.zeros((fh, fw, 3), np.uint8))
+            intro["black"] = True
+        elif stage == "fade" and now - intro["drawn"] >= 0.02:
+            show(dimmed(intro["last"], a))
+            intro["drawn"] = now
+        elif stage == "face" and ship is not None and not intro["done"]:
+            intro["done"] = True
+            show(intro["last"])
+            log(f"Holly's up: the ship turned for {intro['ready'] - intro['t0']:.0f} s, then he faded in")
 
     def full_screen(on=None):
         on = not shown["full"] if on is None else on
@@ -725,7 +776,9 @@ def main():
 
     if args.full_screen:
         full_screen(True)
-    show(np.asarray(still.resize((fw, fh))))  # until Ditto's first frame
+    intro["last"] = np.asarray(still.resize((fw, fh)))  # until Ditto's first frame
+    intro["t0"] = time.perf_counter()
+    show(ship.draw(0.0, (fw, fh)) if ship else intro["last"])
 
     def handle_events():
         """Returns False once the window is closed."""
@@ -747,6 +800,7 @@ def main():
         return True
 
     def tick():
+        intro_tick(time.perf_counter())
         k = int(timeline.now() // FRAME)
         if k != shown["k"]:
             shown["skipped"] += max(k - shown["k"] - 1, 0) if shown["k"] >= 0 else 0

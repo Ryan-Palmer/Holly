@@ -383,7 +383,7 @@ class Research:
                 lines.append(f"'{j['title']}': under way, {sum(q['done'] for q in qs)} of {len(qs)} questions "
                              "researched" + ("; writing the report" if j["stage"] not in ("research", "check")
                                              else ""))
-        recent, older = self.shelf.recent(days=LIST_DAYS, at_most=LIST_MAX)
+        recent, older = self.shelf.recent(days=LIST_DAYS, at_most=LIST_MAX, now=now)
         for r in recent:
             when = when_finished(r["finished"], now)
             lines.append(f"'{r['title']}': finished {when}" if r["stage"] == "done" else

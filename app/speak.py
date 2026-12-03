@@ -807,6 +807,7 @@ class Holly:
 
     async def run(self) -> None:
         await self.start()
+        self.player.ready()  # the face's ship gives way to him
         watcher = asyncio.create_task(self._watch())
         try:
             while True:

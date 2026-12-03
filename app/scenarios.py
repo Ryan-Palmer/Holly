@@ -71,6 +71,9 @@ class SilentPlayer:
     def wake(self):
         pass
 
+    def ready(self):
+        pass
+
     def close(self):
         pass
 

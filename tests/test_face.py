@@ -206,3 +206,49 @@ def test_static_eases_in_and_out_now_and_then():
     assert 30 <= bursts <= 100  # about one a minute
     assert sum(x > 0 for x in levels) / len(levels) < 0.1  # quiet most of the time
     assert 0.35 <= max(levels) <= 0.75
+
+
+def test_ready_reaches_the_face(face, monkeypatch):
+    """Once he's listening, the face is told, so its ship gives way to him (face/server.py)."""
+    kinds = []
+    srv = socket.create_server(("127.0.0.1", 0))
+
+    def serve():
+        conn, _ = srv.accept()
+        while head := conn.recv(HEADER.size, socket.MSG_WAITALL):
+            kind, size = HEADER.unpack(head)
+            if size:
+                conn.recv(size, socket.MSG_WAITALL)
+            kinds.append(kind)
+
+    threading.Thread(target=serve, daemon=True).start()
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    fp = FacePlayer(48000, srv.getsockname()[1], proc)
+    try:
+        fp.ready()
+        deadline = threading.Event()
+        for _ in range(50):
+            if b"L" in kinds:
+                break
+            deadline.wait(0.05)
+        assert b"L" in kinds and fp.fallback is None
+    finally:
+        fp.close()
+        proc.kill()
+
+
+def test_the_ship_turns_in_the_face_window(tmp_path):
+    """The face's start-up ship (face/ship.py): drawn from the monitor's line set; none without it."""
+    import shutil
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "face"))
+    import ship
+
+    assert ship.load(tmp_path / "none.js") is None  # his still, as before
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    js = tmp_path / "ship.js"
+    js.write_text("window.SHIP = { v: [[0, 0, 0], [4, 1, 0], [4, -1, 1]], e: [[0, 1], [1, 2], [2, 0]] };")
+    points, lines = ship.load(js)
+    img = ship.Ship(points, lines).draw(3.0, (320, 180))
+    assert img.shape == (180, 320, 3) and img.any()

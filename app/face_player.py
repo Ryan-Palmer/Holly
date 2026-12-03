@@ -160,6 +160,10 @@ class FacePlayer:
         """Someone started speaking: wake the face if it's asleep."""
         self._send(b"W")
 
+    def ready(self) -> None:
+        """He's up and listening: the face stops showing the ship and fades him in."""
+        self._send(b"L")
+
     def expect_gap(self) -> None:
         """A pause follows the audio so far (a search): not a stutter."""
         if not self._send(b"G"):
