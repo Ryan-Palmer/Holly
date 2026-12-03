@@ -219,6 +219,7 @@ class Screen:
         import moderngl
 
         self.ctx, self.frame_size, self.crt, self.every_s = ctx, frame_size, crt, every_s
+        self.lines, self.bezel, self.hole = lines, bezel, None
         self.static = static if static is not None else Static()
         self.aspect = aspect
         self.program = ctx.program(vertex_shader=VERTEX, fragment_shader=FRAGMENT)
@@ -239,7 +240,7 @@ class Screen:
             self.case.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
             self.case.build_mipmaps()
             self.program["case_image"].value = 1
-            settings["hole"] = hole
+            settings["hole"] = self.hole = hole
             self.aspect = rgba.shape[1] / rgba.shape[0]
         for name, value in settings.items():
             self.program[name].value = value
@@ -254,6 +255,16 @@ class Screen:
         """Is the bar on its way down, or static on the screen? Then it's worth drawing
         smoothly, frame or no frame."""
         return self.crt and (now % self.every_s < ROLL_S or self.static.level(now) > 0)
+
+    def scanline_rows(self, size: tuple[int, int]) -> float:
+        """How many of the frame's rows one scanline spans, in a window `size` (w, h): as the shader
+        has it, the glass's height over three, at most `lines`. 0 without the CRT look."""
+        if not self.crt:
+            return 0.0
+        w, h = size
+        dh = w / self.aspect if w / h < self.aspect else h
+        glass = self.hole[3] * dh if self.hole else dh * (1 - 2 * self.bezel)
+        return self.frame_size[1] / max(min(self.lines, glass // 3), 60)
 
     def draw(self, size: tuple[int, int], now: float):
         """Draw the frame into a window `size` (w, h), as large as fits, centred."""

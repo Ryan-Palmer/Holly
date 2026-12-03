@@ -335,3 +335,17 @@ def test_the_overview_stays_inside_the_old_monitors_glass(tmp_path):
         lit = np.argwhere(img.max(axis=2) > 40)
         assert lit[:, 1].min() >= (w - seen) // 2 and lit[:, 1].max() <= (w + seen) // 2
         assert lit[:, 0].min() >= h * 0.05 and lit[:, 0].max() <= h * 0.95
+
+
+def test_the_scanline_spacing_follows_the_window():
+    """The overview's strokes are spread to about a scanline, which is further apart in a smaller window
+    (face/screen.py's shader: the glass's height over three, at most 360 lines)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "face"))
+    import screen
+
+    s = screen.Screen.__new__(screen.Screen)
+    s.crt, s.frame_size, s.lines, s.bezel, s.hole, s.aspect = True, (1820, 1024), 360, 0.065, (0.14, 0.16, 0.71, 0.68), 1.28
+    full_hd, small = s.scanline_rows((1920, 1080)), s.scanline_rows((920, 720))
+    assert 3.5 < full_hd < 5 and small > 5.5
+    s.crt = False
+    assert s.scanline_rows((1920, 1080)) == 0.0

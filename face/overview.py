@@ -131,7 +131,8 @@ class Overview:
         x0, y0, x1, y1 = self.box
         self.unit = (y1 - y0) / 100  # layout in hundredths of the box's height
         u = self.unit
-        self.big, self.mid, self.small = _font(round(u * 5.6)), _font(round(u * 3.8)), _font(round(u * 3.0))
+        # Text at least ~8 scanlines tall full screen at 1080 (~4 frame rows a line): at 6 it broke up.
+        self.big, self.mid, self.small = _font(round(u * 5.6)), _font(round(u * 4.4)), _font(round(u * 3.8))
         self.stroke = max(1, round(u * STROKE))
         self.ship_box = (x0, y0 + 12 * u, x1 - 34 * u, y0 + 56 * u)
         self.scope = (x1 - 16 * u, y0 + 31 * u, 14 * u)  # centre x, y, radius
@@ -167,8 +168,8 @@ class Overview:
         g.text((self.log_x, y0 + 61 * u), "SHIP'S LOG", font=self.small, fill=DIM)
         return img
 
-    def draw(self, t: float, stats: dict[str, float | None]) -> np.ndarray:
-        """The overview `t` seconds in: (h, w, 3) RGB."""
+    def draw(self, t: float, stats: dict[str, float | None], spread: int = SPREAD) -> np.ndarray:
+        """The overview `t` seconds in: (h, w, 3) RGB, each row spread `spread` rows up and down."""
         img = self.back.copy()
         g = ImageDraw.Draw(img)
         x0, y0, x1, y1 = self.box
@@ -182,7 +183,7 @@ class Overview:
         ship = self.ship.draw(t, (round(sx1 - sx0), round(sy1 - sy0)), fill=0.88, thin=self.stroke)
         img.paste(Image.fromarray(ship), (round(sx0), round(sy0)))
 
-        bar_x0, bar_x1 = x0 + 25 * u, x0 + 53 * u
+        bar_x0, bar_x1 = x0 + 28 * u, x0 + 52 * u
         for i, (_label, key, unit, full, mark) in enumerate(GAUGES):
             y = y0 + (61 + i * 6) * u
             v = stats.get(key)
@@ -192,7 +193,7 @@ class Overview:
                 g.rectangle((bar_x0 + 0.8 * u, y + 0.8 * u, bar_x0 + 0.8 * u + (bar_x1 - bar_x0 - 1.6 * u) * frac,
                              y + 2.2 * u), fill=HOT if v >= mark else BRIGHT)
             text = "--" if v is None else f"{v:3.0f}{unit}"
-            g.text((bar_x1 + 2 * u, y), text, font=self.small, fill=HOT if v is not None and v >= mark else BRIGHT)
+            g.text((bar_x1 + 12 * u, y), text, anchor="ra", font=self.small, fill=HOT if v is not None and v >= mark else BRIGHT)
 
         cx, cy, r = self.scope
         sweep = (t / 4.0) % 1 * 2 * math.pi  # once round every 4 s
@@ -217,7 +218,7 @@ class Overview:
             line = LOG[n % len(LOG)]
             if row == 3:
                 line = line[:int(len(line) * min(1.0, typed))] + ("_" if int(t * 2) % 2 else "")
-            g.text((self.log_x, y0 + (66 + row * 5) * u), line, font=self.small, fill=BRIGHT if row == 3 else FAINT)
+            g.text((self.log_x, y0 + (66 + row * 5) * u), line, font=self.small, fill=BRIGHT if row == 3 else DIM)
 
         dozing = int(time.time() - self.started)
         g.text((x0, y0 + 6 * u), ("STARTING UP " if self.starting else "STANDBY ") +
@@ -226,7 +227,7 @@ class Overview:
             g.text(((x0 + x1) / 2, y0 + 95 * u), "SAY \"HOLLY\" TO WAKE", font=self.mid, fill=BRIGHT, anchor="ma")
         a = np.asarray(img.reduce(SUPER))
         out = a.copy()
-        for k in range(1, SPREAD + 1):
+        for k in range(1, spread + 1):
             np.maximum(out[k:], a[:-k], out=out[k:])
             np.maximum(out[:-k], a[k:], out=out[:-k])
         return out

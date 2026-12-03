@@ -761,7 +761,9 @@ def main():
         if stats:
             stats.wanted.set() if what == "ship" else stats.wanted.clear()  # read only while shown
         if what == "ship" and now - view["drawn"] >= SHIP_FRAME_S:
-            img = overview.draw(now - view["t0"], stats.now)
+            # Strokes spread to about a scanline: the window's size sets how many rows that is.
+            spread = max(1, round(screen.scanline_rows(window.size) / 2 - 1))
+            img = overview.draw(now - view["t0"], stats.now, spread)
             show(img if a >= 1 else dimmed(img, a))
             view["drawn"] = now
         elif what == "black" and not view["black"]:
