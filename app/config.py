@@ -276,6 +276,7 @@ class BrowserConfig:
     listen: bool = True  # open the link the extension connects to; off in the evals (a canned browser)
     port: int = 8766  # 127.0.0.1 only; the extension connects here
     max_steps: int = 3  # then he asks whether to carry on
+    fillers: tuple[str, ...] = ()  # said while the browser works
 
 
 @dataclass(frozen=True)
@@ -370,7 +371,7 @@ def load_config(path: Path = DEFAULT_CONFIG) -> Config:
         spotify=SpotifyConfig(**{k: (base / v if k == "token_file" else
                                      tuple(v) if k == "fillers" else v)
                                  for k, v in raw.get("spotify", {}).items()}),
-        browser=BrowserConfig(**raw.get("browser", {})),
+        browser=BrowserConfig(**{k: tuple(v) if k == "fillers" else v for k, v in raw.get("browser", {}).items()}),
         research=ResearchConfig(**{k: (base / v if k == "dir" else v)
                                    for k, v in raw.get("research", {}).items()}),
         status=StatusConfig(**{k: (base / v if k == "file" else tuple(v) if k.endswith("fillers") else v)

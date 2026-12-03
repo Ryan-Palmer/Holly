@@ -216,10 +216,13 @@ class Holly:
             self.toolbox.by_name["status"].given = status.last_given(self.convo.history)
         self.background = Background(cfg, self.convo, self.lm, self.model, self.tools, self.archive, research=self.research)
         # Stock lines in his voice for while a tool works, by kind: "search" (web
-        # search and weather), "recall" (his archive) and "spotify" (its app opening).
-        self.fillers: dict[str, list[np.ndarray]] = {"search": [], "recall": [], "spotify": [], "status": [],
-                                                     "crew": []}
-        self.last_filler = -1
+        # search and weather), "recall" (his archive), "browser", "spotify" (its app opening).
+        self.fillers: dict[str, list[np.ndarray]] = {"search": [], "recall": [], "browser": [], "spotify": [],
+                                                     "status": [], "crew": []}
+        # Each kind's lines in a shuffled round, every one said before any again: picked at random,
+        # with only the last one kept out, a few of them came round all the time (the user, 3 December).
+        self.filler_rounds: dict[str, list[int]] = {}
+        self.last_filler: dict[str, int] = {}
         self.tts: Tts | None = None
         self.player: Player | FacePlayer | None = None
         self.resuming: asyncio.Task | None = None  # at startup: the last session into his notes
@@ -396,14 +399,11 @@ class Holly:
             pass
         lines = {"search": self.cfg.search.fillers if self.searcher else (),
                  "recall": self.cfg.recall.fillers if self.archive else (),
+                 "browser": self.cfg.browser.fillers if "browser" in self.toolbox.by_name else (),
                  "spotify": self.cfg.spotify.fillers if self.spotify else (),
                  "status": self.cfg.status.fillers if self.cfg.status.enabled else (),
                  "crew": self.cfg.status.crew_fillers if self.cfg.status.enabled else ()}
-        for kind, said in lines.items():
-            for line in said:
-                chunks = [a async for a in self.tts.stream(line, trim_lead=True)]
-                if chunks:
-                    self.fillers[kind].append(np.concatenate(chunks))
+        await self._voice_fillers(lines)
         if face_server:
             print(f"{DIM}Waiting for the face to warm up...{RESET}", flush=True)
         block = self.tts.sample_rate * audio.block_ms // 1000
@@ -742,12 +742,39 @@ class Holly:
         print(f"{DIM}  {context_report(self.cfg, self.convo, times.context_tokens)}{RESET}\n")
         return times
 
+    async def _voice_fillers(self, lines: dict[str, tuple[str, ...]]) -> None:
+        """Each stock line in his voice, kept on disk by its words and the voice (data/fillers): a long
+        list costs start-up time once, when a line is new. Kept beside his archive, so a test's or an
+        eval's Holly keeps its own."""
+        folder = Path(self.cfg.recall.file).parent / "fillers"
+        voice = f"{type(self.tts).__name__} {self.tts.sample_rate} {self.cfg.tts!r}"
+        new = [line for said in lines.values() for line in said if not (folder / filler_file(voice, line)).exists()]
+        if len(new) > 3:
+            print(f"{DIM}Voicing {len(new)} new stock lines (once; kept in {folder})...{RESET}", flush=True)
+        for kind, said in lines.items():
+            for line in said:
+                path = folder / filler_file(voice, line)
+                try:
+                    self.fillers[kind].append(np.load(path))
+                    continue
+                except (OSError, ValueError):
+                    pass
+                chunks = [a async for a in self.tts.stream(line, trim_lead=True)]
+                if chunks:
+                    audio = np.concatenate(chunks)
+                    self.fillers[kind].append(audio)
+                    try:
+                        folder.mkdir(parents=True, exist_ok=True)
+                        np.save(path, audio)
+                    except OSError:
+                        pass
+
     def _say_filler(self, times: TurnTimes, kind: str = "search") -> None:
         """Play a stock line ("Hang on, let me look that up") in his voice."""
         if not (fillers := self.fillers[kind]):
             return
-        pick = random.choice([i for i in range(len(fillers)) if i != self.last_filler] or [0])
-        self.last_filler = pick
+        pick = next_filler(len(fillers), self.filler_rounds.setdefault(kind, []), self.last_filler.get(kind))
+        self.last_filler[kind] = pick
         times.first_audio = times.first_audio or time.perf_counter()
         audio = fillers[pick]
         step = self.tts.sample_rate // 10  # 100 ms pieces, like the voice's own stream
@@ -844,6 +871,23 @@ class Holly:
             self.stop_monitor()
             if self.player:
                 self.player.close()
+
+
+def filler_file(voice: str, line: str) -> str:
+    """The file a stock line in this voice is kept in: by its words and the voice's settings."""
+    import hashlib
+
+    return hashlib.sha1(f"{voice}\n{line}".encode("utf-8")).hexdigest()[:20] + ".npy"
+
+
+def next_filler(n: int, left: list[int], last: int | None) -> int:
+    """The next of `n` lines: from a shuffled round (`left`, refilled when it's used up), every line
+    once before any again, and a new round not starting with the one just said."""
+    if not left:
+        left.extend(random.sample(range(n), n))
+        if n > 1 and left[-1] == last:
+            left[0], left[-1] = left[-1], left[0]
+    return left.pop()
 
 
 def main() -> None:

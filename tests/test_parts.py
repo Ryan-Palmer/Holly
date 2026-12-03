@@ -276,3 +276,33 @@ def test_a_search_answers_what_was_sought_and_what_was_said():
 
 async def _run(fn):
     return fn()
+
+
+def test_stock_lines_go_round_every_one_before_any_again():
+    # Picked at random with only the last kept out, "Hang on, I'll look it up" and "I'm having a
+    # rummage" came round all the time (the user, 3 December).
+    from app.speak import next_filler
+
+    left, last, seq = [], None, []
+    for _ in range(90):
+        last = next_filler(30, left, last)
+        seq.append(last)
+    assert all(sorted(seq[i:i + 30]) == list(range(30)) for i in (0, 30, 60))
+    assert all(a != b for a, b in zip(seq, seq[1:]))  # a new round doesn't start with the one just said
+    assert next_filler(1, [], 0) == 0
+
+
+def test_stock_lines_are_voiced_once_and_kept(make_holly, tmp_path):
+    import asyncio
+
+    from conftest import FakeLm
+
+    holly = make_holly(FakeLm([]))
+    lines = {"search": ("Two ticks.", "Hang on. Looking."), "browser": ("Right. On it.",)}
+    asyncio.run(holly._voice_fillers(lines))
+    assert holly.tts.said == ["Two ticks.", "Hang on. Looking.", "Right. On it."]
+    assert len(holly.fillers["search"]) == 2 and len(holly.fillers["browser"]) == 1
+    assert len(list((tmp_path / "fillers").glob("*.npy"))) == 3  # beside his archive: a test's own
+    again = make_holly(FakeLm([]))
+    asyncio.run(again._voice_fillers(lines))
+    assert again.tts.said == [] and len(again.fillers["search"]) == 2  # from disk, not voiced again

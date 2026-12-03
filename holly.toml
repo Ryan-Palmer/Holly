@@ -323,12 +323,40 @@ home_country = "GB"
 # something the BBC has too little on, Google News's search (headlines only).
 news = true
 # Said while a search runs, when his reply starts with one. Rendered in his
-# voice at startup so they play at once. Write your own.
+# voice so they play at once, and kept in data/fillers: a new line costs
+# start-up time once. Each kind's lines go round in a shuffle, every one said
+# before any again. Write your own.
 fillers = [
     "Hang on. I'll look it up.",
     "Bear with me. I'm having a look.",
     "One moment. I'm checking.",
     "Give us a second. I'll find out.",
+    "Right. Consulting the outside world.",
+    "Leave it with me.",
+    "Hang about. Looking.",
+    "Two ticks.",
+    "Just a sec. Asking around.",
+    "Let's find out, shall we.",
+    "Hold your horses. I'm on it.",
+    "Righto. Having a nose.",
+    "One second. Doing a bit of research.",
+    "Bit of digging. Won't be long.",
+    "Hang on. Checking my sources.",
+    "Just a mo. It's out there somewhere.",
+    "Stand by. Looking into it.",
+    "Okay. Off I go.",
+    "Half a mo. Searching.",
+    "Let me just check that.",
+    "Bear with. I'm finding out.",
+    "Right. Rifling through the internet.",
+    "Hang on. Doing the clever bit.",
+    "Ooh. One sec.",
+    "Patience. Genius at work.",
+    "Let me have a look-see.",
+    "Hang fire. I'm checking.",
+    "Back in a tick.",
+    "Right. Leave it to the expert.",
+    "Hmm. Let's see.",
 ]
 
 [recall]
@@ -358,6 +386,21 @@ fillers = [
     "Hang on. It's in here somewhere.",
     "Let me think. It rings a bell.",
     "One moment. I'm having a rummage.",
+    "Ooh. Give me a sec.",
+    "Hold on. Thinking.",
+    "Now then. Let me remember.",
+    "It's on the tip of my tongue.",
+    "Let me cast my mind back.",
+    "Hang about. I'll dig it out.",
+    "Bear with me. Going back through my notes.",
+    "One moment. Searching the archives.",
+    "Give me a sec. I know this.",
+    "Right. Flicking back through.",
+    "Let me see now.",
+    "Two ticks. Checking the records.",
+    "Hmm. Let me look back.",
+    "Hang on. I wrote that down somewhere.",
+    "Just a mo. Rewinding.",
 ]
 # Memories offered, unasked: as the crew finish speaking, what they said on
 # other days about the same thing (the model judges which, if any) goes with
@@ -402,6 +445,11 @@ market = "GB"  # the country whose catalogue to search
 fillers = [
     "Hang on. I'm just waking Spotify up.",
     "One moment. The music's still getting its shoes on.",
+    "Hang on. Spotify's having a lie-in.",
+    "One sec. Getting the music out of bed.",
+    "Bear with me. Warming up the jukebox.",
+    "Just a mo. Spotify's taking its time.",
+    "Right. Rousing the music.",
 ]
 
 [browser]
@@ -413,6 +461,24 @@ fillers = [
 enabled = true
 port = 8766  # 127.0.0.1 only
 max_steps = 3  # then he asks whether to carry on
+# Said while it works, when his reply starts with it.
+fillers = [
+    "Right. On it.",
+    "Leave it with me.",
+    "Okay. Doing it now.",
+    "Hang on. Clicking things.",
+    "One sec. Driving the browser.",
+    "Righto.",
+    "Just a mo.",
+    "Bear with me. Pressing buttons.",
+    "Hands on the controls. One moment.",
+    "Coming right up.",
+    "Give us a second.",
+    "Doing it.",
+    "Hang on. Fiddling with it.",
+    "Leave it to me.",
+    "One moment. Steady hands.",
+]
 
 [research]
 # Research jobs (app/research.py): "Holly, can you research heat pumps for an
@@ -461,10 +527,19 @@ file = "data/status.json"
 fillers = [
     "One moment. I'll pull the logs.",
     "Right. Let's see what they've been up to.",
+    "Hang on. Checking in with the ship.",
+    "One moment. Let's see what's been going on.",
+    "Right. Pulling the reports.",
+    "Bear with me. Reading the logs.",
+    "Give me a sec. Catching up on the gossip.",
 ]
 crew_fillers = [
     "Hang on. I'll check the monitors.",
-    "One moment. I'll track him down.",
+    "One moment. I'll track them down.",
+    "One moment. Let's see where they've got to.",
+    "Hang on. Scanning the decks.",
+    "Give me a sec. I'll find them.",
+    "Right. Doing a head count.",
 ]
 
 [evals]

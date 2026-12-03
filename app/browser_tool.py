@@ -197,7 +197,7 @@ def needs_the_browser(said: str) -> bool:
 
 class BrowserTool(Tool):
     acts = True  # (tools.Tool.acts)
-    name, schema, rules, filler = "browser", TOOL, "browser", "search"
+    name, schema, rules, filler = "browser", TOOL, "browser", "browser"  # its own lines, not "I'll look it up"
 
     def __init__(self, backend, lm, model: str | None, max_steps: int = bs.MAX_ACTIONS):
         self.backend, self.lm, self.model, self.max_steps = backend, lm, model, max_steps
