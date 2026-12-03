@@ -406,8 +406,10 @@ fillers = [
 # other days about the same thing (the model judges which, if any) goes with
 # their line, for him to bring up if it fits. At most one every offer_every
 # replies, each memory once a session; dropped if not found within offer_ms,
-# so it never holds up his reply.
-offer_memories = true
+# so it never holds up his reply. Off (3 December): offered, he brought them up
+# unasked ("you said that last Tuesday") on 7 of 9 such turns, and the crew
+# found it always bad. Asked about the past, recall answers instead.
+offer_memories = false
 offer_every = 3
 offer_ms = 400
 # Trials, all off (app/config.py has their sizes). hybrid: the keyword and

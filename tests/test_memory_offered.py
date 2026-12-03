@@ -1,6 +1,7 @@
 """Memories offered, unasked (context.memory_for, archive.memories and
 memory_offered): what the crew said on another day about what they've just said, given him
-with it, if the model judges it the same thing; at most every few replies, each once."""
+with it, if the model judges it the same thing; at most every few replies, each once.
+Off in holly.toml since 3 December (he brought them up unasked): these tests turn them on."""
 
 import asyncio
 import dataclasses
@@ -8,6 +9,8 @@ import datetime as dt
 
 from app import archive as A
 from app.persona import when
+import pytest
+from app.config import load_config
 from conftest import FakeLm
 
 SAID = dt.datetime(2026, 11, 10, 18, 30)
@@ -23,6 +26,17 @@ SHED = entry(SAID, "Biscuit got stuck on the shed roof again, and Jo had to get 
 BOILER = entry(SAID + dt.timedelta(days=1), "The boiler's broken again. An engineer's coming on Thursday.",
                "Again? It's got a death wish.")
 HELLO = entry(SAID + dt.timedelta(days=2), "Evening, Holly.", "Evening.")
+
+
+@pytest.fixture
+def cfg(cfg):
+    return dataclasses.replace(cfg, recall=dataclasses.replace(cfg.recall, offer_memories=True))
+
+
+def test_off_as_shipped():
+    # Offered a memory, he brought it up unasked ("you said that last Tuesday") on 7 of 9 such
+    # turns of round 9 (3 December), and the crew found it always bad. Recall answers when asked.
+    assert load_config().recall.offer_memories is False
 
 
 def test_the_crews_words_and_the_day_only():
