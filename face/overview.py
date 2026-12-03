@@ -153,7 +153,7 @@ class Overview:
         g = ImageDraw.Draw(img)
         x0, y0, x1, y1 = self.box
         u = self.unit
-
+        g.text((x0, y0), "RED DWARF", font=self.big, fill=BRIGHT)
         g.line((x0, y0 + 10 * u, x1, y0 + 10 * u), fill=FAINT, width=self.stroke)
         g.line((x0, y0 + 58 * u, x1, y0 + 58 * u), fill=FAINT, width=self.stroke)
         for i, (label, *_rest) in enumerate(GAUGES):
@@ -220,9 +220,8 @@ class Overview:
             g.text((self.log_x, y0 + (66 + row * 5) * u), line, font=self.small, fill=BRIGHT if row == 3 else DIM)
 
         dozing = int(time.time() - self.started)
-        g.text((x0, y0), "STARTING UP" if self.starting else "STANDBY", font=self.big, fill=BRIGHT)
-        g.text((x0, y0 + 6 * u), f"{dozing // 3600}:{dozing // 60 % 60:02d}:{dozing % 60:02d}", font=self.small,
-               fill=DIM)
+        g.text((x0, y0 + 6 * u), ("STARTING UP " if self.starting else "STANDBY ") +
+               f"{dozing // 3600}:{dozing // 60 % 60:02d}:{dozing % 60:02d}", font=self.small, fill=DIM)
         if int(t) % 2 == 0 and not self.starting:
             g.text(((x0 + x1) / 2, y0 + 95 * u), "SAY \"HOLLY\" TO WAKE", font=self.mid, fill=BRIGHT, anchor="ma")
         a = np.asarray(img.reduce(SUPER))
