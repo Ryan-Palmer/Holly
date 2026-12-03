@@ -35,10 +35,12 @@ Holly's voice too, so the two stay in step. It can be any size: F11 or a
 double-click goes full screen, and Escape leaves. When Holly dozes off, so
 does his face, until someone speaks. Its log is `face/data/server.log`.
 
-While the rest of Holly starts up, the window shows the monitor's green
-wireframe ship turning (`ship.py`). When he's listening, it cuts to black and
+While the rest of Holly starts up, the window shows the ship's computer at
+rest: the monitor's green wireframe ship turning (`ship.py`), with a clock,
+gauges fed by this PC's own load (CPU, GPU, its temperature, RAM and VRAM), a
+scanner sweeping and a ship's log typing itself out (`overview.py`). When he's listening, it cuts to black and
 he fades in over half a second. When his face dozes off, his eyes closed, it
-fades to black and the ship comes back, like a screensaver. Say his name, or
+fades to black and the overview comes back, like a screensaver. Say his name, or
 let him speak up (a timer, a typed line), and he cuts back in the same way.
 Other talk (the TV) wakes his face behind the ship, so he's ready if it was for
 him (`stage.py`). node reads the ship's line set from

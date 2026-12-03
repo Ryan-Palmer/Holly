@@ -63,7 +63,7 @@ POSE_HANG = 25  # frames the head keeps moving after speech (1 s)
 POSE_AHEAD = 5  # frames it starts moving before it (as far ahead as is known)
 POSE_STEP = 1 / 12  # ~0.5 s from still to moving
 POSE_OUT_S = 1.5  # back to the idle sway after speaking: slower, or he snapped back to idle
-SHIP_FRAME_S = 1 / 15  # the ship's frame rate: it turns slowly, and runs for hours
+SHIP_FRAME_S = 1 / 10  # the ship's overview: ~22 ms a frame drawn (face/overview.py), for hours; it turns slowly
 WINDOW_HEIGHT = 720  # the window opens this tall; it can then be any size
 CRT_REDRAW_S = 1 / 60  # while the CRT look's bar rolls, the picture is redrawn this often, frame or
 # no frame: asleep, redrawn only as each frame came due, it stuttered
@@ -657,6 +657,7 @@ def main():
     # The ship (face/ship.py) while the rest of Holly starts, and once his face has dozed off; his
     # face when he's up, addressed by name or speaking (face/stage.py). Without the ship's file or
     # node, his face all along, as before.
+    from overview import Overview, Stats
     from ship import Ship, load as load_ship
     from stage import Stage
 
@@ -743,6 +744,8 @@ def main():
         return (img.astype(np.uint16) * round(a * 256) >> 8).astype(np.uint8)
 
     view = {"last": None, "drawn": 0.0, "black": False, "full": False, "t0": time.perf_counter()}
+    overview = Overview(ship, (fw, fh)) if ship else None  # the ship's computer round it (face/overview.py)
+    stats = Stats() if ship else None
 
     def draw(img):
         img = np.ascontiguousarray(img)  # Ditto's frames aren't always laid out in one block
@@ -755,8 +758,10 @@ def main():
         what, a = stage.at(now)
         view["black"] = view["black"] and what == "black"
         view["full"] = view["full"] and (what, a) == ("face", 1.0)
+        if stats:
+            stats.wanted.set() if what == "ship" else stats.wanted.clear()  # read only while shown
         if what == "ship" and now - view["drawn"] >= SHIP_FRAME_S:
-            img = ship.draw(now - view["t0"], (fw, fh))
+            img = overview.draw(now - view["t0"], stats.now)
             show(img if a >= 1 else dimmed(img, a))
             view["drawn"] = now
         elif what == "black" and not view["black"]:
@@ -809,6 +814,7 @@ def main():
             shown["skipped"] += max(k - shown["k"] - 1, 0) if shown["k"] >= 0 else 0
             held = timeline.held(k)
             if held and not shown["held"] and stage.dozed(now):  # his eyes have just closed
+                overview.begin()
                 log("Dozed off: the ship")
             shown["held"] = held
             if held:  # asleep: keep showing the last frame

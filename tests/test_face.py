@@ -309,3 +309,29 @@ def test_up_from_the_link_thread_while_the_window_reads():
     t.start()
     t.join()
     assert st.at(1.1) == ("black", 0.0)
+
+
+def test_the_overview_stays_inside_the_old_monitors_glass(tmp_path):
+    """The screensaver's overview (face/overview.py): drawn within the middle the old monitor shows, every
+    gauge reading or "--" when it can't be read."""
+    import shutil
+
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "face"))
+    import overview
+    import ship
+
+    got = ship.load()
+    if got is None:
+        pytest.skip("no ship")
+    ov = overview.Overview(ship.Ship(*got), (1820, 1024))
+    ov.begin()
+    w, h = 1820, 1024
+    seen = int(h * overview.SAFE_ASPECT)
+    for t, stats in ((0.0, {}), (11.9, {"cpu": 99.0, "gpu": 50.0, "gpu_temp": 85.0, "ram": 40.0, "vram": 100.0})):
+        img = ov.draw(t, stats)
+        assert img.shape == (h, w, 3)
+        lit = np.argwhere(img.max(axis=2) > 40)
+        assert lit[:, 1].min() >= (w - seen) // 2 and lit[:, 1].max() <= (w + seen) // 2
+        assert lit[:, 0].min() >= h * 0.05 and lit[:, 0].max() <= h * 0.95
