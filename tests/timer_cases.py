@@ -508,14 +508,7 @@ except ImportError:
     import timer_rows_r10_answer, timer_rows_r10_cancel, timer_rows_r10_lookup, timer_rows_r10_phrasing  # noqa: E401
 # Not yet right: taken off as each is fixed.
 R10_PENDING = set("""
-r10l-an-hour-before-bed r10l-crew-said-time-before-his-start r10l-fifteen-before-sams-match-film-talk
-r10l-half-hour-before-dinner r10l-hour-before-it-ends r10l-hour-or-so-before-start
-r10l-match-kickoff-whistle-hour-before r10l-panto-hour-before-alone r10l-ringwalk-only-friday-date
-r10l-search-then-crew-time r10l-ten-before-i-go r10l-two-searches-remind-about-it r10p-2nd-said-30-dec-past
-r10p-at-about-seven r10p-christmas-eve-slip r10p-eggs-range-slip r10p-end-of-month-wrong r10p-for-seven-fifteen
-r10p-fortnight-as-week r10p-friday-week-bare r10p-half-a-minute-wrong r10p-price-slip r10p-saturdays-match-slip
-r10p-sunday-lunch-slip r10p-the-2nd-on-the-2nd r10p-the-30th-on-the-30th r10p-third-time-slip
-r10p-thursday-next-week-bare r10p-time-with-in-minutes r10p-tonight-one r10p-twelfth-word-slip r10p-week-today-slip
+r10l-ringwalk-only-friday-date
 """.split())
 CASES += [r for m in (timer_rows_r10_answer, timer_rows_r10_cancel, timer_rows_r10_lookup, timer_rows_r10_phrasing)
           for r in m.ROWS if r["id"] not in R10_PENDING]

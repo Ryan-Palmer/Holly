@@ -95,6 +95,7 @@ def parse_duration(text: str, long: bool = False) -> datetime.timedelta | None:
     With `long` (his 'duration', not the crew's words: "in a day or two" isn't a length), days and weeks too."""
     text = re.sub(r"\ba couple of\b", "2", text or "", flags=re.I)  # "a couple of hours" (the ninth review)
     if long:  # "1 week", "3 days" (refused, "a timer needs a duration": the ninth review)
+        text = re.sub(r"\b(?:a )?fortnight\b", "2 weeks", text, flags=re.I)
         days = re.fullmatch(r"\s*(an?|\d+|" + "|".join(_WORD_NUMBERS) + r")\s+(days?|weeks?)\s*", text, re.I)
         if days:
             n = 1 if days[1].lower() in ("a", "an") else int(days[1]) if days[1].isdigit() else _WORD_NUMBERS[days[1].lower()]
@@ -210,6 +211,7 @@ def said_time(line: str) -> list[str] | None:
     None if they said no time, or more than one."""
     # "7 p.m." as "7pm": dotted, it was asked morning or evening (the ninth review).
     line = re.sub(r"\b([ap])\.m\.?(?=\W|$)", r"\1m", line or "", flags=re.I)
+    line = re.sub(r"[£$€]\s?\d+(?:[.,]\d+)?", " ", line)
     if len(past_named := list(_PAST_NAMED.finditer(line))) == 1:
         m = past_named[0]
         rel = _PAST.get(m["rel"].lower().replace("-", " "), 0) if not m["rel"].isdigit() else int(m["rel"])
@@ -247,9 +249,9 @@ def said_time(line: str) -> list[str] | None:
     halves = [f"{hour % 12:02d}:{mins:02d}", f"{hour % 12 + 12:02d}:{mins:02d}"]
     if morning != later:
         # Twelve, at night: midnight ("at twelve tonight" was noon: the ninth review).
-        if later and hour == 12 and re.search(r"\b(?:tonight|night|midnight)\b", rest, re.I) \
+        if later and (hour == 12 or hour < 5) and re.search(r"\b(?:tonight|night|midnight)\b", rest, re.I) \
                 and not re.search(r"\b(?:lunch|afternoon|evening|dinner|tea)", rest, re.I):
-            return [f"00:{mins:02d}"]
+            return [f"{hour % 12:02d}:{mins:02d}"]
         return [halves[1] if later else halves[0]]
     return halves
 
@@ -335,15 +337,35 @@ def their_dates(crew: str, now: datetime.datetime) -> set[datetime.date]:
                          r"(?!\s+(?:of\s+)?(?:" + "|".join(MONTHS) + r")\b)", crew, re.I):
         if any(a <= m.start() < b for a, b in dated) or not 1 <= int(m["n"]) <= 31:
             continue
-        if m["wd"] or re.search(r"\b(?:on|for|by|until|till)\s+$", crew[:m.start()], re.I) or re.match(r"\W*(?:the\s+)?\d", crew, re.I):
-            when = next((d for k in range(0, 3) if (d := _month_day(now.date(), k, int(m["n"]))) and d > now.date()), None)
+        if re.match(r"\s+(?:time|thing|one of|go)\b", crew[m.end():], re.I):  # "for the 3rd time"
+            continue
+        if m["wd"] or re.search(r"\b(?:on|by|until|till)\s+$", crew[:m.start()], re.I) or re.match(r"\W*(?:the\s+)?\d", crew, re.I):
+            when = next((d for k in range(0, 3) if (d := _month_day(now.date(), k, int(m["n"]))) and d >= now.date()), None)
             if when:
                 dated.append(m.span())
                 found.add(when)
+    # The tenth review's: "the twelfth", "Thursday next week", "a week today", "Christmas Eve".
+    for m in re.finditer(r"\b(?:on|by|until|till)\s+the\s+(\d{1,2})th\b", _ordinals_to_numbers(crew) if re.search(
+            r"\b(?:" + "|".join(_ORDINAL_WORDS) + r")\b", crew, re.I) and not re.search(r"\d(?:st|nd|rd|th)", crew) else "", re.I):
+        if when := next((d for k in range(0, 3) if (d := _month_day(now.date(), k, int(m[1]))) and d >= now.date()), None):
+            found.add(when)
+    for m in re.finditer(r"\b(?P<a>" + "|".join(_WEEKDAYS) + r")\s+next week\b|\bnext week\s+on\s+(?P<b>" + "|".join(_WEEKDAYS) + r")\b",
+                         crew, re.I):
+        dated.append(m.span())
+        found.add(now.date() - datetime.timedelta(days=now.weekday()) + datetime.timedelta(days=7 + _WEEKDAYS.index(
+            (m["a"] or m["b"]).lower())))
+    for m in re.finditer(r"\ba week (today|tomorrow)\b", crew, re.I):
+        dated.append(m.span())
+        found.add(now.date() + datetime.timedelta(days=7 if m[1].lower() == "today" else 8))
+    for m in re.finditer(r"\b(christmas eve|christmas day|boxing day|new year'?s? eve|new year'?s? day)\b", crew, re.I):
+        md = {"christmas eve": (12, 24), "christmas day": (12, 25), "boxing day": (12, 26)}.get(
+            m[1].lower(), (12, 31) if "eve" in m[1].lower() else (1, 1))
+        d = datetime.date(now.year, *md)
+        found.add(d if d >= now.date() else d.replace(year=now.year + 1))
     # "In three days", "in a week": that day (the ninth review: Sunday let through for Saturday).
-    for m in re.finditer(r"\bin\s+(an?|\d+|" + "|".join(_WORD_NUMBERS) + r")\s+(days?|weeks?)(?:'? time)?\b", crew, re.I):
+    for m in re.finditer(r"\bin\s+(an?|\d+|" + "|".join(_WORD_NUMBERS) + r")\s+(days?|weeks?|fortnights?)(?:'? time)?\b", crew, re.I):
         n = 1 if m[1].lower() in ("a", "an") else int(m[1]) if m[1].isdigit() else _WORD_NUMBERS[m[1].lower()]
-        found.add(now.date() + datetime.timedelta(days=n * (7 if m[2].lower().startswith("w") else 1)))
+        found.add(now.date() + datetime.timedelta(days=n * {"w": 7, "f": 14}.get(m[2][0].lower(), 1)))
     for m in _DATED_DAY.finditer(crew):
         dated.append(m.span())
         if when := parse_when("12:00", f"{m[2] or m[5]} {m[3] or m[4]}", now.replace(hour=0, minute=0)):
@@ -683,7 +705,7 @@ _A_DURATION = (r"(?:(?:half an hour|(?:a |three )?quarters? of an hour|an? (?:ho
                r"a few minutes|(?:\d+|(?:"
                + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r")(?:[\s-]+(?:"
                + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) + r"))?)\s+(?:seconds?|secs?|minutes?|mins?|"
-               r"hours?|hrs?))(?:\s+and a half)?)")
+               r"hours?|hrs?))(?:\s+and a half)?(?:\s+or so)?)")
 _LEAD_ALONE = re.compile(r"^\W*(?:(?:oh|um|er|so|right|ok|okay|yes|yeah)\W+)?(?:about\s+|maybe\s+|around\s+|just\s+|make it\s+)?("
                          + _A_DURATION + r")\s+"
                          r"(?:before|beforehand|early|earlier|ahead)(?:\s+(?:it|that|then|it starts|the start|hand|"
@@ -798,7 +820,8 @@ def day_mismatch(args: dict, crew: str, talk: str, now: datetime.datetime) -> st
         return None
     if his.date() + datetime.timedelta(days=1) in days and re.search(r"\b(?:day|night|evening) before\b", crew or "", re.I):
         return None
-    if his.day in {int(n) for n in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)\b", crew or "")}:
+    if his.day in ({int(n) for n in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)\b(?!\s+time)", crew or "")} - {d.day for d in days}) \
+            and (his.date() - now.date()).days <= 31:
         return None
     weekday = _WEEKDAYS[his.weekday()]
     if weekday in {w.lower() for w in _DAY_WORD.findall(crew or "")}:
@@ -807,7 +830,7 @@ def day_mismatch(args: dict, crew: str, talk: str, now: datetime.datetime) -> st
         if numbers:
             if his.day in numbers:
                 return None
-        elif _WHICH_WEEK.search(crew or "") or his.date() in other_dates(weekday, f"{talk}\n{crew}", now):
+        elif (_WHICH_WEEK.search(crew or "") and his.date() != _next(his.weekday(), now)) or his.date() in other_dates(weekday, f"{talk}\n{crew}", now):
             return None  # "Friday next week", or the Friday the talk dated
         nearest = _next(his.weekday(), now) if his.weekday() != now.weekday() else now.date()
         after = nearest + datetime.timedelta(days=7)
@@ -1190,6 +1213,64 @@ _REQUEST_SPLIT = re.compile(r"(?<=[.!?])\s+|,?\s+(?:oh,?\s+)?and\s+(?=(?:also\s+
 # A new request in a line, not an answer: "remind me", "set a timer", "cancel", "a ten minute timer".
 _NEW_REQUEST = re.compile(r"\b(?:remind (?:me|us|him|her|them)|needs? reminding|set (?:a|an|me|us|another)\b|put (?:a|an|another)\s|(?:a|an|another)\s+"
                           r"(?:[\w-]+\s+){0,2}(?:timer|reminder|alarm)\b|timer for\b|cancel|scrap|delete|get rid of|move)\b", re.I)
+
+
+# A time of day said, whether or not said_time can read it: "7pm", "10 to 12", "at about seven", "£5.50"'s digits.
+_TIME_HINT = re.compile(r"\d[:.]\d{2}|\b\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.)|\bo'clock\b|\b(?:noon|midday|midnight)\b|"
+                        r"\b(?:half|quarter)\s+(?:past|to)\b|\bhalf\s+(?:" + "|".join(_WORD_NUMBERS_TO_12) + r")\b|"
+                        r"\b(?:at|for|by|around|about|until|till)\s+(?:about\s+|around\s+|roughly\s+)?(?:\d{1,2}|"
+                        + "|".join(_WORD_NUMBERS_TO_12) + r")\b(?!\s*(?:and a (?:half|quarter)\s+)?(?:minutes?|mins?|hours?|hrs?|seconds?|days?|weeks?|"
+                        r"people|of|times?|st|nd|rd|th)\b)", re.I)
+# A length said: a number or "a"/"an"/"half a" and a unit.
+_LENGTH_HINT = re.compile(r"\b(?:\d+|an?|half an?|" + "|".join(_WORD_NUMBERS) + r"|couple of|few)\s+(?:seconds?|secs?|"
+                          r"minutes?|mins?|hours?|hrs?|days?|weeks?|fortnight)\b|\bfortnight\b", re.I)
+# A day said in words the day readers don't know: holidays, "end of the month", "a week today".
+_DAY_HINT = re.compile(r"\b(?:christmas (?:eve|day|morning|night)|(?:on|by|before|after|till|until|at) christmas\b|boxing day|"
+                       r"new year'?s? (?:eve|day)|easter (?:sunday|monday|weekend)|good friday|halloween|bank holiday|"
+                       r"end of (?:the )?(?:month|week|year)|"
+                       r"start of (?:the )?(?:month|week)|beginning of|middle of|a week (?:today|tomorrow|on \w+day)|"
+                       r"(?:\d{1,2})/(?:\d{1,2}))\b", re.I)
+
+
+def unread(crew: str, args: dict, now: datetime.datetime) -> str | None:
+    """What of their words saying when the readers can't read in full, if his set depends on it: "the time", "how long",
+    "the day"; None if all of it is read (or he passed nothing it bears on)."""
+    crew = re.sub(r"[£$€]\s?\d+(?:[.,]\d+)?", " ", crew or "")  # prices aren't times
+    # How long before something: the lead is read by the event checks, not here.
+    plain = re.sub(_A_DURATION + r"(?:\s+or so)?\s+(?:before|after|beforehand|earlier|later|early|late)\b", " ", crew, flags=re.I)
+    at, duration = args.get("at"), args.get("duration")
+    if (at or duration) and _TIME_HINT.search(plain) and said_time(plain) is None and not said_duration(plain):
+        cued = [said_time(m[0]) for m in _SAID_TIME.finditer(plain) if re.search(r"am|pm|a\.m|p\.m|\d[:.]\d", m[0], re.I)]
+        if not (at and [_hhmm(str(at), now)] in cued):
+            return "the time"
+    # A length with a piece left over that the readers don't take: "an hour and 10", "2 hours 30".
+    if duration or (at and not args.get("day")):
+        his_len = (parse_duration(str(duration), long=True) if duration else
+                   (w - now if (w := parse_when(str(at), "", now)) else None))
+        for m in re.finditer(_LENGTH, plain, re.I):
+            if more := re.match(r"\s*(?:and\s+)?\d{1,2}\b(?!\s*(?:am|pm|[:.]\d|st|nd|rd|th|minutes?|mins?|seconds?))",
+                                plain[m.end():], re.I):
+                whole = parse_duration(re.sub(r"\band\b", " ", m[0] + more[0], flags=re.I))
+                if not (whole and his_len and abs(whole - his_len) <= datetime.timedelta(minutes=1)):
+                    return "how long"
+        if re.search(r"\bhalf a minute\b", plain, re.I) and not (his_len and his_len == datetime.timedelta(seconds=30)):
+            return "how long"
+        if (f := re.search(r"\bin\s+(?:a|one|two|\d)\s+fortnights?\b", plain, re.I)) and not (
+                his_len and abs(his_len - datetime.timedelta(days=14 * (2 if re.search(r"two|2", f[0]) else 1))) < datetime.timedelta(days=1)):
+            return "how long"
+    if at and _DAY_HINT.search(plain):
+        return "the day"
+    return None
+
+
+def minutes_said(text: str) -> set[int]:
+    """The times of day in a line, as minutes past midnight, every reading ("8pm" 1200; "at nine" 540 and 1260)."""
+    out = set()
+    for m in CLOCK_TIME.findall(text or ""):
+        out |= minutes(m)[0]
+    for t in said_time(text) or []:
+        out.add(int(t[:2]) * 60 + int(t[3:]))
+    return out
 
 
 def answer_time(said: str) -> list[str]:
@@ -1972,9 +2053,78 @@ class TimerTool(Tool):
         him (naming what they said and what he passed), or a question for them. Never changes his call."""
         if why_not := self._check_event(args, crew, talk, now, turn):
             return why_not
+        # How long before something that isn't what was found, or whose time nobody gave ("an hour before bed", "before it
+        # finishes", "before Sam's match" with the film found): asked, not his guess (the tenth review).
+        crew_times = {t for line in (talk or "").splitlines() if line.partition(": ")[0] == "crew"
+                      for t in minutes_said(line.partition(": ")[2])}
+        if (lead := _LEAD_ANY.search(crew)) and args.get("at") and crew_times and not said_time(crew) and (
+                his_at := parse_when(str(args["at"]), str(args.get("day") or ""), now)):
+            start = his_at + a_lead(lead[1])
+            if start.hour * 60 + start.minute not in crew_times:
+                return (f"Not done, nothing set: they said {lead[0]}, and you passed {his_at:%H:%M}, {lead[1]} before "
+                        f"{start:%H:%M}; the time they gave was {', '.join(f'{t // 60:02d}:{t % 60:02d}' for t in sorted(crew_times))}. "
+                        "Set it that long before the time they gave, or ask them.")
+        if (lead := _LEAD_ANY.search(crew)) and (args.get("at") or args.get("duration")):
+            thing = crew[lead.end():]
+            found = {w for line in (talk or "").splitlines() if line.partition(": ")[0] in ("search", "research")
+                     for w in re.findall(r"[a-z]{4,}", line.lower())}
+            mine = {w for w in re.findall(r"[a-z]{4,}", thing.lower())} - {"starts", "start", "begins", "goes", "please", "holly",
+                                                                            "thanks", "remind", "reminder"}
+            ends = re.search(r"\b(?:end|ends|finish|finishes|over|whistle|full time|closes|stops)\b", thing, re.I)
+            it = re.match(r"\W*(?:(?:it|that|then|hand|the start|they)\b|$)", thing, re.I)
+            if re.match(r"\W*(?:i|we|you) forget\b|\W*it'?s too late\b", thing, re.I):
+                pass
+            elif ends or not (it or (mine & found) or (not found and re.match(r"\W*the\b", thing, re.I))):
+                return (f"Not done, nothing set: they said {lead[0]} {thing.strip(' .!?')!r}, and I don't know when that is "
+                        "for certain. Ask them what time, in a few words; then set it.")
+        # Several times found, and how long before (or "remind me about it"), with none said: which is the thing? Asked.
+        found_times = set()
+        for line in (talk or "").splitlines():
+            if line.partition(": ")[0] in ("search", "research"):
+                for t in CLOCK_TIME.findall(line):
+                    found_times.add(t.strip().lower())
+        his_at = parse_when(str(args.get("at") or ""), str(args.get("day") or ""), now) if args.get("at") else None
+        lead_len = a_lead(lm[1]) if (lm := _LEAD_ANY.search(crew)) else None
+        named_time = False
+        if his_at and lead_len:  # the time found beside the thing they named ("Curtain up at 7.30pm")
+            thing_words = {w for w in re.findall(r"[a-z]{4,}", crew[lm.end():].lower())}
+            for line in (talk or "").splitlines():
+                if line.partition(": ")[0] in ("search", "research"):
+                    for sentence in re.split(r"(?<=[.!?])\s+", line):
+                        if thing_words & set(re.findall(r"[a-z]{4,}", sentence.lower())) and any(
+                                (his_at + lead_len).hour * 60 + (his_at + lead_len).minute in minutes(t)[0]
+                                for t in CLOCK_TIME.findall(sentence)):
+                            named_time = True
+        if (len(found_times) > 1 and not said_time(crew) and (_LEAD_ANY.search(crew) or _REMIND_OF_IT.search(crew))
+                and talk_event(talk, now) is None and args.get("at") and not named_time):
+            return (f"Not done, nothing set: what you found gives more than one time ({', '.join(sorted(found_times))}). Ask "
+                    "them which it's for, and how long before, in a few words; then set it.")
+        # Two days said, and his one of them: the one with the time is the reminder's, if one is; else asked ("tomorrow at
+        # 9am to wash Sam's kit, Saturday's the match" set Saturday: the tenth review).
+        days_said = their_dates(_NOT_THAT.sub(" ", crew), now)
+        numbered = {d for d in days_said if str(d.day) in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)?\b", crew)}
+        days_said = {d for d in days_said if d in numbered or d.weekday() not in {n.weekday() for n in numbered}}
+        if (args.get("at") and len(days_said) > 1 and len({d.weekday() for d in days_said}) > 1
+                and not next_weekday_said(crew) and not re.search(r"\b(?:move|instead|make (?:it|the))\b", crew, re.I)
+                and (his_day := parse_when(str(args["at"]), str(args.get("day") or ""), now)) and his_day.date() in days_said):
+            near = None
+            if (tm := _SAID_TIME.search(crew)):
+                window = crew[max(0, tm.start() - 30):tm.end() + 3]
+                near = their_dates(window, now) if len(their_dates(window, now)) == 1 else None
+            if not near or his_day.date() not in near:
+                named = " or ".join(_on(d) for d in sorted(days_said))
+                return (f"Not done, nothing set: they said more than one day ({named}); which is the reminder's isn't certain. "
+                        "Ask them, in a few words; then set it.")
+        if what := unread(crew, args, now):
+            return (f"Not done, nothing set: I can't read {what} in what they said ({crew.strip()!r}) for certain. Ask them, "
+                    "in a few words; then set it.")
         if re.search(r"\b(?:move|push|bring|shift|put (?:it|that|the \w+) (?:back|forward)|change it|make it (?:on|for)|"
                      r"instead)\b", crew, re.I) and (mine := label_words(str(args.get("label") or ""))):
             old = [i for i in self.timers.items if label_words(i["label"]) == mine]
+            # Already where he'd put it: "Already set", not a move to make (the real boxing turns: "set that timer on
+            # Friday the 11th instead", with it there).
+            if (want := self._due(args, now)) and any(i["due"] == want.isoformat() for i in old):
+                old = []
             if (old and not getattr(self, "no_move", False)
                     and not (getattr(turn, "number", None) is not None and getattr(self, "cancelled_turn", None) == turn.number)):
                 listed = "; ".join(f"{i['label']}, due {say_when(datetime.datetime.fromisoformat(i['due']), now)}" for i in old)
@@ -2033,7 +2183,8 @@ class TimerTool(Tool):
             return why_not
         # A time of day: theirs, not his reading of it. "Half past seven tomorrow" was set for 19:30, where
         # they meant the morning (the simulated crew, 1 December). Both halves still to come: asked.
-        if not said and (out := time_mismatch(args, crew, now)):
+        from_now = said and his and abs(now + parse_duration(said) - his) <= datetime.timedelta(minutes=1)
+        if (not said or (said_time(crew) and not from_now)) and (out := time_mismatch(args, crew, now)):
             kind, why_not = out
             if kind == "half":
                 self.halves = said_time(crew) or []
