@@ -306,7 +306,7 @@ class ListeningHolly(Holly):
                         # Just his name: he's awake, and what you say next is for him, name or not.
                         self._hush_now()
                         self.awake_until = time.perf_counter() + self.cfg.listen.awake_s
-                        self.player.wake()
+                        self.player.ready()  # his face, from behind the ship if it's dozed off
                         print(f"{stamp()}{DIM}(his name: listening) {text}{RESET}")
                         continue
                     started = utterance.speech_end - utterance.duration_ms / 1000
@@ -315,6 +315,7 @@ class ListeningHolly(Holly):
                         print(f"{stamp()}{DIM}(not for Holly) {text}{RESET}")
                         continue
                     print(f"{stamp()}You: {text}")
+                    self.player.ready()  # it's for him: his face, while he thinks
                     if addressed(text, self.wake_words, self.cfg.listen.wake_edge_words):
                         self._hush_now()
                     try:

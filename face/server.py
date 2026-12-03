@@ -63,7 +63,7 @@ POSE_HANG = 25  # frames the head keeps moving after speech (1 s)
 POSE_AHEAD = 5  # frames it starts moving before it (as far ahead as is known)
 POSE_STEP = 1 / 12  # ~0.5 s from still to moving
 POSE_OUT_S = 1.5  # back to the idle sway after speaking: slower, or he snapped back to idle
-BLACK_S, FADE_S = 0.25, 0.5  # once he's up: the cut to black, then his fade-in
+SHIP_FRAME_S = 1 / 15  # the ship's frame rate: it turns slowly, and runs for hours
 WINDOW_HEIGHT = 720  # the window opens this tall; it can then be any size
 CRT_REDRAW_S = 1 / 60  # while the CRT look's bar rolls, the picture is redrawn this often, frame or
 # no frame: asleep, redrawn only as each frame came due, it stuttered
@@ -201,6 +201,10 @@ class Timeline:
         his app has stopped listening without the wake word."""
         now = time.perf_counter()
         self.last_active = max(self.last_active, now - self.sleep_after + WAKE_GRACE_S)
+
+    def stay_awake(self):
+        """He's up, or addressed by name: awake for a full sleep_after, as after a reply."""
+        self.last_active = max(self.last_active, time.perf_counter())
 
     def held(self, k):
         """Is timeline frame k one Ditto skipped, so the window should hold its last frame?
@@ -450,7 +454,7 @@ class Link:
         self.conn = None
         self.send_lock = threading.Lock()
         self.timeline_ref = timeline_ref
-        self.on_ready = lambda: None  # he's up (or speaking already): the ship gives way to him
+        self.on_ready = lambda: None  # he's up, addressed or speaking: the ship gives way to him
 
     def send(self, msg):
         data = json.dumps(msg).encode()
@@ -650,12 +654,25 @@ def main():
     import torch
     torch.cuda.empty_cache()
 
+    # The ship (face/ship.py) while the rest of Holly starts, and once his face has dozed off; his
+    # face when he's up, addressed by name or speaking (face/stage.py). Without the ship's file or
+    # node, his face all along, as before.
+    from ship import Ship, load as load_ship
+    from stage import Stage
+
+    got = load_ship()
+    ship = Ship(*got) if got else None
+    log("The ship turns until Holly's up" if ship else "No ship (app/monitor_ship.js or node): his face all along")
+    stage = Stage(time.perf_counter(), ship is not None)
+
+    def up():
+        timeline.stay_awake()  # Ditto may have dozed while he started; he shouldn't fade in asleep
+        if stage.up(time.perf_counter()):
+            log("Up: a cut to black, and he fades in")
+
     timeline = None
     link = Link(args.port, lambda: timeline)
-    # While the rest of Holly starts, the ship turns (face/ship.py); once he's listening, a cut
-    # to black and he fades in. Without the ship's file or node, his still, as before.
-    intro = {"ready": None, "done": False, "drawn": 0.0, "black": False, "t0": time.perf_counter()}
-    link.on_ready = lambda: intro["ready"] or intro.update(ready=time.perf_counter())
+    link.on_ready = up
     timeline = Timeline(sdk, args.lead, link.send, args.idle_head, args.sleep_after)
     frames.chunk_offset = timeline.chunk_offset  # before the feeder sends Ditto anything
 
@@ -711,7 +728,8 @@ def main():
     if winmm:
         winmm.timeBeginPeriod(1)  # 1 ms sleeps, not Windows' default 15.6 ms ticks
     shown = {"k": -1, "late": 0, "frames": 0, "skipped": 0, "draw": 0.0, "ahead": [], "made": 0,
-             "report": time.perf_counter(), "click": 0.0, "full": False, "shown_at": 0.0}
+             "report": time.perf_counter(), "click": 0.0, "full": False, "shown_at": 0.0,
+             "held": True}  # asleep from the start counts as no change
 
     def show(img=None):
         """Draw the frame (updated to `img`, (h, w, 3) RGB, if given), as large as fits."""
@@ -721,50 +739,35 @@ def main():
         window.flip()
         shown["shown_at"] = time.perf_counter()
 
-    from ship import Ship, load as load_ship
-
-    got = load_ship()
-    ship = Ship(*got) if got else None
-    log("The ship turns until Holly's up" if ship else "No ship (app/monitor_ship.js or node): his still until he's up")
-
-    def phase(now):
-        """'ship', 'black', 'fade' (with how far in, 0 to 1) or 'face'."""
-        if ship is None or intro["done"]:
-            return "face", 1.0
-        if intro["ready"] is None:
-            return "ship", 0.0
-        gone = now - intro["ready"]
-        if gone < BLACK_S:
-            return "black", 0.0
-        if gone < BLACK_S + FADE_S:
-            return "fade", (gone - BLACK_S) / FADE_S
-        return "face", 1.0
-
     def dimmed(img, a):
         return (img.astype(np.uint16) * round(a * 256) >> 8).astype(np.uint8)
 
+    view = {"last": None, "drawn": 0.0, "black": False, "full": False, "t0": time.perf_counter()}
+
     def draw(img):
         img = np.ascontiguousarray(img)  # Ditto's frames aren't always laid out in one block
-        intro["last"] = img
-        if phase(time.perf_counter())[0] == "face":
+        view["last"] = img
+        if view["full"] and stage.at(time.perf_counter()) == ("face", 1.0):
             show(img)
 
-    def intro_tick(now):
-        """The ship, the cut to black and his fade-in, drawn while they last."""
-        stage, a = phase(now)
-        if stage == "ship" and now - intro["drawn"] >= 0.04:  # 25 frames a second
-            show(ship.draw(now - intro["t0"], (fw, fh)))
-            intro["drawn"] = now
-        elif stage == "black" and not intro["black"]:
+    def stage_tick(now):
+        """The ship, the cuts and fades, drawn while they last; his face, once full, by draw()."""
+        what, a = stage.at(now)
+        view["black"] = view["black"] and what == "black"
+        view["full"] = view["full"] and (what, a) == ("face", 1.0)
+        if what == "ship" and now - view["drawn"] >= SHIP_FRAME_S:
+            img = ship.draw(now - view["t0"], (fw, fh))
+            show(img if a >= 1 else dimmed(img, a))
+            view["drawn"] = now
+        elif what == "black" and not view["black"]:
             show(np.zeros((fh, fw, 3), np.uint8))
-            intro["black"] = True
-        elif stage == "fade" and now - intro["drawn"] >= 0.02:
-            show(dimmed(intro["last"], a))
-            intro["drawn"] = now
-        elif stage == "face" and ship is not None and not intro["done"]:
-            intro["done"] = True
-            show(intro["last"])
-            log(f"Holly's up: the ship turned for {intro['ready'] - intro['t0']:.0f} s, then he faded in")
+            view["black"] = True
+        elif what == "face" and a < 1 and now - view["drawn"] >= 0.02:
+            show(dimmed(view["last"], a))
+            view["drawn"] = now
+        elif what == "face" and a >= 1 and not view["full"]:
+            show(view["last"])
+            view["full"] = True
 
     def full_screen(on=None):
         on = not shown["full"] if on is None else on
@@ -776,9 +779,8 @@ def main():
 
     if args.full_screen:
         full_screen(True)
-    intro["last"] = np.asarray(still.resize((fw, fh)))  # until Ditto's first frame
-    intro["t0"] = time.perf_counter()
-    show(ship.draw(0.0, (fw, fh)) if ship else intro["last"])
+    view["last"] = np.asarray(still.resize((fw, fh)))  # until Ditto's first frame
+    stage_tick(time.perf_counter())
 
     def handle_events():
         """Returns False once the window is closed."""
@@ -800,11 +802,16 @@ def main():
         return True
 
     def tick():
-        intro_tick(time.perf_counter())
+        now = time.perf_counter()
+        stage_tick(now)
         k = int(timeline.now() // FRAME)
         if k != shown["k"]:
             shown["skipped"] += max(k - shown["k"] - 1, 0) if shown["k"] >= 0 else 0
-            if timeline.held(k):  # asleep: keep showing the last frame
+            held = timeline.held(k)
+            if held and not shown["held"] and stage.dozed(now):  # his eyes have just closed
+                log("Dozed off: the ship")
+            shown["held"] = held
+            if held:  # asleep: keep showing the last frame
                 shown["k"] = k
                 return
             shown["ahead"].append(frames.latest - k)  # frames Ditto has ready beyond this one

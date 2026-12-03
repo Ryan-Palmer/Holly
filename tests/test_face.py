@@ -252,3 +252,60 @@ def test_the_ship_turns_in_the_face_window(tmp_path):
     points, lines = ship.load(js)
     img = ship.Ship(points, lines).draw(3.0, (320, 180))
     assert img.shape == (180, 320, 3) and img.any()
+
+
+def _stage():
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "face"))
+    import stage
+    return stage
+
+
+def test_the_ship_until_hes_up_then_a_cut_and_a_fade():
+    S = _stage()
+    st = S.Stage(0.0)
+    assert st.at(5.0) == ("ship", 1.0)
+    assert st.up(10.0) and not st.up(10.1)  # a second "up" changes nothing
+    assert st.at(10.1) == ("black", 0.0)
+    what, a = st.at(10.0 + S.BLACK_S + S.FADE_S / 2)
+    assert what == "face" and 0.4 < a < 0.6
+    assert st.at(11.0) == ("face", 1.0) and not st.up(12.0)  # already his face: nothing
+
+
+def test_dozing_off_fades_to_the_ship_and_his_name_brings_him_back():
+    S = _stage()
+    st = S.Stage(0.0)
+    st.up(0.0)
+    assert st.at(5.0) == ("face", 1.0)
+    assert st.dozed(20.0) and not st.dozed(20.1)
+    what, a = st.at(20.0 + S.OUT_S / 2)
+    assert what == "face" and 0.4 < a < 0.6  # his face going
+    what, a = st.at(20.0 + S.OUT_S * 1.5)
+    assert what == "ship" and 0.4 < a < 0.6  # the ship coming
+    assert st.at(30.0) == ("ship", 1.0)
+    assert st.up(40.0) and st.at(40.1) == ("black", 0.0) and st.at(41.0) == ("face", 1.0)
+
+
+def test_called_while_he_fades_out_he_comes_straight_back():
+    S = _stage()
+    st = S.Stage(0.0)
+    st.up(0.0)
+    st.at(5.0)
+    st.dozed(20.0)
+    assert st.up(20.2)  # mid fade-out
+    assert st.at(20.3) == ("black", 0.0) and st.at(21.0) == ("face", 1.0)
+
+
+def test_no_ship_his_face_all_along():
+    S = _stage()
+    st = S.Stage(0.0, ship=False)
+    assert st.at(1.0) == ("face", 1.0) and not st.dozed(2.0) and not st.up(3.0)
+    assert st.at(4.0) == ("face", 1.0)
+
+
+def test_up_from_the_link_thread_while_the_window_reads():
+    S = _stage()
+    st = S.Stage(0.0)
+    t = threading.Thread(target=st.up, args=(1.0,))
+    t.start()
+    t.join()
+    assert st.at(1.1) == ("black", 0.0)

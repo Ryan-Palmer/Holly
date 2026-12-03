@@ -37,7 +37,11 @@ does his face, until someone speaks. Its log is `face/data/server.log`.
 
 While the rest of Holly starts up, the window shows the monitor's green
 wireframe ship turning (`ship.py`). When he's listening, it cuts to black and
-he fades in over half a second. node reads the ship's line set from
+he fades in over half a second. When his face dozes off, his eyes closed, it
+fades to black and the ship comes back, like a screensaver. Say his name, or
+let him speak up (a timer, a typed line), and he cuts back in the same way.
+Other talk (the TV) wakes his face behind the ship, so he's ready if it was for
+him (`stage.py`). node reads the ship's line set from
 `app/monitor_ship.js`. Without node, the window shows his still until he's up.
 
 By default he's on an old monitor: curved glass in a bezel, scanlines, a

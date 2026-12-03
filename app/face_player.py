@@ -161,7 +161,7 @@ class FacePlayer:
         self._send(b"W")
 
     def ready(self) -> None:
-        """He's up and listening: the face stops showing the ship and fades him in."""
+        """He's up, or addressed: the face stops showing the ship (start-up, or dozed off) and fades him in."""
         self._send(b"L")
 
     def expect_gap(self) -> None:
