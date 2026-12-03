@@ -185,6 +185,7 @@ class Timeline:
         self.lips = 0.0  # 0 resting, 1 following the audio
         self.pose = idle_head  # 0 still, 1 moving as Ditto drives it
         self.doze = 0.0  # 0 as Ditto draws it, 1 the photo with eyes closed (asleep)
+        self.closing_from = None  # the timeline frame his eyes last began to close at: the window fades then
 
     # -- from Holly ---------------------------------------------------------
 
@@ -352,6 +353,8 @@ class Timeline:
             target = 1.0 if speaking(k, POSE_HANG, POSE_AHEAD) else 0.0 if dozing else self.idle_head
             step = POSE_STEP if target > self.pose else self.pose_out_step
             self.pose += max(-step, min(step, target - self.pose))
+            if dozing and self.doze == 0.0:
+                self.closing_from = k
             self.doze = min(1.0, self.doze + DOZE_STEP) if dozing else max(0.0, self.doze - WAKE_STEP)
             ctrl[k - offset] = {"vad_alpha": self.lips, "pose_alpha": self.pose, "doze": self.doze}
         for old in [i for i in self.voiced if i < start - max(LIPS_HANG, POSE_HANG)]:
@@ -730,7 +733,7 @@ def main():
         winmm.timeBeginPeriod(1)  # 1 ms sleeps, not Windows' default 15.6 ms ticks
     shown = {"k": -1, "late": 0, "frames": 0, "skipped": 0, "draw": 0.0, "ahead": [], "made": 0,
              "report": time.perf_counter(), "click": 0.0, "full": False, "shown_at": 0.0,
-             "held": True}  # asleep from the start counts as no change
+             "held": True, "closing": None}  # asleep from the start counts as no change
 
     def show(img=None):
         """Draw the frame (updated to `img`, (h, w, 3) RGB, if given), as large as fits."""
@@ -815,9 +818,13 @@ def main():
         if k != shown["k"]:
             shown["skipped"] += max(k - shown["k"] - 1, 0) if shown["k"] >= 0 else 0
             held = timeline.held(k)
-            if held and not shown["held"] and stage.dozed(now):  # his eyes have just closed
-                overview.begin()
-                log("Dozed off: the ship")
+            closing = timeline.closing_from
+            # His face fades as his eyes close, from the frame they begin to; or, failing that, once held.
+            if (closing is not None and k >= closing and shown["closing"] != closing) or (held and not shown["held"]):
+                shown["closing"] = closing
+                if stage.dozed(now):
+                    overview.begin()
+                    log("Dozing off: his face fades as his eyes close, then the ship")
             shown["held"] = held
             if held:  # asleep: keep showing the last frame
                 shown["k"] = k

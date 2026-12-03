@@ -1,7 +1,7 @@
 """What the face window shows: Holly, or the ship (the screensaver), and the fades between.
 
 The ship shows while Holly starts up and again once his face has dozed off, his eyes
-closed. When he's up, or he's addressed by name, or he speaks (a timer due, a typed
+closed (fading as they close). When he's up, or he's addressed by name, or he speaks (a timer due, a typed
 line): a cut to black and he fades in. Dozing off: his face fades to black and the ship
 fades in. Speech that isn't for him (the TV) doesn't bring him back: it wakes his face
 behind the ship (Ditto needs ~0.6 s to come round), so he's ready if it was.
@@ -13,7 +13,8 @@ from __future__ import annotations
 import threading
 
 BLACK_S, FADE_S = 0.25, 0.5  # coming up: the cut to black, then his fade-in
-OUT_S = 0.5  # dozing off: his face to black, then the ship in from black, each this long
+FACE_OUT_S = 1.0  # dozing off: his face to black as his eyes close (server.py's DOZE_STEP: ~1 s)
+OUT_S = 0.5  # then the ship in from black
 
 
 class Stage:
@@ -50,9 +51,9 @@ class Stage:
                     return "face", (gone - BLACK_S) / FADE_S
                 self.state, self.since = "face", self.since + BLACK_S + FADE_S
             elif self.state == "to_ship":
-                if gone < OUT_S:
-                    return "face", 1 - gone / OUT_S
-                if gone < 2 * OUT_S:
-                    return "ship", (gone - OUT_S) / OUT_S
-                self.state, self.since = "ship", self.since + 2 * OUT_S
+                if gone < FACE_OUT_S:
+                    return "face", 1 - gone / FACE_OUT_S
+                if gone < FACE_OUT_S + OUT_S:
+                    return "ship", (gone - FACE_OUT_S) / OUT_S
+                self.state, self.since = "ship", self.since + FACE_OUT_S + OUT_S
             return (self.state, 1.0)

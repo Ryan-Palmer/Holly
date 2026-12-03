@@ -277,9 +277,9 @@ def test_dozing_off_fades_to_the_ship_and_his_name_brings_him_back():
     st.up(0.0)
     assert st.at(5.0) == ("face", 1.0)
     assert st.dozed(20.0) and not st.dozed(20.1)
-    what, a = st.at(20.0 + S.OUT_S / 2)
-    assert what == "face" and 0.4 < a < 0.6  # his face going
-    what, a = st.at(20.0 + S.OUT_S * 1.5)
+    what, a = st.at(20.0 + S.FACE_OUT_S / 2)
+    assert what == "face" and 0.4 < a < 0.6  # his face going, as his eyes close
+    what, a = st.at(20.0 + S.FACE_OUT_S + S.OUT_S / 2)
     assert what == "ship" and 0.4 < a < 0.6  # the ship coming
     assert st.at(30.0) == ("ship", 1.0)
     assert st.up(40.0) and st.at(40.1) == ("black", 0.0) and st.at(41.0) == ("face", 1.0)
