@@ -154,6 +154,14 @@ class ListeningHolly(Holly):
         if listen.pause_media:
             self.hush = self._make_hush()
         self.mic = Mic(self.cfg.audio.host_api, listen.input_device, listen.input_channels, canceller)
+        self.tap = None
+        if listen.save_raw and self.events.folder:
+            from .raw_tap import RawTap
+
+            self.tap = RawTap(self.events.folder.parent / "raw_audio" / self.events.session.replace(":", ""))
+            self.mic.tap = self.tap
+            if self.loopback is not None:
+                self.loopback.tap = self.tap
         if self.loopback:
             self.loopback.start()
         self.mic.start()
@@ -382,6 +390,8 @@ class ListeningHolly(Holly):
             self.mic.close()
             if self.loopback:
                 self.loopback.close()
+            if getattr(self, "tap", None) is not None:
+                self.tap.close()
             self.player.close()
 
 

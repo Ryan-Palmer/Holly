@@ -201,6 +201,7 @@ class Loopback:
             rate = int(info["defaultSampleRate"])
             self.reference = reference
             self.resample = Resampler(rate)
+            self.tap = None  # app.raw_tap.RawTap: the far end as pushed (listen.save_raw)
             self.stream = self.audio.open(
                 format=pa.paFloat32, channels=self.channels, rate=rate, input=True,
                 input_device_index=info["index"], frames_per_buffer=rate // 100,
@@ -219,6 +220,8 @@ class Loopback:
 
     def _callback(self, data, frames, time_info, status):
         now = time.perf_counter()
-        block = np.frombuffer(data, dtype=np.float32).reshape(-1, self.channels)
-        self.reference.push(self.resample(block), now)
+        block = self.resample(np.frombuffer(data, dtype=np.float32).reshape(-1, self.channels))
+        self.reference.push(block, now)
+        if self.tap is not None:
+            self.tap.add("ref", block, now)
         return (None, self._pa.paContinue)

@@ -212,6 +212,9 @@ echo_delay_ms = 100
 # event in the log (what Whisper wrote, how sure, how soon after his voice):
 # to tell noise from speech. Your voice, so off unless wanted.
 save_heard = false
+# The raw mic and the loopback, as they arrive, in data/raw_audio
+# (app/raw_tap.py), ~4 MB a minute: to work out the echo offline. Off.
+save_raw = false
 echo_start_threshold = 0.3
 echo_end_threshold = 0.15
 # When someone says his name, whatever's playing (the video in Chrome, through

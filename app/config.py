@@ -95,6 +95,9 @@ class ListenConfig:
     # Each utterance's audio kept beside the event log (data/heard_clips), with its "utterance"
     # event: to tell noise from speech by more than Whisper's text. Your voice: off unless wanted.
     save_heard: bool = False
+    # The raw mic and the loopback, as they arrive, in data/raw_audio (app/raw_tap.py): ~4 MB a
+    # minute. For working out the echo's delay and the mic's level offline. Off unless wanted.
+    save_raw: bool = False
     echo_start_threshold: float = 0.3  # start_threshold and end_threshold for the cleaned mic
     echo_end_threshold: float = 0.15
     # Pause the video in Chrome and Spotify when someone says his name; carry on as he nods off (app/hush.py).
