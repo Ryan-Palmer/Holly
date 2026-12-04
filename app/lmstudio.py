@@ -47,6 +47,16 @@ class ReplyTiming:
     completion_tokens: int | None = None
 
 
+def with_image(args: dict, user: str, image: bytes) -> None:
+    """The request's last message as the image, then its text."""
+    import base64
+
+    kind = "jpeg" if image[:2] == b"\xff\xd8" else "png"
+    url = f"data:image/{kind};base64,{base64.b64encode(image).decode()}"
+    args["messages"][-1]["content"] = [{"type": "image_url", "image_url": {"url": url}},
+                                       {"type": "text", "text": user}]
+
+
 class LmStudio:
     def __init__(self, cfg: LlmConfig):
         self.cfg = cfg
@@ -241,10 +251,14 @@ class LmStudio:
                                                          {"role": "user", "content": user}])
 
     def ask(self, system: str, user: str, model: str | None = None, max_tokens: int = 200,
-            temperature: float = 0.2, reasoning: str = "none", schema: dict | None = None) -> str:
+            temperature: float = 0.2, reasoning: str = "none", schema: dict | None = None,
+            image: bytes | None = None) -> str:
         """A whole reply, blocking: call it from a worker thread. With `schema`, the reply is
-        JSON in that shape (LM Studio's structured output), for a judge with several answers."""
+        JSON in that shape (LM Studio's structured output), for a judge with several answers.
+        `image`: a JPEG or PNG shown with the question (as ask_sure)."""
         args = self._side_args(system, user, model, max_tokens, temperature, reasoning)
+        if image:
+            with_image(args, user, image)
         if schema:
             args["response_format"] = {"type": "json_schema",
                                        "json_schema": {"name": "reply", "strict": True, "schema": schema}}
@@ -274,12 +288,7 @@ class LmStudio:
         that sees (Gemma 4 does). Blocking: call from a worker thread."""
         args = self._side_args(system, user, model, max_tokens, 0.0, reasoning)
         if image:
-            import base64
-
-            kind = "jpeg" if image[:2] == b"\xff\xd8" else "png"
-            url = f"data:image/{kind};base64,{base64.b64encode(image).decode()}"
-            args["messages"][-1]["content"] = [{"type": "image_url", "image_url": {"url": url}},
-                                               {"type": "text", "text": user}]
+            with_image(args, user, image)
         try:
             reply = self.openai.chat.completions.create(**args, logprobs=True)
         except Exception:

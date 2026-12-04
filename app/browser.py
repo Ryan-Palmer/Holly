@@ -210,6 +210,11 @@ class PlaywrightBackend:
 
         return self.b.page.evaluate(ELEMENTS_JS, MAX_ITEMS)
 
+    def text(self, limit: int = 6000) -> str:
+        from .browser_steps import TEXT_JS
+
+        return self.b.page.evaluate(TEXT_JS, limit)
+
     def title(self) -> str:
         return self.b.page.title()
 

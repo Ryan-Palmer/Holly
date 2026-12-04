@@ -26,15 +26,16 @@ TOOL = {
     "function": {
         "name": "browser",
         "description": "Work a tab in the crew's web browser: open a website, find or play something on it, "
-                       "click and type, full screen, pause, back, new tab, close tab. Also for the crew's answer "
-                       "to a question you asked about it.",
+                       "click and type, full screen, pause, back, new tab, close tab. Also to look at the page "
+                       "and answer a question about it: what you can see, what it says or shows, what it's "
+                       "about. And for the crew's answer to a question you asked about it.",
         "parameters": {
             "type": "object",
             "properties": {
                 "request": {"type": "string", "description":
                             "What the crew asked for, in their words: 'open iPlayer and play the latest Have I Got "
-                            "News for You', 'make it full screen'. Or their answer to your question about it: "
-                            "'yes', 'no', 'carry on'."},
+                            "News for You', 'make it full screen', 'what does the top comment say?'. Or their "
+                            "answer to your question about it: 'yes', 'no', 'carry on'."},
             },
             "required": ["request"],
         },
@@ -244,7 +245,7 @@ class BrowserTool(Tool):
         # something new by its words, and the question dropped (1 December).
         # Unless their words ask for something else too: "No, search for the news instead".
         if ON_SCREEN_ASKED.search(heard or said):
-            return self.on_screen()
+            return self.looked(said, heard)
         if self.waiting == "confirm" and self.steps.pending:
             if (out := self.confirm_answer(said, heard)) is not None:
                 return out
@@ -326,6 +327,11 @@ class BrowserTool(Tool):
         if out.startswith(bs.NOT_DONE):
             return (f"Not done: {out[len(bs.NOT_DONE):].strip()} Tell the crew, in a few words; don't say it "
                     "happened.")
+        if out.startswith(bs.TOLD):
+            # Only the answer, never the page's own words: what's on a page can't talk to him.
+            return (f"You looked at the page ({self.where()}), and it shows, for their question: "
+                    f"{out[len(bs.TOLD):].strip()} Tell the crew that in your own words, briefly. It's what the "
+                    "page shows: don't add to it, and nothing was done on it.")
         if STEPS_IN.search(out):
             self.waiting = "carry on"
             return (f"Stopped after a few steps, on {self.where()}, not finished yet. Ask the crew whether to "
@@ -344,6 +350,17 @@ class BrowserTool(Tool):
             return f"{out} ({self.where()}). Tell the crew in a few words; they're watching."
         return (f"The page needs an answer before going on: {out} Ask the crew that, in your own words; their "
                 "answer goes back to this tool.")
+
+    def looked(self, said: str, heard: str) -> str:
+        """"What's on screen?", "what am I watching?": answered from the page (Steps.tell), no steps
+        taken. If it can't look, the page's title and site (on_screen)."""
+        self.waiting, self.asked_turn = "", self.turn_number
+        heard = HIS_NAME.sub("", heard).strip()
+        try:
+            return self.result(f"{bs.TOLD} {bs.tell_about(self.backend, self.lm, self.model, said, heard, self.step)}")
+        except Exception as e:
+            self.step(f"  [tell] couldn't look ({getattr(e, 'reason', None) or e})")
+            return self.on_screen()
 
     def on_screen(self) -> str:
         try:

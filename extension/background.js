@@ -355,6 +355,15 @@ const OPS = {
     return inPage(tab.id, 'read', [90]);
   },
 
+  // The page's words, for a question about it (page.js text()): checked as read() is.
+  async text({limit}) {
+    const tab = await hollyTab();
+    if (!tab || !/^https?:/.test(tab.url || '')) return '';
+    await guardSite(tab.url);
+    guardAddress(tab.url);
+    return inPage(tab.id, 'text', [limit || 6000]);
+  },
+
   // `confirmed`: the crew said yes to it. A button on the ask-first list (filter.json's "confirm":
   // a comment's Comment button, Clear watch history) isn't pressed without.
   async click({n, confirmed}) {

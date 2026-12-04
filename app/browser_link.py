@@ -234,6 +234,11 @@ class ExtensionBackend:
     def read(self) -> list[dict]:
         return self.link.ask("read")
 
+    def text(self, limit: int = 6000) -> str:
+        """The page's words (page.js text()). An extension not reloaded since it was added has no
+        "text": the caller goes by the screenshot alone."""
+        return self.link.ask("text", limit=limit)
+
     def title(self) -> str:
         return self.link.ask("title")
 

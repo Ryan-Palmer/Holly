@@ -21,6 +21,10 @@ from .console import DIM, RESET, YELLOW
 MEDIA_TIMEOUT_S = 2.0  # for the browser to say whether its video is playing
 GIVE_BACK_WAIT_S = 0.2  # for a pause still under way, before a tool goes ahead without handing back
 LEAVE = re.compile(r"\b(pause|stop|play|next|previous|watch|open|put on|close)\b", re.I)
+# A question about what's on ("what does the top comment say?", "what can you see?"): it stays as
+# he paused it while he looks and answers, and carries on when he nods off. Not "how about...".
+QUESTION = re.compile(r"^\W*(?:(?:hey\s+)?holly\W+)?(?:what|which|who|whose|where|when|why|how(?! about)|is|are|does|"
+                      r"did|tell me|read|describe|can you (?:see|tell|read|describe))\b", re.I)
 
 
 @dataclass
@@ -59,7 +63,8 @@ class Hush:
         try:
             if self.paused.pop(name, None) is None:
                 return False
-            if LEAVE.search(" ".join(str(v) for v in args.values())):
+            asked = " ".join(str(v) for v in args.values())
+            if LEAVE.search(asked) or QUESTION.match(asked):
                 return False
             try:
                 self.sources[name].resume()

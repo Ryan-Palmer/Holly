@@ -42,7 +42,7 @@ def saved_pages() -> dict[str, dict]:
             shot = f.with_suffix(".jpg")
             pages.setdefault(_key(p["url"]), dict(p, shot=shot if shot.exists() else None))
     for p in MADE_UP:
-        pages[_key(p["url"])] = dict(p, shot=None, drawn=True)  # its screenshot drawn (app/canned_screens.py)
+        pages[_key(p["url"])] = dict(p, shot=None, drawn=p.get("drawn", True))  # its screenshot drawn (app/canned_screens.py), but for one with none
     return pages
 
 
@@ -99,6 +99,15 @@ class CannedBrowser:
         if self.scrolled():  # what was further down is on screen now, as the extension marks it
             elements = [{k: v for k, v in e.items() if k != "below"} for e in elements]
         return [dict(e, n=i) for i, e in enumerate(elements)]
+
+    def text(self, limit=6000):
+        """A page's words: its "text" where it has one, else what its links and buttons say."""
+        self._check()
+        self.log.append(("text",))
+        p = self.page()
+        if p and p.get("text"):
+            return p["text"][:limit]
+        return "\n".join(e["name"] for e in self.read() if e.get("name"))[:limit]
 
     def scrolled(self) -> bool:
         """Scrolled a screenful or more: the made-up pages' "further down" part is in view (the

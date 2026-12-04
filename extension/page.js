@@ -109,7 +109,57 @@ globalThis.holly = (() => {
     setTimeout(() => m.remove(), 2500);
   };
 
+  // The page's words as a person would read them, for a question about it ("what's this article
+  // about?"): what's in view first, then what's further down, then what's scrolled past, each in
+  // reading order, `limit` characters in all. Lines of text, not links and buttons as read() has.
+  const words = limit => {
+    const parts = {shown: [], below: [], above: []};
+    // Menus and buttons aren't what a page says: on Wikipedia they took a third of the words before
+    // the article began (4 December).
+    const skip = 'script, style, noscript, template, svg, [aria-hidden=true], nav, [role=navigation], '
+      + '[role=menu], [role=menubar], [role=toolbar], [role=tablist], button, select, [role=button]';
+    // The page's main part first in each place, then the rest (headers, side panels, footers).
+    const main = document.querySelector('main, [role=main], article');
+    const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+    let last = null, block = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const t = node.nodeValue.replace(/\s+/g, ' ').trim();
+      const el = node.parentElement;
+      if (!t || !el || el.closest(skip)) continue;
+      if (!el.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const where = r.bottom <= 0 ? 'above' : r.top >= innerHeight ? 'below' : 'shown';
+      // One line per block: text runs inside the same paragraph, heading or cell are joined.
+      const b = el.closest('p, li, h1, h2, h3, h4, h5, h6, td, th, dd, dt, blockquote, pre, figcaption, '
+        + 'article, section, div') || el;
+      if (b === block && last && last.where === where) {
+        last.text += ' ' + t;
+      } else {
+        last = {where, text: t, main: !main || main.contains(el)};
+        parts[where].push(last);
+        block = b;
+      }
+    }
+    let left = limit, out = [];
+    for (const [where, head] of [['shown', ''], ['below', '(further down)'], ['above', '(scrolled past)']]) {
+      const lines = [];
+      for (const {text} of [...parts[where].filter(x => x.main), ...parts[where].filter(x => !x.main)]) {
+        if (left <= 0) break;
+        const line = text.slice(0, left);
+        lines.push(line);
+        left -= line.length + 1;
+      }
+      if (lines.length) out.push(...(head ? [head] : []), ...lines);
+    }
+    return out.join('\n');
+  };
+
   return {
+    text(limit) {
+      return words(limit || 6000);
+    },
+
     // Every link, button and box, in reading order (what's on screen first, then below), numbered
     // on the page itself (data-holly-n) so a pick is clicked exactly.
     read(limit) {
