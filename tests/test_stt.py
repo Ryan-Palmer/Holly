@@ -24,6 +24,11 @@ HOTWORDS = "Holly, Kryten, Lister, Rimmer, Kochanski, Cat, Red Dwarf, Starbug"  
     "and Lister, Rimmer, Kochanski, Cat, Red Dwarf",
     "Jester, Rimmer, and Lister, Rimmer, and Lister",
     "Trimor, Facebook, Internet, Rimmer, Kochanski, Netanyah, Vienskip",
+    # over a phone's mic in the bath, with music or splashing (3 December)
+    "Sous-titrage Société Radio-Canada",
+    "Al夢, Jeter, Rimmer, Dwarf, Starbug, Starbug, Tikes",
+    "Dwarf, Starbug, Jnome城",
+    "Lister, Lister, Lister, Lister",
 ])
 def test_noise_is_dropped(text):
     assert hallucinated(text, HOTWORDS)
@@ -35,7 +40,8 @@ def test_noise_is_dropped(text):
     "Holly, what's the weather like tomorrow?",
     "Holly, is Kryten about?",
     "Thank you.",  # a real thing to say to him
-    "Red Dwarf.",
+    "Red Dwarf.",  # correcting him when he misheard it (3 December)
+    "Lister.",  # one name, once: can be an answer
     "Kryten, Lister.",  # two names: can be an answer ("who's in tonight?")
     "Holly, Rimmer?",
     "Holly, Holly, Holly!",  # one name, however often

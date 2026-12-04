@@ -15,6 +15,13 @@ from .config import ListenConfig
 # only when it is the whole transcript. The VAD keeps most noise away from
 # Whisper, so this stays short: "thank you" is a real thing to say to Holly.
 _HALLUCINATIONS = {"you", "thanks for watching", "thank you for watching", "uh", "um", "hmm"}
+# Subtitle credits from its training, written for music or noise: "Sous-titrage Société Radio-Canada"
+# came while music played over a phone's mic (28 November, 3 December). Whole lines only.
+_CREDITS = re.compile(r"^(?:sous-titrage société radio-canada|sous-titres réalisés par la communauté d'amara\.org"
+                      r"|subtitles by the amara\.org community|transcription by castingwords)$", re.I)
+# Told to expect English, it writes Chinese or Japanese only for noise: "Al夢, Jeter, Rimmer, Dwarf,
+# Starbug", "Dwarf, Starbug, Jnome城" (3 December, over a phone in the bath).
+_CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿가-힯]")
 
 
 class Transcriber:
@@ -79,6 +86,8 @@ def hallucinated(text: str, hotwords: str, wake: tuple[str, ...] = ("holly",)) -
     of these dropped "Holly, where's Lister and the Cat?" and "Holly, add milk, eggs, bread, cat
     food." (the code review, 2 December), his own name counting as one of the three. One name,
     however often ("Holly? Holly!"), is someone calling him; two ("Kryten, Lister") can be an answer."""
+    if _CJK.search(text) or _CREDITS.match(text.strip().strip(".!")):
+        return True
     bare = re.sub(r"[^\w\s,-]", "", text).strip().lower()
     if not bare.replace(",", "").strip() or bare.replace(",", "").strip() in _HALLUCINATIONS:
         return True
@@ -103,6 +112,11 @@ def hallucinated(text: str, hotwords: str, wake: tuple[str, ...] = ("holly",)) -
     if words and (words[0] in wake or words[-1] in wake) and named < len(rest):
         return False  # said to him, with more than names in it
     distinct = len({n for _, n in found})
+    # One of the crew's names, nothing else, three times or more: "Lister, Lister, Lister, Lister"
+    # (3 December). Not his own name (someone calling him), nor a name said once: "Red Dwarf",
+    # correcting him (3 December), was real.
+    if distinct == 1 and len(found) >= 3 and named >= len(rest) and found[0][1] not in wake:
+        return True
     if distinct < 2:
         return False
     # The longest run of names in the hint list's order (a name again, or a later one).
