@@ -26,6 +26,7 @@ import dataclasses
 import re
 import sys
 import subprocess
+import json
 import time
 import wave
 
@@ -154,6 +155,12 @@ class ListeningHolly(Holly):
         if listen.pause_media:
             self.hush = self._make_hush()
         self.mic = Mic(self.cfg.audio.host_api, listen.input_device, listen.input_channels, canceller)
+        if listen.auto_gain:
+            from .mic import Gain
+
+            self.mic.gain = Gain(self._gains().get(self.mic.device_name, 1.0))
+            if self.mic.gain.gain < 1.0:
+                print(f"{DIM}Mic level: x{self.mic.gain.gain:.3f}, as last time on this mic.{RESET}")
         self.tap = None
         if listen.save_raw and self.events.folder:
             from .raw_tap import RawTap
@@ -273,6 +280,8 @@ class ListeningHolly(Holly):
                     return announcement
                 self._maybe_resume()
                 self._maybe_doze()
+            if (gain := getattr(self.mic, "gain", None)) is not None and gain.changed:
+                self._gain_changed(gain)
             if self.loopback is not None and getattr(self.mic, "canceller_failed", None) is not None:
                 self._echo_failed(self.mic.canceller_failed)
             if captured < self.deaf_until:
@@ -293,6 +302,31 @@ class ListeningHolly(Holly):
                 hearing = False
                 self.player.wake()  # the quiet spell his face sleeps after starts now
                 self.quiet_since = time.perf_counter()
+
+    def _gains_file(self):
+        return self.events.folder.parent / "mic_gain.json" if self.events.folder else None
+
+    def _gains(self) -> dict:
+        """Each mic's level from last time (app/mic.py Gain), by its name."""
+        f = self._gains_file()
+        try:
+            return json.loads(f.read_text(encoding="utf-8")) if f and f.exists() else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _gain_changed(self, gain) -> None:
+        """The mic's level moved: said, logged, and kept for this mic."""
+        gain.changed = False
+        print(f"{DIM}  (mic level now x{gain.gain:.3f}: it peaked at {gain.loudest:.1f}, "
+              f"full scale is 1){RESET}", flush=True)
+        self.events.live("mic_gain", None, mic=self.mic.device_name, gain=round(gain.gain, 4),
+                         loudest=round(gain.loudest, 2), flat_tops=gain.flat_tops)
+        if f := self._gains_file():
+            try:
+                f.write_text(json.dumps({**self._gains(), self.mic.device_name: round(gain.gain, 4)}, indent=1),
+                             encoding="utf-8")
+            except OSError:
+                pass
 
     def _log_heard(self, utterance, started: float, outcome: str) -> None:
         """Each utterance, kept or not, in the event log ("utterance"): what Whisper wrote and how sure

@@ -366,7 +366,7 @@ function onEvent(e) {
   if (k === "msg") { msgs[e.id] = e.m; return; }
   const ids = list => (list || []).map(i => msgs[i] || { role: "system", content: "(not in this file)" });
   if (k === "state") return refreshSide();
-  if (k === "utterance" || k === "devices") return;  // for diagnosing what the mic heard, not shown
+  if (k === "utterance" || k === "devices" || k === "mic_gain") return;  // for diagnosing what the mic heard, not shown
   if (["doze", "wake", "fold", "research"].includes(k)) return background(e);
   const t = turnOf(e);
   if (k === "heard") { t.live = true; youCard(t, e.said, e.heard_ms); checksChanged(t); setStatus("THINKING", "on"); }
