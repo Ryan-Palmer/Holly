@@ -119,3 +119,44 @@ def test_whats_on_screen_has_his_name_taken_off():
     t.steps.say = lambda *_: None
     t.handle("what is this one about?", "Holly, what's this one about then?")
     assert "Their question: what's this one about then?" in lm.tell_asked[0]
+
+
+@pytest.mark.parametrize("said, looks", [
+    ("can you tell me about what you can see?", True),  # taken for DONE, nothing to do (4 December)
+    ("what can you see", True), ("Holly what do you see?", True), ("describe what you see", True),
+    ("tell me what you're looking at", True),
+    ("I see what you mean", False), ("what you see is what you get, play it", False),
+    ("close what you're looking at", False),
+])
+def test_what_he_can_see_looks_straight_away(said, looks):
+    assert bool(bt.ON_SCREEN_ASKED.search(said)) is looks
+
+
+def test_done_with_nothing_done_is_asked_once_whether_its_a_question():
+    """"Could you describe the page for me?" came back DONE (4 December): asked again, TELL."""
+    b, lm = canned(), Answering("DONE", "TELL")
+    t = bt.BrowserTool(b, lm, None)
+    t.steps.say = lambda *_: None
+    out = t.handle("could you describe the page for me?")
+    assert "it shows, for their question: Six otters" in out
+    assert "You answered DONE, but nothing has been done" in lm.asked[1]
+
+
+def test_what_he_can_see_goes_by_their_words_not_his():
+    """Passed on as "what does the video show?", it was answered from the video's black frame."""
+    b, lm = canned(), Answering()
+    t = bt.BrowserTool(b, lm, None)
+    t.steps.say = lambda *_: None
+    t.handle("what does the video show?", "Holly, can you tell me about what you can see?")
+    assert "Their question: can you tell me about what you can see?" in lm.tell_asked[0]
+    assert "video show" not in lm.tell_asked[0]
+
+
+def test_the_same_end_scroll_twice_is_done():
+    """Asked to carry on to the top, it scrolled to the top five times over and stopped to ask."""
+    b = canned()
+    b.y = 1400
+    steps = bs.Steps(b, Answering("SCROLL TOP", "SCROLL TOP", "SCROLL TOP"), None, say=lambda *_: None)
+    steps.SETTLE_S = 0
+    assert steps.do("scroll to the top", ["scrolled up"]) == "Done."
+    assert [x for x in b.log if x[0] == "scroll"] == [("scroll", False, "end")]

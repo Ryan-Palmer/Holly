@@ -157,10 +157,13 @@ def plain_command(said: str) -> bool:
             or bs.volume_level_said(said) is not None)
 
 
-# What's on: answered from the page's title and the video's state, no model. Asked, he once named
-# a video's subject from nothing (the "what am I watching" scenario, 1 December).
+# What's on, or what he can see: answered from the page (browser_steps.tell_about), no step taken.
+# Asked, he once named a video's subject from nothing (the "what am I watching" scenario, 1
+# December); "can you tell me about what you can see?" was taken for DONE, nothing to do (4 December).
 ON_SCREEN_ASKED = re.compile(r"\b(?:what(?:'s| is| am I| are we)|which)\b[^.?!]{0,25}\b(?:watching|on (?:the )?screen|"
-                             r"this (?:video|one|programme|show|page)|playing on (?:the )?(?:screen|telly|tv|browser))\b",
+                             r"this (?:video|one|programme|show|page)|playing on (?:the )?(?:screen|telly|tv|browser))\b"
+                             r"|\bwhat (?:can|do) you see\b|\b(?:tell me|describe)\b[^.?!]{0,25}\bwhat you(?:'re| are)? "
+                             r"(?:can )?(?:see|seeing|looking at)\b",
                              re.I)
 # Money, posting, the account (browser_steps.REFUSED), about something on the page: the tool says
 # it's theirs to do. Asked to post a comment, he called nothing and said "I've posted it", twice.
@@ -356,6 +359,10 @@ class BrowserTool(Tool):
         taken. If it can't look, the page's title and site (on_screen)."""
         self.waiting, self.asked_turn = "", self.turn_number
         heard = HIS_NAME.sub("", heard).strip()
+        # Their own words, when it's theirs that asked: "can you tell me about what you can see?",
+        # passed on as "what does the video show?", was answered from the video's black frame (4 December).
+        if heard and ON_SCREEN_ASKED.search(heard):
+            said = heard
         try:
             return self.result(f"{bs.TOLD} {bs.tell_about(self.backend, self.lm, self.model, said, heard, self.step)}")
         except Exception as e:

@@ -259,7 +259,7 @@ def test_the_next_turns_answer_still_counts():
 def test_something_new_asked_for_isnt_taken_as_the_answer():
     """'No, search for the news instead': the model passes on a new request; the "no" in the crew's
     words mustn't play the held-back video, not full screen."""
-    t, b = tool("CLICK 1", "DONE", at=SHOW)
+    t, b = tool("CLICK 1", "DONE", "DONE", at=SHOW)  # (DONE with nothing done is asked once more)
     t.handle("play the quiz")
     out = t.handle("search the TV site for the news", "No, search for the news instead")
     # (The scripted model searched for nothing: told as nothing done, not "Done".)
@@ -1022,7 +1022,7 @@ def test_close_all_his_tabs_is_the_command():
 
 def test_nothing_done_isnt_told_as_done():
     # The model's DONE with nothing pressed, opened or scrolled: he mustn't say it happened.
-    t, b = checked("DONE", at=SHOW)
+    t, b = checked("DONE", "DONE", at=SHOW)  # asked once more, in case it's a question: DONE again
     out = t.handle("tidy up the page")
     assert out.startswith("Nothing was done") and "don't say you did it" in out
 

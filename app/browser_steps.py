@@ -137,6 +137,10 @@ class NotDone(Exception):
 
 
 NOT_DONE = "Not done:"
+# DONE with nothing done, checked once (Steps._do).
+DONE_CHECK = ("\n\nYou answered DONE, but nothing has been done for this request yet. If it's a question or a "
+              "request to describe or say something about what's on the page, answer TELL; if the page is "
+              "already as they asked, DONE again.")
 # A question about the page, answered from it (Steps.tell): what follows is what it shows.
 TOLD = "The page shows:"
 # The steps finished with nothing done for the request: the page looked as asked, or the model saw
@@ -646,7 +650,8 @@ TELL_PROMPT = """\
 You're looking at a web page for the crew, who've asked something about it. You're given their
 question, the page's title and address, its words (what's in view first, then further down) and a
 screenshot of what's in view. Answer their question from the page: plainly, in one to four
-sentences to be spoken, the facts as the page gives them (names, numbers, what it says). If it's
+sentences to be spoken (no lists, no markdown), the facts as the page gives them (names, numbers,
+what it says). Asked what you can see, say what the page is and what's on it, in brief. If it's
 about how it looks, go by the screenshot; if it's about what it says, by the words. If the page
 doesn't say, say so; don't add anything it doesn't show, and if a video's picture is black or
 blank, say you can't see it.
@@ -1028,6 +1033,15 @@ class Steps:
                     self.pending = {"paused": True, "request": request, "done": done}
                     return FULLSCREEN_ASK
                 if not done:  # nothing pressed, opened, typed or scrolled for it: nothing to call done
+                    # Unless it's a question about the page, put politely: "could you describe the page
+                    # for me?" came back DONE (4 December). Asked once: only a TELL changes anything.
+                    image = self.b.screenshot(mark_pairs(items)) if self.look == "always" else None
+                    again, _ = self.lm.ask_sure(STEP_PROMPT, step_input(request, done, self.b.title(), self.b.url(),
+                                                                       items, self.heard)
+                                                + (LOOK_NOTE if image else "") + DONE_CHECK, self.model, 60, image=image)
+                    if parse_step(again, len(items), items).kind == "TELL":
+                        self.say("  [rechecked] TELL")
+                        return self.tell(request)
                     return NOTHING_DONE
                 return "Done."
             if a.kind == "TELL":
@@ -1041,6 +1055,11 @@ class Steps:
                 done.append(f"opened {a.text}")
             elif a.kind == "SCROLL":
                 end = a.text in ("TOP", "BOTTOM")
+                if end and done and done[-1] == f"scrolled to the {a.text.lower()}":
+                    # The same end again, straight after: the first got there. Asked to carry on to the
+                    # top, it scrolled to the top five times over and stopped to ask (4 December: the
+                    # step after the first is a coin toss, DONE or SCROLL TOP).
+                    return "Done."
                 try:
                     self.scroll(a.text in ("DOWN", "BOTTOM"), end)
                 except NotDone as e:  # on the way to something else: noted, and the steps go on. A
