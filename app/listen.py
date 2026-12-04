@@ -97,6 +97,45 @@ HAND_BACK_WAIT_S = 3.0
 FACE_AWAKE_EVERY_S = 2.0
 
 
+class QuietGate:
+    """A line far quieter than the crew's own recent speech, that Whisper is unsure of, is the room or
+    his own echo, not them: over a phone on Steam Link a lone "Starbug" at -50 dB, against their
+    speech at -32 to -39, was taken as a request (4 December). Measured against them, not a fixed
+    level: the desk mic at home hears them at -41 to -50 dB and the room at -58 to -65; the phone,
+    brought down by its gain, -32 to -39. Replayed over the 841 utterances logged that day (home and
+    phone), it dropped 23, every one noise, and none of their lines.
+
+    The reference is the median level of their last REFERENCE lines that were for him and that
+    Whisper was sure of; until there are MIN_LINES, nothing is dropped."""
+
+    UNDER_DB = 12.0
+    UNSURE = -0.6  # Whisper's worst segment log-probability, below which it's unsure
+    SURE = -0.4  # above which a line counts towards the reference
+    REFERENCE, MIN_LINES = 10, 3
+
+    def __init__(self):
+        self.levels: list[float] = []
+
+    def reference(self) -> float | None:
+        if len(self.levels) < self.MIN_LINES:
+            return None
+        return float(np.median(self.levels[-self.REFERENCE:]))
+
+    def too_quiet(self, level_db: float, logprob: float) -> bool:
+        ref = self.reference()
+        return ref is not None and level_db < ref - self.UNDER_DB and logprob < self.UNSURE
+
+    def heard(self, level_db: float, logprob: float) -> None:
+        """A line taken as theirs, for him: its level joins the reference if Whisper was sure of it."""
+        if logprob > self.SURE:
+            self.levels.append(level_db)
+
+
+def level_db(audio) -> float:
+    a = np.asarray(audio, dtype=np.float32)
+    return round(20 * float(np.log10(max(float(np.sqrt(np.mean(a ** 2))) if a.size else 0.0, 1e-6))), 1)
+
+
 def after_speaking(now: float, last_played: float | None, awake_s: float,
                    tail: float = ECHO_TAIL_S) -> tuple[float, float]:
     """(deaf_until, awake_until) once he's replied, counted from when his last sample left
@@ -134,6 +173,7 @@ class ListeningHolly(Holly):
         self.echo_tail = ECHO_TAIL_S
         self.spoke_until = 0.0  # when his last reply's last sample left the speakers
         self.heard_n = 0  # utterances this session, for their clips (listen.save_heard)
+        self.quiet = QuietGate()
 
     async def start(self) -> None:
         await super().start()
@@ -353,7 +393,8 @@ class ListeningHolly(Holly):
         self.events.live("utterance", self.turns, outcome=outcome, **stats,
                          after_him_s=round(started - self.spoke_until, 2) if self.spoke_until else None,
                          duration_s=round(utterance.duration_ms / 1000, 2),
-                         level_db=round(20 * float(np.log10(max(rms, 1e-6))), 1), clip=clip)
+                         level_db=round(20 * float(np.log10(max(rms, 1e-6))), 1), clip=clip,
+                         yours_db=self.quiet.reference() if getattr(self, "quiet", None) else None)
 
     def _turn_checked(self, p: float, audio) -> None:
         """At a pause, the turn model's answer, and what he does with it, kept on screen: on the
@@ -384,7 +425,15 @@ class ListeningHolly(Holly):
                         said = (getattr(self.stt, "last", None) or {}).get("text")
                         self._log_heard(utterance, started, "noise" if said else "empty")
                         continue
+                    level = level_db(utterance.audio)
+                    sure = (getattr(self.stt, "last", None) or {}).get("logprob", 0.0)
+                    if self.quiet.too_quiet(level, sure):
+                        self._log_heard(utterance, started, "too quiet")
+                        print(f"{stamp()}{DIM}(too quiet to be you: {level:.0f} dB, you've been "
+                              f"{self.quiet.reference():.0f}) {text}{RESET}")
+                        continue
                     if self.wake_words and only_his_name(text, self.wake_words):
+                        self.quiet.heard(level, sure)
                         self._log_heard(utterance, started, "name")
                         # Just his name: he's awake, and what you say next is for him, name or not.
                         self._hush_now()
@@ -397,6 +446,7 @@ class ListeningHolly(Holly):
                         self._log_heard(utterance, started, "not for him")
                         print(f"{stamp()}{DIM}(not for Holly) {text}{RESET}")
                         continue
+                    self.quiet.heard(level, sure)
                     self._log_heard(utterance, started, "for him")
                     print(f"{stamp()}You: {text}")
                     self.player.ready()  # it's for him: his face, while he thinks
