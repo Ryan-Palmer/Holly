@@ -14,6 +14,7 @@ class CannedSpotify:
         self.track = ""  # what's on, if anything ("Once in a Lifetime by Talking Heads")
         self.playing = False
         self.volume = 50
+        self.moved: list[int] = []  # each seek's seconds, back negative
         self.log: list[dict] = []
 
     def handle(self, args: dict, starting=None) -> str:
@@ -61,6 +62,14 @@ class CannedSpotify:
                             "'down'. Tell the crew it didn't change.")
             self.volume = max(0, min(100, level))
             return f"Volume {current}% -> {self.volume}%."
+        if action == "seek":
+            from .spotify import seek_seconds
+
+            if (seconds := seek_seconds(query, args.get("_said"))) is None:
+                return ("Not done: it needs how far, in seconds: '60' on, '-30' back. Tell the crew it didn't "
+                        "move.")
+            self.moved.append(seconds)
+            return f"Moved {'back' if seconds < 0 else 'on'} {abs(seconds)} s in {self.track}."
         if action == "shuffle":
             return "Shuffle on."
         return f"Not done: there's no Spotify action '{action}'."

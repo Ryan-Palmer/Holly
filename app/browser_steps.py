@@ -418,7 +418,9 @@ def seek_said(request: str) -> int | None:
     if not m or _SEEK_NOT.search(m["rest"]):
         return None
     back = bool(m.group(2)) or bool(m.group(1) and m.group(1).lower().startswith("back"))
-    rest = re.sub(r"\b(in|of) (the|this|that) (video|clip|programme|show|film)\b|\b(please|holly|for me|then)\b",
+    rest = re.sub(r"\b(?:in|of) (?:the|this|that) (?:video|clip|programme|show|film|song|track|music)\b"
+                  r"|^\W*(?:the|this|that) (?:video|clip|programme|show|film|song|track|music)\b"
+                  r"|\b(?:please|holly|for me|then)\b",
                   "", m["rest"], flags=re.I)
     from .timers import _PART, _WORD_NUMBERS, parse_duration  # (no import cycle: timers doesn't import this)
 

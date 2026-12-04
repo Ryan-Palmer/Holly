@@ -50,16 +50,18 @@ TOOL = {
     "function": {
         "name": "spotify",
         "description": "The crew's music on Spotify: play something, pause, resume, skip to the next or "
-                       "previous track, say what's playing, change the volume, shuffle, or queue a song.",
+                       "previous track, move back or on within the song playing (seek), say what's playing, "
+                       "change the volume, shuffle, or queue a song.",
         "parameters": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["play", "pause", "resume", "next", "previous",
+                "action": {"type": "string", "enum": ["play", "pause", "resume", "next", "previous", "seek",
                                                       "now_playing", "volume", "shuffle", "queue"]},
                 "query": {"type": "string", "description":
                           "For play or queue: what to play, as the crew said it: 'Talking Heads', "
                           "'Once in a Lifetime by Talking Heads', 'my running playlist'. "
-                          "For volume: 0 to 100, or 'up' or 'down'."},
+                          "For volume: 0 to 100, or 'up' or 'down'. For seek: seconds to move within "
+                          "the song, '60' on, '-30' back."},
                 "kind": {"type": "string", "enum": ["track", "artist", "album", "playlist", "liked"],
                          "description": "For play: what the query is. 'liked' is the crew's liked songs "
                                         "(no query needed)."},
@@ -339,6 +341,22 @@ class Spotify:
             return f"Skipped. Now playing {_describe(now['item'])}."
         return "Skipped."
 
+    def _seek(self, args: dict) -> str:
+        """Back or on within the song playing: "skip forward a minute", "go back 20 seconds" were heard
+        right over the stream, and he said "I can't skip time" (4 December). Spotify's seek, which
+        needs Premium (a refusal is said as such)."""
+        if (seconds := seek_seconds(args.get("query"), args.get("_said"))) is None:
+            return ("Not done: it needs how far, in seconds: '60' on, '-30' back. Tell the crew it didn't "
+                    "move.")
+        if not (now := self._playing()):
+            return "Not done: nothing is playing on Spotify, so there's nothing to move through."
+        length = now["item"].get("duration_ms") or 0
+        at = now.get("progress_ms") or 0
+        to = seek_to(at, length, seconds)
+        self.sp.seek_track(to)
+        return (f"Moved {'back' if seconds < 0 else 'on'} {abs(seconds)} s in {_describe(now['item'])}: "
+                f"{_mmss(at)} -> {_mmss(to)} of {_mmss(length)}.")
+
     def _now_playing(self, args: dict) -> str:
         if not (now := self._playing()):
             return "Nothing is playing on Spotify."
@@ -438,6 +456,29 @@ if __name__ == "__main__":
     main()
 
 
+def seek_seconds(query, said: str | None = None) -> int | None:
+    """How far to move, in seconds (back is negative): `query` as a number ("60", "-30", "+45"), or
+    said ("back 20 seconds", "fast forward the song by 30 seconds"); else the crew's own words; else
+    None."""
+    q = str(query or "").strip().lower().rstrip("s")
+    try:
+        return round(float(q)) or None
+    except ValueError:
+        pass
+    from .browser_steps import seek_said
+
+    for words in (q, f"skip {q}", said or ""):
+        if words.strip() and (seconds := seek_said(words)) is not None:
+            return seconds
+    return None
+
+
+def seek_to(at_ms: int, length_ms: int, seconds: int) -> int:
+    """Where a move of `seconds` from `at_ms` lands: never before the start, nor into the last second
+    (which would end the song)."""
+    return max(0, min(max(0, length_ms - 1000), at_ms + seconds * 1000))
+
+
 class SpotifyTool(Tool):
     acts = True  # (tools.Tool.acts)
     name, schema, rules, local, filler = "spotify", TOOL, "spotify", True, "spotify"
@@ -452,6 +493,8 @@ class SpotifyTool(Tool):
         def starting() -> None:  # Spotify's app is being opened: up to ~10 s, so say so
             loop.call_soon_threadsafe(turn.filler, "spotify")
 
+        if args.get("action") == "seek":  # the crew's own words, should the query not say how far
+            args = {**args, "_said": turn.user}
         try:
             result = await asyncio.to_thread(self.spotify.handle, args, starting)
         except Exception as e:  # the network, or Spotify itself
