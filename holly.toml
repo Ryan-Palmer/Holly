@@ -208,6 +208,10 @@ awake_s = 15.0
 echo_cancel = true
 echo_reference = ""
 echo_delay_ms = 100
+# Each utterance's audio kept in data/heard_clips, beside its "utterance"
+# event in the log (what Whisper wrote, how sure, how soon after his voice):
+# to tell noise from speech. Your voice, so off unless wanted.
+save_heard = false
 echo_start_threshold = 0.3
 echo_end_threshold = 0.15
 # When someone says his name, whatever's playing (the video in Chrome, through

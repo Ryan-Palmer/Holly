@@ -27,6 +27,9 @@ import re
 import sys
 import subprocess
 import time
+import wave
+
+import numpy as np
 
 from .announce import Announcement
 from .config import ListenConfig
@@ -36,7 +39,7 @@ from .speak import Holly, TurnTimes
 from .yours import FORGET_HELP, RESET_HELP
 from .stt import Transcriber
 from .turn import TurnModel, verdict
-from .vad import TurnDetector
+from .vad import SAMPLE_RATE, TurnDetector
 
 # After Holly finishes, mic audio is ignored this long, so the tail of his
 # voice in the room isn't taken for you speaking. Not with echo cancellation:
@@ -128,6 +131,8 @@ class ListeningHolly(Holly):
         self.quiet_since = 0.0  # when the room last went quiet; notes wait for COMPACT_QUIET_S of it
         self.loopback = None  # app.aec.Loopback, with echo cancellation
         self.echo_tail = ECHO_TAIL_S
+        self.spoke_until = 0.0  # when his last reply's last sample left the speakers
+        self.heard_n = 0  # utterances this session, for their clips (listen.save_heard)
 
     async def start(self) -> None:
         await super().start()
@@ -166,6 +171,11 @@ class ListeningHolly(Holly):
         echo = (f" Echo cancellation on: what {self.loopback.device_name} plays is taken out."
                 if self.loopback else "")
         print(f"{DIM}Listening on {self.mic.device_name}.{echo} {how} Ctrl-C to quit.{RESET}\n")
+        # Which mic and loopback: not in the log, a night over a phone in the bath (Steam streaming,
+        # 3 December) couldn't be told from one at home.
+        self.events.live("devices", None, mic=self.mic.device_name,
+                         loopback=self.loopback.device_name if self.loopback else None,
+                         echo_delay_ms=listen.echo_delay_ms if self.loopback else None)
 
     def _make_hush(self):
         """What can be paused while you talk to him: the video in your Chrome, through his
@@ -276,6 +286,33 @@ class ListeningHolly(Holly):
                 self.player.wake()  # the quiet spell his face sleeps after starts now
                 self.quiet_since = time.perf_counter()
 
+    def _log_heard(self, utterance, started: float, outcome: str) -> None:
+        """Each utterance, kept or not, in the event log ("utterance"): what Whisper wrote and how sure
+        it was, how loud it was, how soon after his voice it started, and what became of it. Over a
+        phone's mic in the bath (3 December) a quarter of the lines were "Thank you." from noise, and
+        the log held only the lines let through. With listen.save_heard, its audio is kept as well."""
+        audio = np.asarray(utterance.audio, dtype=np.float32)
+        rms = float(np.sqrt(np.mean(audio ** 2))) if audio.size else 0.0
+        self.heard_n += 1
+        clip = None
+        if self.cfg.listen.save_heard and self.events.folder:
+            folder = self.events.folder.parent / "heard_clips" / self.events.session.replace(":", "")
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                with wave.open(str(folder / f"{self.heard_n:04d}.wav"), "wb") as w:
+                    w.setnchannels(1)
+                    w.setsampwidth(2)
+                    w.setframerate(SAMPLE_RATE)
+                    w.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
+                clip = f"{folder.name}/{self.heard_n:04d}.wav"
+            except OSError as e:
+                print(f"{DIM}  (couldn't keep that clip: {e!r}){RESET}", flush=True)
+        stats = getattr(self.stt, "last", None) or {}
+        self.events.live("utterance", self.turns, outcome=outcome, **stats,
+                         after_him_s=round(started - self.spoke_until, 2) if self.spoke_until else None,
+                         duration_s=round(utterance.duration_ms / 1000, 2),
+                         level_db=round(20 * float(np.log10(max(rms, 1e-6))), 1), clip=clip)
+
     def _turn_checked(self, p: float, audio) -> None:
         """At a pause, the turn model's answer, and what he does with it, kept on screen: on the
         first live try, overwritten, there was no telling why a fragment got an answer."""
@@ -300,20 +337,25 @@ class ListeningHolly(Holly):
                 else:
                     text = await asyncio.to_thread(self.stt.transcribe, utterance.audio)
                     times = TurnTimes(start=utterance.speech_end, transcribed=time.perf_counter())
+                    started = utterance.speech_end - utterance.duration_ms / 1000
                     if not text:
+                        said = (getattr(self.stt, "last", None) or {}).get("text")
+                        self._log_heard(utterance, started, "noise" if said else "empty")
                         continue
                     if self.wake_words and only_his_name(text, self.wake_words):
+                        self._log_heard(utterance, started, "name")
                         # Just his name: he's awake, and what you say next is for him, name or not.
                         self._hush_now()
                         self.awake_until = time.perf_counter() + self.cfg.listen.awake_s
                         self.player.ready()  # his face, from behind the ship if it's dozed off
                         print(f"{stamp()}{DIM}(his name: listening) {text}{RESET}")
                         continue
-                    started = utterance.speech_end - utterance.duration_ms / 1000
                     if not for_holly(text, started, self.awake_until, self.wake_words,
                                      self.cfg.listen.wake_edge_words):
+                        self._log_heard(utterance, started, "not for him")
                         print(f"{stamp()}{DIM}(not for Holly) {text}{RESET}")
                         continue
+                    self._log_heard(utterance, started, "for him")
                     print(f"{stamp()}You: {text}")
                     self.player.ready()  # it's for him: his face, while he thinks
                     if addressed(text, self.wake_words, self.cfg.listen.wake_edge_words):
@@ -328,6 +370,7 @@ class ListeningHolly(Holly):
                 # needed; asleep, it is.
                 self.deaf_until, self.awake_until = after_speaking(
                     time.perf_counter(), self.player.last_played, self.cfg.listen.awake_s, self.echo_tail)
+                self.spoke_until = self.deaf_until - self.echo_tail
                 self.detector.reset()
         except KeyboardInterrupt:
             print()

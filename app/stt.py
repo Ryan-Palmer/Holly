@@ -30,6 +30,7 @@ class Transcriber:
         # cuts short ("You alright, ho?"). It doesn't make it hear the name in
         # silence or noise (tested).
         self.hotwords = cfg.whisper_hotwords or None
+        self.last: dict = {}  # whisper_stats of the last transcription
         self.wake = tuple(w.lower() for w in cfg.wake_words)
         self.model = WhisperModel(
             cfg.whisper_model, device=cfg.whisper_device, compute_type=cfg.whisper_compute_type
@@ -52,8 +53,22 @@ class Transcriber:
             condition_on_previous_text=False,
             hotwords=self.hotwords,
         )
+        segments = list(segments)
         text = " ".join(s.text.strip() for s in segments).strip()
-        return "" if hallucinated(text, self.hotwords or "", self.wake) else text
+        noise = hallucinated(text, self.hotwords or "", self.wake)
+        # How sure Whisper was, kept for the event log: noise over a phone in the bath came through
+        # as "Thank you." a quarter of the time (3 December), and its text alone can't tell.
+        self.last = whisper_stats(text, noise, segments)
+        return "" if noise else text
+
+
+def whisper_stats(text: str, noise: bool, segments) -> dict:
+    """What Whisper wrote and how sure it was: the worst segment's average log-probability and
+    compression ratio, and the highest chance it gave of no speech at all."""
+    return dict(text=text, noise=noise,
+                logprob=round(min((s.avg_logprob for s in segments), default=0.0), 3),
+                no_speech=round(max((s.no_speech_prob for s in segments), default=0.0), 3),
+                compression=round(max((s.compression_ratio for s in segments), default=0.0), 2))
 
 
 # Ordinary words near enough to a hint name to be taken for one ("listen to Lister").

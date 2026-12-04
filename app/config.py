@@ -92,6 +92,9 @@ class ListenConfig:
     echo_cancel: bool = False
     echo_reference: str = ""  # the output device whose loopback is the far end; empty: audio.output_device
     echo_delay_ms: int = 100  # how long after the loopback has a sound the mic hears it
+    # Each utterance's audio kept beside the event log (data/heard_clips), with its "utterance"
+    # event: to tell noise from speech by more than Whisper's text. Your voice: off unless wanted.
+    save_heard: bool = False
     echo_start_threshold: float = 0.3  # start_threshold and end_threshold for the cleaned mic
     echo_end_threshold: float = 0.15
     # Pause the video in Chrome and Spotify when someone says his name; carry on as he nods off (app/hush.py).
