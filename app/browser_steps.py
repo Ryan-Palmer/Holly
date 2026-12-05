@@ -321,6 +321,12 @@ MEDIA_SAID = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:please\s+)?"
                         r"(?:[\s,]+(?:please|holly|now|then|for me|again))*\W*$", re.I)
 
 
+# A request for more than one thing: "press play and make it full screen" was made full screen and
+# called done, the play left undone (5 December). After a media command it goes on to the next step,
+# where the model does the rest or says DONE.
+MORE_ASKED = re.compile(r"\b(?:and|then|after that|also)\b", re.I)
+
+
 def media_said(request: str) -> str | None:
     """The browser command a plain media request is, None if it isn't one."""
     m = MEDIA_SAID.match(request)
@@ -1083,7 +1089,7 @@ class Steps:
                 self.command(name, url)
                 done.append(name.replace("_", " ") + (f" {url}" if url else ""))
                 if name in ("fullscreen", "exit_fullscreen", "pause", "resume",
-                            "volume_up", "volume_down", "volume_set", "mute", "unmute"):
+                            "volume_up", "volume_down", "volume_set", "mute", "unmute")                         and not MORE_ASKED.search(request):
                     return "Done."
             else:
                 el = items[a.n]

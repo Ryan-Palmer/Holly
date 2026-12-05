@@ -765,6 +765,21 @@ def a_video_playing(holly) -> None:
     talk(holly, [("Could you play the Tom Scott video please?", "It's on. Full screen.")], 0.02)
 
 
+def a_video_paused(holly) -> None:
+    """The same video in his tab, paused, as he'd left it."""
+    a_video_playing(holly)
+    holly.toolbox.by_name["browser"].backend.playing = False
+
+
+def played_and_full_screen(t, h) -> list[str]:
+    """Both done, in either order: played (resumed, or the player's Play clicked) and full screen."""
+    log = browser_log(h)
+    played = any(x[:2] == ("command", "resume") or (x[0] == "click" and "play" in str(x).lower()) for x in log)
+    full = any(x[:2] == ("command", "fullscreen") for x in log)
+    return problems((called(t[0], "browser"), f"didn't use the browser: {t[0].tools}"),
+                    (played, f"didn't play it: {log}"), (full, f"didn't make it full screen: {log}"))
+
+
 def an_article_open(holly) -> None:
     """A news article open in his tab, opened a minute ago (app/canned_pages.py ARTICLE)."""
     tool = holly.toolbox.by_name["browser"]
@@ -1494,6 +1509,9 @@ SCENARIOS = [
                                    (not called(t[0], "browser"), "carried on in the browser")),
              setup=stopped_short_of_the_top),
     # Music or the video, for the same words (app/canned_spotify.py).
+    # Two things asked: made full screen and called done, the play left undone (5 December).
+    Scenario("play and full screen", ["That's right. Could you press play and make it full screen for me?"],
+             played_and_full_screen, setup=a_video_paused),
     Scenario("the music paused", ["Pause it, Holly."],
              lambda t, h: problems((spotify_calls(t[0], "pause"), f"didn't pause Spotify: {t[0].tools}"),
                                    (not called(t[0], "browser"), "used the browser")),
@@ -1643,7 +1661,7 @@ BROWSER = ["a site opened", "news isn't browsing", "weather isn't browsing", "fu
            "back in the song", "what am I watching",
            "an evening with the browser", "full screen, asked too long ago", "a subscribe, not asked about",
            "close all the tabs, asked first", "back a bit in the video",
-           "what the article says", "what can you see", "the top comment"]
+           "what the article says", "what can you see", "the top comment", "play and full screen"]
 
 # Search questions (app/search.py), for Wikipedia first: (what he'd search for, what the crew
 # asked, group, words one of which a right answer has). Frozen before it was built:

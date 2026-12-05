@@ -1231,3 +1231,13 @@ def test_what_is_playing_named_is_still_a_plain_command(said, command):
     from app import browser_steps as bs
 
     assert bs.media_said(said) == command
+
+
+def test_two_things_asked_both_are_done():
+    """"Press play and make it full screen": made full screen and called done, the play left undone
+    (5 December). After a media command, a request for more goes on to the next step."""
+    t, b = checked("FULLSCREEN", "RESUME", "DONE", at=SHOW)
+    b.playing = False
+    assert t.handle("press play and make it full screen").startswith("Done") and b.fullscreen and b.playing
+    t, b = checked("FULLSCREEN", "RESUME", at=SHOW)  # one thing: done at once, as before
+    assert t.handle("make it full screen").startswith("Done") and b.fullscreen and not b.playing
