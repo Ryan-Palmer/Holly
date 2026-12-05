@@ -28,6 +28,12 @@ class LlmConfig:
     # when it's asked not to think, and the tokens added for that thinking (see LmStudio._reasoning).
     least_thinking: str = ""
     thinking_tokens: int = 0
+    # Sampling its card asks for, sent with his replies (None: LM Studio's own). Qwen 4, not
+    # thinking: top_p 0.8, top_k 20, presence_penalty 1.5 (Unsloth's guide, December 2026).
+    top_p: float | None = None
+    top_k: int | None = None
+    min_p: float | None = None
+    presence_penalty: float | None = None
     # Each chat model's settings: [llm]'s, with its [models."key"] table over them ("": none).
     profiles: dict = field(default_factory=dict, compare=False, repr=False)
 
@@ -40,7 +46,7 @@ class LlmConfig:
 
 # What a [models."key"] table may set.
 PROFILE_KEYS = ("context_length", "reasoning_effort", "temperature", "max_tokens", "stray_words", "tool_choice",
-                "least_thinking", "thinking_tokens")
+                "least_thinking", "thinking_tokens", "top_p", "top_k", "min_p", "presence_penalty")
 
 
 @dataclass(frozen=True)

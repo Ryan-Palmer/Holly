@@ -161,6 +161,17 @@ class LmStudio:
             return cfg.least_thinking, cfg.thinking_tokens
         return reasoning, 0
 
+    def _sampling(self, model: str | None) -> dict:
+        """The sampling `model`'s table asks for, beyond temperature (top_p, top_k, min_p,
+        presence_penalty), for his replies: none set, nothing sent. top_k and min_p aren't
+        OpenAI's, so they go in extra_body."""
+        cfg = self.cfg if model in (None, self.cfg.model) else self.cfg.for_model(model)
+        out, extra = {}, {}
+        for key, to in (("top_p", out), ("presence_penalty", out), ("top_k", extra), ("min_p", extra)):
+            if (value := getattr(cfg, key)) is not None:
+                to[key] = value
+        return out | ({"extra_body": extra} if extra else {})
+
     def _chat_args(self, messages: list[dict], model: str | None, tools: list[dict] | None = None,
                    tool_choice: str | None = None) -> dict:
         effort, more = self._reasoning(model, self.cfg.reasoning_effort)
@@ -173,6 +184,7 @@ class LmStudio:
             reasoning_effort=effort,
             stream_options={"include_usage": True},  # token counts, in a last chunk
         )
+        args.update(self._sampling(model))
         if tools:
             args["tools"] = tools
             if tool_choice:  # "required": he must call one (the prompt is the same, so the cache holds)

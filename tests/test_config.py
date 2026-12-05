@@ -102,3 +102,15 @@ def test_a_model_that_cant_stop_thinking_thinks_least_with_room_to_answer():
     inkling = LmStudio(cfg.for_model("inkling"))  # his replies, on it
     chat = inkling._chat_args([{"role": "user", "content": "Morning"}], None)
     assert (chat["reasoning_effort"], chat["max_tokens"]) == ("low", 300 + 1500)
+
+
+def test_a_models_own_sampling_goes_with_his_replies_and_only_its():
+    """Qwen 4's card asks, not thinking, for top_p 0.8, top_k 20 and presence_penalty 1.5
+    (Unsloth's guide, December 2026). Set in its table, they go with his replies; top_k and
+    min_p, not OpenAI's, in extra_body. A model without them sends none."""
+    cfg = _llm_config(LLM, {"qwen4": {"top_p": 0.8, "top_k": 20, "presence_penalty": 1.5, "temperature": 0.7}})
+    chat = LmStudio(cfg.for_model("qwen4"))._chat_args([{"role": "user", "content": "Morning"}], None)
+    assert (chat["top_p"], chat["presence_penalty"], chat["extra_body"], chat["temperature"]) == (
+        0.8, 1.5, {"top_k": 20}, 0.7)
+    plain = LmStudio(cfg)._chat_args([{"role": "user", "content": "Morning"}], None)
+    assert not {"top_p", "presence_penalty", "extra_body"} & set(plain)
