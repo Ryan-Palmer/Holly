@@ -83,9 +83,12 @@ compile = true
 # against 3.7 s, and no stutters). With 26B-A4B the overlap is short enough
 # that streaming wins: 1.74 s median from end of speech, no stutters.
 wait_for_reply = false
-# Refinement steps per chunk of audio (VoxCPM's own default is 10). Fewer is
-# proportionally faster, and may cost some quality.
-inference_timesteps = 10
+# Refinement steps per chunk of audio (VoxCPM's own default is 10). Only part
+# of each chunk's work scales with it: rendered alone, 24 steps took 0.08 s to
+# the first sound against 0.07 at 10, and ran 3.7x real time against 5.8x.
+# Blind, the user picked 16 or 24 over 10 on 5 lines of 6 (5 December): 16 on
+# trial, watching for stutters with Gemma and the face sharing the GPU.
+inference_timesteps = 16
 
 [audio]
 # WASAPI adds a few ms of output latency; MME, sounddevice's default on
