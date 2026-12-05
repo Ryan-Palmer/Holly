@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import httpx
 from openai import AsyncOpenAI, BadRequestError, OpenAI
 
+from . import transcript
 from .config import LlmConfig
 
 
@@ -177,7 +178,7 @@ class LmStudio:
         effort, more = self._reasoning(model, self.cfg.reasoning_effort)
         args = dict(
             model=model or self.cfg.model,
-            messages=messages,
+            messages=transcript.merged(messages, self.cfg.merge_history_after, self.cfg.merge_every),
             stream=True,
             temperature=self.cfg.temperature,
             max_tokens=self.cfg.max_tokens + more,

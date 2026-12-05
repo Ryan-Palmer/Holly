@@ -33,6 +33,12 @@ temperature = 0.8
 # A poem or short story takes 100-250 tokens; a status report (the news round-up,
 # then "Additional...") up to ~400.
 max_tokens = 450
+# LM Studio spends time on each message before its engine starts, more than in
+# proportion (cached: 50 messages 0.22 s to the first word, 250 0.90 s, 400 1.88 s).
+# Late in a long talk he sent 300+ and his first word came ~1 s later. Past this
+# many exchanges, the oldest go as one transcript message, 8 at a time (app/transcript.py):
+# a real 308-message request went from 1.25 s to 0.27 s. 0 sends every message as it is.
+merge_history_after = 20
 
 # What each chat model needs, over [llm]: its table is used when it's the model
 # above, or picked with --model. A table may set context_length,

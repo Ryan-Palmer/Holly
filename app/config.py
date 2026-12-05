@@ -34,6 +34,11 @@ class LlmConfig:
     top_k: int | None = None
     min_p: float | None = None
     presence_penalty: float | None = None
+    # His older history as one transcript message past this many exchanges, growing `merge_every`
+    # at a time (app/transcript.py): LM Studio's time per message made his first word ~1 s later
+    # late in a long talk. 0: every message as it is.
+    merge_history_after: int = 0
+    merge_every: int = 8
     # Each chat model's settings: [llm]'s, with its [models."key"] table over them ("": none).
     profiles: dict = field(default_factory=dict, compare=False, repr=False)
 
