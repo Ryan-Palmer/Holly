@@ -10,6 +10,8 @@ import time
 import numpy as np
 import sounddevice as sd
 
+from .louder import louder
+
 # -40 dBFS: well above the silence a voice pads with, well below speech.
 VOICE_LEVEL = 0.01
 
@@ -49,7 +51,9 @@ class Player:
     by a lock. Between replies the stream keeps running and plays silence.
     """
 
-    def __init__(self, sample_rate: int, blocksize: int, host_api: str = "", device: str = ""):
+    def __init__(self, sample_rate: int, blocksize: int, host_api: str = "", device: str = "",
+                 gain_db: float = 0.0):
+        self.gain_db = gain_db  # at the speakers (app/louder.py)
         self._chunks: collections.deque[np.ndarray] = collections.deque()
         self._pos = 0
         self._lock = threading.Lock()
@@ -152,6 +156,8 @@ class Player:
                 if self._pos >= len(chunk):
                     self._chunks.popleft()
                     self._pos = 0
+            if filled and self.gain_db:
+                out[:filled] = louder(out[:filled], self.gain_db)
             if filled < frames and self.first_played is not None and not self._ending and not self._gap:
                 self.underruns += 1
             # When this block will actually leave the speakers.

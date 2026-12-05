@@ -42,7 +42,8 @@ def missing(cfg: FaceConfig) -> str:
     return ""
 
 
-def start_server(cfg: FaceConfig, host_api: str, device: str, awake_s: float = 15.0) -> subprocess.Popen:
+def start_server(cfg: FaceConfig, host_api: str, device: str, awake_s: float = 15.0,
+                 gain_db: float = 0.0) -> subprocess.Popen:
     """Start the face server; it warms up for about a minute before it listens."""
     (ROOT / "face" / "data").mkdir(parents=True, exist_ok=True)
     log = open(ROOT / "face" / "data" / "server.log", "w", encoding="utf-8")
@@ -50,7 +51,7 @@ def start_server(cfg: FaceConfig, host_api: str, device: str, awake_s: float = 1
         [str(ROOT / cfg.python), "-u", str(ROOT / "face" / "server.py"), "--image", str(ROOT / cfg.image),
          "--port", str(cfg.port), "--lead", str(cfg.lead_ms / 1000), "--height", str(cfg.height),
          "--idle-head", str(cfg.idle_head), "--sleep-after", str(awake_s),
-         "--host-api", host_api, "--device", device, "--parent", str(os.getpid())] + (["--crt"] if cfg.crt else [])
+         "--host-api", host_api, "--device", device, "--parent", str(os.getpid()), "--gain", str(gain_db)] + (["--crt"] if cfg.crt else [])
         + (["--case", str(ROOT / cfg.case)] if cfg.crt and cfg.case else [])
         + (["--full-screen"] if cfg.full_screen else []),
         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
@@ -62,8 +63,8 @@ class FacePlayer:
     window has been closed, to a Player of its own (`fallback`)."""
 
     def __init__(self, sample_rate: int, port: int, server: subprocess.Popen, host_api: str = "",
-                 device: str = "", block: int = 960, timeout: float = 600):
-        self.server = server
+                 device: str = "", block: int = 960, timeout: float = 600, gain_db: float = 0.0):
+        self.server, self.gain_db = server, gain_db  # the gain, for its fallback: the face's own is its server's
         deadline = time.monotonic() + timeout
         while True:
             if server.poll() is not None:
@@ -115,7 +116,7 @@ class FacePlayer:
         speakers. Called from the event loop. A reply under way carries on there, less
         what the face had queued."""
         print(f"\n  ({why}: Holly's voice plays here from now on)", flush=True)
-        self.fallback = Player(self.sample_rate, self.block, self.host_api, self.device)
+        self.fallback = Player(self.sample_rate, self.block, self.host_api, self.device, self.gain_db)
         self.fallback.start()
         self.device_name = self.fallback.device_name
         if self._in_turn:

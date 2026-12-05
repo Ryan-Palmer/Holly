@@ -41,6 +41,8 @@ from scipy.signal import firwin, lfilter, lfilter_zi, resample_poly
 
 FACE = Path(__file__).resolve().parent
 sys.path.insert(0, str(DITTO := FACE / "ditto-src"))
+sys.path.insert(1, str(FACE.parent))  # for app.louder (numpy only)
+from app.louder import louder  # noqa: E402
 CHECKPOINTS = FACE / "checkpoints"
 
 SR = 48000  # the timeline's playback rate
@@ -156,6 +158,7 @@ class Timeline:
 
     def __init__(self, sdk, lead, send, idle_head=0.2, sleep_after=10.0):
         self.sdk = sdk
+        self.gain_db = 0.0  # on his voice at the speakers (--gain)
         # Asleep: Ditto is skipped and the window holds its last frame. Ditto numbers its
         # frames (and looks up their controls) by its own count, which falls behind the
         # timeline while it sleeps; chunk_offset[c] is how far, for each chunk sent.
@@ -381,6 +384,8 @@ class Timeline:
                 if self.block_pos >= BLOCK:
                     self.blocks.popleft()
                     self.block_pos = 0
+            if filled and self.gain_db:  # at the speakers only: Ditto hears his voice as made
+                out[:filled] = louder(out[:filled], self.gain_db)
             out[filled:] = 0
             self.played += filled
             self.clock = (start, dac)
@@ -640,6 +645,7 @@ def main():
                    help="seconds after Holly last spoke before Ditto pauses to spare the GPU (0: never)")
     p.add_argument("--host-api", default="Windows WASAPI")
     p.add_argument("--device", default="", help="output device name (or part of it)")
+    p.add_argument("--gain", type=float, default=0.0, help="dB on his voice at the speakers (app/louder.py)")
     p.add_argument("--parent", type=int, default=0, help="Holly's process ID: the face exits when it ends")
     p.add_argument("--crt", action="store_true", help="an old monitor's look (face/screen.py)")
     p.add_argument("--case", default="", help="with --crt: a picture of the monitor, its screen opening see-through")
@@ -678,6 +684,7 @@ def main():
     link = Link(args.port, lambda: timeline)
     link.on_ready = up
     timeline = Timeline(sdk, args.lead, link.send, args.idle_head, args.sleep_after)
+    timeline.gain_db = args.gain
     frames.chunk_offset = timeline.chunk_offset  # before the feeder sends Ditto anything
 
     sys.path.insert(0, str(FACE.parent))

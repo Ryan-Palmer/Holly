@@ -74,6 +74,9 @@ class AudioConfig:
     host_api: str
     output_device: str
     block_ms: int
+    # His voice raised by this much at the speakers, its peaks rounded off (app/louder.py): VoxCPM
+    # speaks at about -18 LUFS, YouTube at about -14 (5 December).
+    voice_gain_db: float = 0.0
 
 
 @dataclass(frozen=True)

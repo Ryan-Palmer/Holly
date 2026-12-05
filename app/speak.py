@@ -370,7 +370,7 @@ class Holly:
             # would push part of the model onto the CPU (see ensure_loaded).
             print(f"{DIM}Starting Holly's face (log: face/data/server.log)...{RESET}", flush=True)
             face_server = start_server(self.cfg.face, audio.host_api, audio.output_device,
-                                       self.cfg.listen.awake_s)
+                                       self.cfg.listen.awake_s, audio.voice_gain_db)
             cpu.free(face_server)  # not held to Holly's start-up cores
         try:
             await self._start_voice(face_server)
@@ -412,9 +412,11 @@ class Holly:
         if face_server:
             # With its own speakers to fall back on, should the face window be closed.
             self.player = await asyncio.to_thread(FacePlayer, self.tts.sample_rate, self.cfg.face.port, face_server,
-                                                  audio.host_api, audio.output_device, block)
+                                                  audio.host_api, audio.output_device, block,
+                                                  gain_db=audio.voice_gain_db)
         else:
-            self.player = Player(self.tts.sample_rate, block, audio.host_api, audio.output_device)
+            self.player = Player(self.tts.sample_rate, block, audio.host_api, audio.output_device,
+                                 audio.voice_gain_db)
         self.player.start()
         print(
             f"{DIM}Holly is on {self.model}, voice {self.voice_name()}, "
