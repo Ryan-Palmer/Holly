@@ -1241,3 +1241,33 @@ def test_two_things_asked_both_are_done():
     assert t.handle("press play and make it full screen").startswith("Done") and b.fullscreen and b.playing
     t, b = checked("FULLSCREEN", "RESUME", at=SHOW)  # one thing: done at once, as before
     assert t.handle("make it full screen").startswith("Done") and b.fullscreen and not b.playing
+
+
+def test_close_this_tab_then_play_on_another_full_screen():
+    """"Close this tab and press play on YouTube, full screen please", with three of his tabs: it
+    closed the tab, said done, and left the rest; and he had no way to go to the YouTube tab
+    (5 December). After the yes, the rest goes on, and his tabs are listed to go to."""
+    from app.canned_browser import CannedBrowser
+
+    b = CannedBrowser()
+    b.go("https://www.youtube.com/watch?v=lithium")
+    b.command("new_tab", "https://www.riverside-news.example/otters")
+    b.command("new_tab", "https://tv.example/")
+    lm = ScriptedLm("TAB 1", "RESUME", "FULLSCREEN", "DONE")
+    t = bt.BrowserTool(b, lm, None)
+    t.steps.say = lambda *_: None
+    t.steps.VERIFY_WAIT_S = t.steps.SETTLE_S = t.steps.HOLD_S = 0
+    asked = t.handle("close this tab and press play on YouTube, full screen please")
+    assert "close the tab" in asked and b.at == "https://tv.example/"
+    said = t.handle("yes")
+    assert said.startswith("Done") and "youtube.com/watch" in b.at and b.playing and b.fullscreen
+    assert "Your tabs:\n1. Can lithium really be mined in England? - YouTube (www.youtube.com)\n2." in lm.asked[0]
+    assert "you're on this one" in lm.asked[0].split("2. ")[1].splitlines()[0]  # the otters page, his after the close
+    assert ("switch_tab", 0, "https://www.youtube.com/watch?v=lithium") in b.log
+
+
+def test_one_tab_lists_none():
+    from app import browser_steps as bs
+
+    assert bs.tabs_listing([{"title": "A", "url": "https://a.example/", "active": True}]) == ""
+    assert bs.tabs_listing(None) == ""

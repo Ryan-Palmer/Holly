@@ -262,6 +262,13 @@ class ExtensionBackend:
     def media(self) -> dict:
         return self.link.ask("media")
 
+    def tabs(self) -> list[dict]:
+        """His tabs in his group, in order: {"title", "url", "active"}."""
+        return self.link.ask("tabs")
+
+    def switch_tab(self, index: int) -> None:
+        self.link.ask("switchTab", index=index)
+
     def state(self) -> dict:
         return self.link.ask("state")
 

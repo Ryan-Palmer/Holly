@@ -68,6 +68,9 @@ class CannedBrowser:
         self.typed = False  # words typed into a text box on this page, lost if it's closed
         self.blocked: set[str] = set()  # sites on the extension's list: refused, as it refuses them
         self.fail: str = ""  # set: every call fails, as with Chrome closed
+        # His other tabs, in Chrome's order with his own at `pos` among them: their addresses.
+        self.others: list[str] = []
+        self.pos = 0
 
     VIEWPORT = 900
     SCROLL_BY = 700  # a screenful, as the page script scrolls
@@ -120,8 +123,29 @@ class CannedBrowser:
 
     def title(self):
         self._check()
-        p = self.page()
-        return p["title"] if p else (urlparse(self.at).hostname or "")
+        return self._title(self.at)
+
+    def _title(self, url):
+        p = self.pages.get(_key(url))
+        return p["title"] if p else (urlparse(url).hostname or "")
+
+    def tabs(self):
+        """His tabs, as the extension lists them: {"title", "url", "active"}, in order."""
+        self._check()
+        every = self.others[:self.pos] + [self.at] + self.others[self.pos:]
+        return [{"title": self._title(u), "url": u, "active": i == self.pos} for i, u in enumerate(every)]
+
+    def switch_tab(self, index):
+        self._check()
+        every = self.others[:self.pos] + [self.at] + self.others[self.pos:]
+        if not 0 <= index < len(every):
+            raise Refused("switchTab", f"he has no tab {index + 1}")
+        self.log.append(("switch_tab", index, every[index]))
+        if index != self.pos:
+            self.at, self.pos = every[index], index
+            self.others = every[:index] + every[index + 1:]
+            self.playing = self.fullscreen = False  # a tab in the background: its video as it was, paused
+            self.y, self.typed = 0, False
 
     def url(self):
         self._check()
@@ -221,7 +245,17 @@ class CannedBrowser:
             self.fullscreen = True
         elif name == "exit_fullscreen":
             self.fullscreen = False
-        elif name in ("new_tab", "back") and url:
+        elif name == "new_tab":  # a tab at the end, which becomes his; the one he was on stays
+            self.others = self.others[:self.pos] + [self.at] + self.others[self.pos:]
+            self.pos = len(self.others)
+            self.at, self.playing, self.fullscreen, self.y, self.typed = "about:blank", False, False, 0, False
+            if url:
+                self.go(url)
+        elif name == "back" and url:
             self.go(url)
+        elif name == "close_tab" and self.others:  # the last of the rest becomes his, as the extension does
+            self.at, self.others = self.others[-1], self.others[:-1]
+            self.pos, self.playing, self.fullscreen, self.y, self.typed = len(self.others), False, False, 0, False
         elif name in ("close_tab", "close_all_tabs"):
             self.at, self.playing, self.fullscreen, self.y, self.typed = "about:blank", False, False, 0, False
+            self.others, self.pos = [], 0

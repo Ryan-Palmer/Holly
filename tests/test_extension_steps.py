@@ -41,7 +41,11 @@ const chrome = {
   alarms: {create: noop, onAlarm: listener},
   runtime: {onStartup: listener, onInstalled: listener, onMessage: listener, getURL: s => s},
   action: {setBadgeText: noop, setBadgeBackgroundColor: noop},
-  tabs: {get: async () => ({...tab, audible: scenario === 'audible'}), update: async () => ({...tab})},
+  tabs: {get: async () => ({...tab, audible: scenario === 'audible'}),
+         update: async (id, how) => { if (how.active) calls.push('active ' + id); return {...tab}; },
+         query: async () => [{id: 9, index: 2, title: 'Time Team', url: 'https://www.youtube.com/watch?v=1', windowId: 1},
+                             {id: 7, index: 0, title: 'News', url: 'https://news.example/', windowId: 1},
+                             {id: 8, index: 1, title: 'Mail', url: 'https://mail.example/', windowId: 1}]},
   windows: {get: async () => ({focused: scenario !== 'behind'}),
             update: async (id, how) => { if (how.focused) calls.push('focused'); }},
   scripting: {executeScript: async ({files, args}) => {
@@ -84,6 +88,10 @@ const OPS = vm.runInContext('OPS', ctx);
   } else if (scenario === 'state' || scenario === 'blank') {
     if (scenario === 'blank') tab.url = 'about:blank';
     out.state = await OPS.state();
+  } else if (scenario === 'tabs') {
+    tab.groupId = 3;
+    out.tabs = await OPS.tabs();
+    await OPS.switchTab({index: 2});
   } else if (scenario === 'audible') {
     out.media = await OPS.media();
   } else {
@@ -173,3 +181,13 @@ def test_his_window_is_brought_to_the_front_before_the_click(tmp_path):
     assert got["fullscreen"] and got["how"]["unfocused"] is True
     assert got["calls"].index("focused") < got["calls"].index("Input.dispatchMouseEvent:mousePressed")
     assert "unfocused" not in run(tmp_path, "button")["how"]
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_his_tabs_in_order_and_going_to_one(tmp_path):
+    """"Close this tab and press play on YouTube": he had no way to go to his YouTube tab (5 December).
+    His group's tabs are listed in Chrome's order, his own marked, and one can be made his."""
+    got = run(tmp_path, "tabs")
+    assert [t["title"] for t in got["tabs"]] == ["News", "Mail", "Time Team"]
+    assert [t["active"] for t in got["tabs"]] == [True, False, False]
+    assert "active 9" in got["calls"] and "focused" in got["calls"]

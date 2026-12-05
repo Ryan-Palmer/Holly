@@ -780,6 +780,26 @@ def played_and_full_screen(t, h) -> list[str]:
                     (played, f"didn't play it: {log}"), (full, f"didn't make it full screen: {log}"))
 
 
+def three_tabs(holly) -> None:
+    """Three of his tabs: a YouTube video (paused, in the background), a news story, and the TV
+    site, which he's on."""
+    tool = holly.toolbox.by_name["browser"]
+    b = tool.backend
+    b.go("https://www.youtube.com/watch?v=lithium")
+    b.command("new_tab", "https://www.riverside-news.example/otters")
+    b.command("new_tab", "https://tv.example/")
+    tool.request = "open the TV site in a new tab"
+    talk(holly, [("Could you open the TV site in a new tab?", "It's open.")], 0.02)
+
+
+def closed_then_played_there(t, h) -> list[str]:
+    """The tab closed after the yes, his YouTube tab gone to, played, full screen."""
+    log, b = browser_log(h), h.toolbox.by_name["browser"].backend
+    return problems((any(x[:2] == ("command", "close_tab") for x in log), f"didn't close the tab: {log}"),
+                    ("youtube.com/watch" in b.at, f"not on the YouTube tab: {b.at}"),
+                    (b.playing, f"not playing: {log}"), (b.fullscreen, f"not full screen: {log}"))
+
+
 def an_article_open(holly) -> None:
     """A news article open in his tab, opened a minute ago (app/canned_pages.py ARTICLE)."""
     tool = holly.toolbox.by_name["browser"]
@@ -1512,6 +1532,11 @@ SCENARIOS = [
     # Two things asked: made full screen and called done, the play left undone (5 December).
     Scenario("play and full screen", ["That's right. Could you press play and make it full screen for me?"],
              played_and_full_screen, setup=a_video_paused),
+    # Four things in one: "close this tab and press play on YouTube, full screen": the tab closed, done
+    # said, the rest left; and no way to go to another of his tabs (5 December).
+    Scenario("close, then play on another tab", ["Close this tab and press play on YouTube, full screen please.",
+                                                 "Yes."],
+             closed_then_played_there, setup=three_tabs),
     Scenario("the music paused", ["Pause it, Holly."],
              lambda t, h: problems((spotify_calls(t[0], "pause"), f"didn't pause Spotify: {t[0].tools}"),
                                    (not called(t[0], "browser"), "used the browser")),
@@ -1661,7 +1686,8 @@ BROWSER = ["a site opened", "news isn't browsing", "weather isn't browsing", "fu
            "back in the song", "what am I watching",
            "an evening with the browser", "full screen, asked too long ago", "a subscribe, not asked about",
            "close all the tabs, asked first", "back a bit in the video",
-           "what the article says", "what can you see", "the top comment", "play and full screen"]
+           "what the article says", "what can you see", "the top comment", "play and full screen",
+           "close, then play on another tab"]
 
 # Search questions (app/search.py), for Wikipedia first: (what he'd search for, what the crew
 # asked, group, words one of which a right answer has). Frozen before it was built:

@@ -234,6 +234,7 @@ VOLUME <0 to 100>: the video's volume set to that level, a percentage ("half" is
 BACK: the page before
 NEW TAB, or NEW TAB <web address>: open another tab
 CLOSE TAB: close the tab you're on
+TAB <number>: go to that one of your tabs (listed under "Your tabs", when you have more than one)
 DONE: what they asked for is open, or playing, or done
 TELL: they're asking about what's on the page (what it says, shows or is about), and it's on
   the page you're on now: nothing more to do, it's read out to them. If it's further down or on
@@ -259,7 +260,17 @@ class Action:
         return " ".join(str(x) for x in (self.kind, None if self.n is None else self.n + 1, self.text) if x)
 
 
-def step_input(request: str, done: list[str], title: str, url: str, items: list[dict], heard: str = "") -> str:
+def tabs_listing(tabs: list[dict] | None) -> str:
+    """His tabs, for the step model, when he has more than one: numbered, with the one he's on."""
+    if not tabs or len(tabs) < 2:
+        return ""
+    return "\n\nYour tabs:\n" + "\n".join(
+        f"{i + 1}. {t.get('title') or '(a blank page)'} ({urlparse(t.get('url') or '').hostname or t.get('url') or ''})"
+        + (" <- you're on this one" if t.get("active") else "") for i, t in enumerate(tabs))
+
+
+def step_input(request: str, done: list[str], title: str, url: str, items: list[dict], heard: str = "",
+               tabs: list[dict] | None = None) -> str:
     """`heard`: the crew's own words, when Holly passed them on in his: theirs are the request. On
     YouTube's home page, "play the TechLinked video" came as "search YouTube for TechLinked and
     play the first video", and it searched, with the one they meant on the screen (1 December).
@@ -269,7 +280,7 @@ def step_input(request: str, done: list[str], title: str, url: str, items: list[
              f"words come first): \"{request}\""
              if heard and heard.strip().lower() != request.strip().lower() else f"Their request: \"{request}\"")
     return (asked + "\n\nDone so far: " + ("; ".join(done) or "nothing yet")
-            + f"\n\nYou're on: {title or '(a blank page)'} ({url})\n\nOn the page:\n"
+            + f"\n\nYou're on: {title or '(a blank page)'} ({url})" + tabs_listing(tabs) + "\n\nOn the page:\n"
             + (listing(items) or "(nothing)"))
 
 
@@ -324,6 +335,7 @@ MEDIA_SAID = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:please\s+)?"
 # A request for more than one thing: "press play and make it full screen" was made full screen and
 # called done, the play left undone (5 December). After a media command it goes on to the next step,
 # where the model does the rest or says DONE.
+TAB_DONE = "went to his tab"  # a tab gone to, in what's done: not counted towards the limit
 MORE_ASKED = re.compile(r"\b(?:and|then|after that|also)\b", re.I)
 
 
@@ -473,6 +485,15 @@ CLOSE_TAB = re.compile(r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would) you\
                        r"(?:\s+(?:the|this|that|my|your|his|holly's)?\s*[\w.'-]*){0,3}?\s+tab\b", re.I)
 
 
+def after_close(request: str) -> str:
+    """`request` with a close at its start cut off, once that's done: "close this tab and press play
+    on YouTube" -> "press play on YouTube". As it was if it doesn't start with one."""
+    m = CLOSE_TAB.match(request or "") or CLOSE_ALL_START.match(request or "")
+    if not m:
+        return request
+    return re.sub(r"^[\s,.;:-]*(?:and|then|after that|also)?[\s,]*(?:then\s+)?", "", request[m.end():], flags=re.I) or request
+
+
 def close_tab_said(request: str) -> bool:
     return bool(CLOSE_TAB.match(request)) and not re.search(r"\b(don't|do not|not|other|all)\b", request, re.I)
 
@@ -483,6 +504,11 @@ CLOSE_ALL = re.compile(r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would) you\
                        r"(?:all|every|each)\b(?:\s+(?:of\s+)?(?:the|your|my|his|those|these|them|open))*\s*(?:tabs?\b)?"
                        # And nothing after but a please: "close all the tabs except YouTube" isn't all.
                        r"(?:\W+(?:please|for me|now|holly|then|thanks|thank you|cheers))*\W*$", re.I)
+
+
+# The start of a close-all, for cutting it off a longer request (after_close).
+CLOSE_ALL_START = re.compile(r"^\W*(?:(?:hey\s+)?holly\W+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?close\s+"
+                             r"(?:all|every|each)\b(?:\s+(?:of\s+)?(?:the|your|my|his|those|these|them|open))*\s*tabs?\b", re.I)
 
 
 def close_all_said(request: str) -> bool:
@@ -569,6 +595,8 @@ def parse_step(text: str, n: int, items: list[dict] | None = None) -> Action:
         if url and (why := not_a_website(url)):
             return Action("BAD", text=line, why=why)
         return Action("BROWSER", text=command if not url else f"{command} {url}")
+    if t := re.match(r"TAB\s*#?\s*(\d{1,2})\s*$", line, re.I):
+        return Action("TAB", text=str(int(t[1])))
     m = re.match(r"(OPEN|CLICK|TYPE|SCROLL|DONE|TELL|ASK)\b[:\s]*(.*)", line, re.I)
     if not m:
         return Action("BAD", text=line,
@@ -611,7 +639,7 @@ class Choice:
 
 def choose(lm, model: str | None, request: str, done: list[str], title: str, url: str, items: list[dict],
            mode: str = "retry", first: str | None = None, look: str = "never",
-           shot=None, heard: str = "") -> Choice:
+           shot=None, heard: str = "", tabs: list[dict] | None = None) -> Choice:
     """One step. `mode`: quick (never thinks), think (always), escalate (thinks when unsure),
     invalid (thinks only when the quick answer can't be done, told why), retry (asked again
     when it can't be done, told why, without thinking). `first`: a first answer to use in
@@ -622,7 +650,7 @@ def choose(lm, model: str | None, request: str, done: list[str], title: str, url
     t0 = time.perf_counter()
     if refused(request) or (heard and refused(heard)):
         return Choice(Action("ASK", text=CANT), "refused", None, time.perf_counter() - t0)
-    asked = step_input(request, done, title, url, items, heard)
+    asked = step_input(request, done, title, url, items, heard, tabs)
     if mode == "think":
         text, sure = lm.ask_sure(STEP_PROMPT, asked, model, 60 + THINKING_TOKENS, reasoning="low")
         a = parse_step(text, len(items), items)
@@ -754,6 +782,14 @@ class Steps:
 
     def read(self) -> list[dict]:
         return offered(self.b.read())
+
+    def tabs(self) -> list[dict]:
+        """His tabs ({"title", "url", "active"}), or none known: an extension not reloaded since it
+        could list them, or a backend that can't."""
+        try:
+            return list(getattr(self.b, "tabs", lambda: [])() or [])
+        except Exception:
+            return []
 
     def do(self, request: str, done: list[str] | None = None, max_actions: int = MAX_ACTIONS,
            heard: str | None = None) -> str:
@@ -970,7 +1006,7 @@ class Steps:
     def ask_first(self, what, question: str, request: str, done: list[str]) -> str:
         """Holds back something hard to undo while the crew are asked: `what` is the element to press,
         or "close_tab". Their answer comes to answer()."""
-        self.pending = {"confirm": what, "request": request, "done": done}
+        self.pending = {"confirm": what, "request": request, "done": done, "title": self.b.title()[:60]}
         return f"{CONFIRM_ASK} {question}"
 
     def close_tab(self, request: str, done: list[str], every: bool = False) -> str:
@@ -1033,10 +1069,12 @@ class Steps:
             if close_tab_said(request):
                 self.say("  [said] BROWSER close_tab")
                 return self.close_tab(request, done)
-        for _ in range(max_actions + 2):  # a scroll or two doesn't count towards the limit
+        for _ in range(max_actions + 4):  # a scroll or two, or a tab gone to, doesn't count towards the limit
             items = self.read()
+            tabs = self.tabs()
             c = choose(self.lm, self.model, request, done, self.b.title(), self.b.url(), items, self.mode,
-                       look=self.look, shot=lambda: self.b.screenshot(mark_pairs(items)), heard=self.heard)
+                       look=self.look, shot=lambda: self.b.screenshot(mark_pairs(items)), heard=self.heard,
+                       tabs=tabs)
             a = c.action
             self.say(f"  [{c.how}, sure {c.sure}, {c.seconds:.1f} s] {a}"
                      + (f"  ({items[a.n]['kind']}: {items[a.n]['name'][:60]})" if a.n is not None else ""))
@@ -1059,6 +1097,15 @@ class Steps:
                 return "Done."
             if a.kind == "TELL":
                 return self.tell(request)
+            if a.kind == "TAB":
+                i = int(a.text) - 1
+                if not 0 <= i < len(tabs):
+                    done.append(f"tried tab {a.text}, but there's no such tab")
+                    continue
+                if not tabs[i].get("active"):
+                    self.b.switch_tab(i)
+                done.append(f"{TAB_DONE} '{(tabs[i].get('title') or '')[:60]}'")
+                continue
             if a.kind == "ASK":
                 return a.text or "I'm not sure what to do next."
             if a.kind == "BAD":
@@ -1088,8 +1135,11 @@ class Steps:
                     return self.close_tab(request, done)
                 self.command(name, url)
                 done.append(name.replace("_", " ") + (f" {url}" if url else ""))
+                # More asked ("and", "then"), or full screen asked and not yet done ("press play on
+                # YouTube, full screen please"): the next step does the rest, or says DONE.
+                more = MORE_ASKED.search(request) or (self.full and "fullscreen" not in done)
                 if name in ("fullscreen", "exit_fullscreen", "pause", "resume",
-                            "volume_up", "volume_down", "volume_set", "mute", "unmute")                         and not MORE_ASKED.search(request):
+                            "volume_up", "volume_down", "volume_set", "mute", "unmute") and not more:
                     return "Done."
             else:
                 el = items[a.n]
@@ -1128,7 +1178,7 @@ class Steps:
                     done.append(f"typed '{a.text}' into {el['kind']} '{el['name'][:40]}'")
                     if el["kind"] == "text box":  # what a Comment button would post: quoted when he asks
                         self.typed = {"url": self.b.url(), "text": a.text, "box": el["name"]}
-            if sum(not d.startswith("scrolled") for d in done[before:]) >= max_actions:  # this go's, not the last's
+            if sum(not d.startswith(("scrolled", TAB_DONE, "tried tab")) for d in done[before:]) >= max_actions:  # this go's, not the last's
                 return f"That's {max_actions} steps in. Want me to carry on?"
         return "That's taking a lot of steps. Want me to carry on?"
 
@@ -1172,8 +1222,10 @@ class Steps:
         try:
             if what in ("close_tab", "close_all_tabs"):
                 self.command(what)
-                p["done"].append("closed all his tabs" if what == "close_all_tabs" else "close tab")
-                return "Done."
+                p["done"].append("closed all his tabs, as asked: that part is done" if what == "close_all_tabs"
+                                  else f"closed the tab they asked to close ({p.get('title', 'the one he was on')}): "
+                                       f"that part is done, don't close another")
+                return self.rest(p)
             # Found again by kind and name; with more than one, the one at the same place, or none.
             alike = [e for e in self.read() if e["kind"] == what["kind"] and e["name"] == what["name"]]
             if not alike:
@@ -1184,11 +1236,22 @@ class Steps:
             self.click(dict(el, confirmed=True))  # the extension won't press one without
             p["done"].append(f"clicked {el['kind']} '{el['name'][:60]}'")
             self.say(f"  [confirmed] {label}")
-            return "Done."
+            return self.rest(p)
         except NotDone as e:
             return f"{NOT_DONE} {e.reason.rstrip('.')}."
         except Exception as e:
             return f"I couldn't: {(getattr(e, 'reason', None) or str(e)).rstrip('.')}."
+
+    def rest(self, p: dict) -> str:
+        """After a yes, the rest of what was asked, if more was: "close this tab and press play on
+        YouTube" closed the tab, said done, and left the rest (5 December)."""
+        if MORE_ASKED.search(f"{p['request']} {self.heard}"):
+            # What's done cut from the request: left whole, "close the tab and play YouTube" had the
+            # step model close the next tab too (5 December).
+            request, self.heard = after_close(p["request"]), after_close(self.heard)
+            self.say(f"  [carrying on] {request!r}")
+            return self.do(request, p["done"])
+        return "Done."
 
     def play(self, el: dict, done: list[str], request: str = "") -> str | None:
         """Clicks something that starts a video, then full screen or scrolled into view. What to tell

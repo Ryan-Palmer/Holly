@@ -561,6 +561,30 @@ const OPS = {
     }
   },
 
+  // His tabs, in the order Chrome shows them: every one in his "Holly" group (only his own one if
+  // it isn't in one), each with whether it's the one he's on. Asked to "press play on YouTube" from
+  // another of his tabs, he had no way to go to it (5 December).
+  async tabs() {
+    const tab = await hollyTab();
+    if (!tab) return [];
+    const all = tab.groupId > -1 ? await chrome.tabs.query({groupId: tab.groupId}) : [tab];
+    return all.sort((a, b) => a.index - b.index)
+      .map(t => ({title: t.title || '', url: t.url || '', active: t.id === tab.id}));
+  },
+
+  // Makes one of his tabs, by its place in tabs(), the one he's on, brought to the front.
+  async switchTab({index}) {
+    const tab = await needTab(true);
+    const all = (tab.groupId > -1 ? await chrome.tabs.query({groupId: tab.groupId}) : [tab])
+      .sort((a, b) => a.index - b.index);
+    const to = all[Number(index)];
+    if (!to) throw new Error(`he has no tab ${Number(index) + 1}`);
+    await chrome.tabs.update(to.id, {active: true});
+    await chrome.windows.update(to.windowId, {focused: true});
+    await chrome.storage.session.set({tabId: to.id});
+    await loaded(to.id);
+  },
+
   async scroll({down, end}) {
     const tab = await needTab();
     await inPage(tab.id, 'scroll', [!!down, !!end]);
