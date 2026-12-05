@@ -307,6 +307,16 @@ function playerVolume(which, level) {
   return p.isMuted() ? 0 : p.getVolume();
 }
 
+// His tab shown, in a window brought to the front, as go() leaves it: started with a tab already
+// open from last time, and the monitor's page just opened in front, a real click on iPlayer's own
+// full screen button did nothing, five times (5 December). Returns whether the window had focus.
+async function toFront(tab) {
+  await chrome.tabs.update(tab.id, {active: true});
+  const had = (await chrome.windows.get(tab.windowId).catch(() => ({}))).focused !== false;
+  await chrome.windows.update(tab.windowId, {focused: true});
+  return had;
+}
+
 // Real mouse input, through the debugger (attached by the caller).
 function mouse(target, type, {x, y}, extra = {}) {
   return chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {type, x, y, ...extra});
@@ -394,10 +404,10 @@ const OPS = {
   // userGesture). YouTube's button went unseen three times on 30 November.
   async fullscreen() {
     const tab = await needTab();
-    await chrome.tabs.update(tab.id, {active: true});
+    const focused = await toFront(tab);
     const target = {tabId: tab.id};
     await chrome.debugger.attach(target, '1.3');
-    let how = {};
+    let how = focused ? {} : {unfocused: true};
     try {
       // Chrome's "started debugging" bar comes in after attaching and pushes the page down:
       // measured before it settles, the click lands short.
@@ -413,7 +423,7 @@ const OPS = {
         const at = await inPage(tab.id, 'where', [button.n]);
         await new Promise(r => setTimeout(r, 150));
         await clickAt(target, at);
-        how = {button: button.name, at};
+        how = {...how, button: button.name, at};
         await new Promise(r => setTimeout(r, 1000));
       }
       if (!(await inPage(tab.id, 'media')).fullscreen) {  // media() marks the player's box for it
@@ -426,8 +436,9 @@ const OPS = {
       await chrome.debugger.detach(target).catch(() => {});
     }
     if (!(await inPage(tab.id, 'media')).fullscreen) {
-      throw new Error(how.button ? `clicked "${how.button}", and tried the player itself, but it didn't go full screen`
-        : "the player wouldn't go full screen");
+      const front = how.unfocused ? ' (its window was brought to the front first)' : '';
+      throw new Error((how.button ? `clicked "${how.button}", and tried the player itself, but it didn't go full screen`
+        : "the player wouldn't go full screen") + front);
     }
     return how;
   },
@@ -435,7 +446,7 @@ const OPS = {
   // A real click (through the debugger) on something Holly picked: for what a script's click won't do.
   async trustedClick({n}) {
     const tab = await needTab();
-    await chrome.tabs.update(tab.id, {active: true});
+    await toFront(tab);
     const target = {tabId: tab.id};
     await chrome.debugger.attach(target, '1.3');
     try {

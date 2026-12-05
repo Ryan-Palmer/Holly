@@ -42,7 +42,8 @@ const chrome = {
   runtime: {onStartup: listener, onInstalled: listener, onMessage: listener, getURL: s => s},
   action: {setBadgeText: noop, setBadgeBackgroundColor: noop},
   tabs: {get: async () => ({...tab, audible: scenario === 'audible'}), update: async () => ({...tab})},
-  windows: {update: async () => {}},
+  windows: {get: async () => ({focused: scenario !== 'behind'}),
+            update: async (id, how) => { if (how.focused) calls.push('focused'); }},
   scripting: {executeScript: async ({files, args}) => {
     if (files) return [];
     const [name, a] = args;
@@ -54,7 +55,7 @@ const chrome = {
     detach: async () => calls.push('detach'),
     sendCommand: async (target, method, params) => {
       calls.push(method + (params.type ? ':' + params.type : '') + (params.userGesture ? ':gesture' : ''));
-      if (method === 'Input.dispatchMouseEvent' && params.type === 'mousePressed' && scenario === 'button') fullscreen = true;
+      if (method === 'Input.dispatchMouseEvent' && params.type === 'mousePressed' && (scenario === 'button' || scenario === 'behind')) fullscreen = true;
       if (method === 'Runtime.evaluate' && params.userGesture && scenario !== 'stubborn') fullscreen = true;
       return {};
     },
@@ -86,7 +87,7 @@ const OPS = vm.runInContext('OPS', ctx);
   } else if (scenario === 'audible') {
     out.media = await OPS.media();
   } else {
-    if (scenario === 'button') pageItems = [{n: 5, kind: 'button', name: 'Full screen (f)'}];
+    if (scenario === 'button' || scenario === 'behind') pageItems = [{n: 5, kind: 'button', name: 'Full screen (f)'}];
     try { out.how = await OPS.fullscreen(); } catch (e) { out.error = String(e.message || e); }
   }
   out.calls = calls;
@@ -161,3 +162,14 @@ def test_a_paused_video_in_a_tab_still_making_sound(tmp_path):
     m = run(tmp_path, "audible")["media"]
     assert m["playing"] and m["audible"] and m["seen"]
 
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_his_window_is_brought_to_the_front_before_the_click(tmp_path):
+    """Started with the snooker open from last time, and the monitor's page just opened in front,
+    a real click on iPlayer's full screen button did nothing, five times (5 December). His window
+    is focused first, as opening a page does, and a window that wasn't is noted."""
+    got = run(tmp_path, "behind")
+    assert got["fullscreen"] and got["how"]["unfocused"] is True
+    assert got["calls"].index("focused") < got["calls"].index("Input.dispatchMouseEvent:mousePressed")
+    assert "unfocused" not in run(tmp_path, "button")["how"]

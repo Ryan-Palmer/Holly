@@ -1214,3 +1214,20 @@ def test_a_volume_level_the_page_doesnt_show_isnt_claimed():
     assert t.handle("set the volume to 10%").startswith("Not done: the volume changed, then the page put it back")
     t, b = checked(at=SHOW, backend=Stuck)
     assert t.handle("set the volume to 10%").startswith("Not done: the volume was set to 10, but the video shows")
+
+
+@pytest.mark.parametrize("said, command", [
+    ("fullscreen the snooker in iPlayer", "fullscreen"),  # went to the model, which pressed Play three times (5 December)
+    ("make the snooker full screen please", "fullscreen"),
+    ("make it full screen (the Have I Got News for You video)", "fullscreen"),
+    ("resume the match on iPlayer", "resume"),
+    ("full screen the next video", None),  # another one: the model's to find
+    ("pause the other one", None),
+    ("full screen the second video", None),
+    ("pause the music", None),  # Spotify's
+    ("full screen and turn it up", None),
+])
+def test_what_is_playing_named_is_still_a_plain_command(said, command):
+    from app import browser_steps as bs
+
+    assert bs.media_said(said) == command

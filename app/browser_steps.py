@@ -310,10 +310,15 @@ _VOLUME_FILLER = {"a", "bit", "little", "touch", "tad", "slightly", "please", "f
 # A plain media command, done as said with no model: "pause", with nothing playing, went to the
 # model, which opened a channel's page and asked "what do you want me to pause?" (1 December).
 # With nothing playing, the extension says so, and that's what's told.
+# What's playing, named: "fullscreen the snooker in iPlayer" went to the model, which pressed the
+# snooker's Play three times (5 December). Never another one: "the next video" is the model's.
+_PLAYING = (r"(?:it|this|that|the (?!(?:next|other|first|second|third|last|previous|new|music|song|track|playlist|radio|spotify)\b)[a-z'-]+"
+            r"(?: [a-z'-]+){0,4}?)(?: (?:in|on) (?:iplayer|youtube|the browser|chrome))?")
 MEDIA_SAID = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:please\s+)?"
-                        r"((?:un)?pause|resume|(?:make (?:it|this|that) |go |put (?:it|this|that) )?full ?screen|"
+                        r"((?:un)?pause|resume|(?:make " + _PLAYING + r" |go |put " + _PLAYING + r" )?full ?screen|"
                         r"(?:come out of|exit|leave|get out of)(?: the)? full ?screen)"
-                        r"(?: it| the video| this| that)?(?:[\s,]+(?:please|holly|now|then|for me|again))*\W*$", re.I)
+                        r"(?: " + _PLAYING + r")?(?: \(the [^()]{1,60}\))?"
+                        r"(?:[\s,]+(?:please|holly|now|then|for me|again))*\W*$", re.I)
 
 
 def media_said(request: str) -> str | None:
