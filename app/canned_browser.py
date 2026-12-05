@@ -90,7 +90,11 @@ class CannedBrowser:
         self._check()
         p = self.page()
         if p:
-            elements = p["elements"]
+            # The player's button says what pressing it does, as YouTube's does: a page saved
+            # playing showed "Pause (k)" with the video paused, and the model pressed it to play.
+            want = "Pause (k)" if self.playing or not self.video() else "Play (k)"
+            elements = [dict(e, name=want) if e.get("name") in ("Pause (k)", "Play (k)") else e
+                        for e in p["elements"]]
         elif self.video():  # a player, its buttons
             elements = [{"kind": "button", "name": "Pause (k)" if self.playing else "Play (k)"},
                         {"kind": "button", "name": "Full screen (f)"}]
