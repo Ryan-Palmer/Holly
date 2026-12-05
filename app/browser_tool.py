@@ -265,6 +265,15 @@ class BrowserTool(Tool):
             out = self.steps.answer(answer)
         elif self.waiting == "carry on" and (answer is True or answer is None and any(CARRY_ON.search(x) for x in (heard, said))
                                              and not re.search(r"\b(?:don'?t|not|no)\b", heard or "", re.I)):
+            # A yes with more asked, passed on as a request of its own: "Yeah, this is the one. Can I have
+            # it full screen?", passed on as "make it full screen" while "Carry on?" waited, carried the
+            # old search on to DONE, and the full screen was dropped and claimed (5 December).
+            bare = HIS_NAME.sub("", said)
+            if (said.strip().lower() != self.request.strip().lower() and bare_yes_or_no(bare) is None
+                    and not CARRY_ON.search(bare)):
+                self.request = f"{self.request}, then {said}"
+                if (full := bs.fullscreen_said(said)) is not None:
+                    self.steps.full = full
             out = self.steps.do(self.request, self.done, self.max_steps)
         else:
             self.request, self.done = said, []

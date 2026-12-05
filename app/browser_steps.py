@@ -1083,6 +1083,15 @@ class Steps:
                     self.b.command("pause")  # it started by itself: paused while he asks (not checked: a courtesy)
                     self.pending = {"paused": True, "request": request, "done": done}
                     return FULLSCREEN_ASK
+                m = self.b.media() if self.full and "fullscreen" not in done else {}
+                if m.get("found") and not m.get("fullscreen"):
+                    # Full screen asked for and not done: done now, and checked, before it's called done.
+                    # Told DONE on the video's page, he said "There. Full screen." of a video that
+                    # wasn't (5 December).
+                    self.say("  [full screen asked, not done: doing it]")
+                    self.command("fullscreen")
+                    done.append("fullscreen")
+                    return "Done."
                 if not done:  # nothing pressed, opened, typed or scrolled for it: nothing to call done
                     # Unless it's a question about the page, put politely: "could you describe the page
                     # for me?" came back DONE (4 December). Asked once: only a TELL changes anything.

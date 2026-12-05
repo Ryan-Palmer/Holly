@@ -217,6 +217,25 @@ def test_after_a_few_steps_he_asks_to_carry_on_and_does():
     assert t.handle("carry on").startswith("Done: on")
 
 
+def test_a_yes_to_carry_on_with_more_asked_does_the_more_too():
+    # "Yeah, this is the one. Can I have it full screen?", passed on as "make it full screen" while
+    # "Carry on?" waited: the old search went on to DONE, and the full screen was dropped, then claimed
+    # (5 December). The step model says DONE on the video's page; full screen is done all the same.
+    t, b = tool("OPEN https://tv.example/", "TYPE 2 quiz", "CLICK 1", "DONE")
+    assert "carry on" in t.handle("search for the quiz")
+    b.at = SHOW  # the steps got to the video's page
+    out = t.handle("make it full screen", "Yeah, this is the one. Can I have it full screen please?")
+    assert out.startswith("Done: on") and b.fullscreen and ("command", "fullscreen", "") in b.log
+
+
+def test_a_bare_carry_on_is_only_carried_on():
+    t, b = tool("OPEN https://tv.example/", "TYPE 2 quiz", "CLICK 1", "DONE")
+    t.handle("search for the quiz")
+    b.at = SHOW
+    assert t.handle("search for the quiz", "Yes please").startswith("Done: on") and not b.fullscreen
+    assert t.request == "search for the quiz"
+
+
 def test_something_else_is_a_new_request():
     t, b = tool("CLICK 1", "EXIT FULLSCREEN", at=SHOW)
     t.handle("play the quiz")  # he asks about full screen...
