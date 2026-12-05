@@ -107,6 +107,9 @@ class ListenConfig:
     # The mic's level brought down when it runs over full scale, before the echo canceller (app/mic.py
     # Gain), and kept per mic in data/mic_gain.json. A phone on Steam Link came in ~30x over (4 December).
     auto_gain: bool = True
+    # At a pause the turn model isn't sure of, Whisper transcribes the turn during the wait, kept
+    # if nothing more is said: 19% of turns waited the full max_silence_ms (29 Nov - 5 Dec).
+    early_transcribe: bool = True
     echo_start_threshold: float = 0.3  # start_threshold and end_threshold for the cleaned mic
     echo_end_threshold: float = 0.15
     # Pause the video in Chrome and Spotify when someone says his name; carry on as he nods off (app/hush.py).

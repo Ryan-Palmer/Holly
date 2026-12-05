@@ -256,12 +256,14 @@ class Holly:
     async def _decide(self, name: str, fn, *args):
         """A side check's answer (fn(*args), in a worker thread), kept with the turn; or,
         replaying, the one it gave then."""
+        t0 = time.perf_counter()
         if self.replaying is not None and name in self.replaying:
             got = self.replaying[name]
         else:
             got = await asyncio.to_thread(fn, *args)
         self._turn.setdefault("decisions", {})[name] = got
-        self.events.live("check", self.turns, name=name, answer=got)
+        # Its time too: which checks the ~0.45 s before his request goes on (5 December).
+        self.events.live("check", self.turns, name=name, answer=got, ms=round((time.perf_counter() - t0) * 1000))
         return got
 
     def _log_empty(self, user: str, called: set[str], raw: str, timing) -> None:

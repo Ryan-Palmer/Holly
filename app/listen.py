@@ -174,6 +174,45 @@ class ListeningHolly(Holly):
         self.spoke_until = 0.0  # when his last reply's last sample left the speakers
         self.heard_n = 0  # utterances this session, for their clips (listen.save_heard)
         self.quiet = QuietGate()
+        # Whisper on the turn as it stands at an unsure pause, while he waits to see if you go on
+        # (TurnDetector.early): (that Utterance, the task transcribing it), and whether the turn
+        # just heard used it. One Whisper call at a time: it isn't safe to run two.
+        self._early: tuple | None = None
+        self._early_used = False
+        self._whisper = asyncio.Lock()
+
+    async def _transcribe(self, audio, early=None) -> tuple[str, dict]:
+        """Whisper's text for `audio`, and its stats (stt.last) from the same call. An `early`
+        one that's no longer current by its turn (more was said, or the turn's been heard) is
+        skipped. Never cancelled once started: the lock would be let go with Whisper running."""
+        async with self._whisper:
+            if early is not None and (self._early is None or self._early[0] is not early):
+                return "", {}
+            text = await asyncio.to_thread(self.stt.transcribe, audio)
+            return text, dict(getattr(self.stt, "last", None) or {})
+
+    def _start_early(self) -> None:
+        """An unsure pause: transcribe the turn as it would end, during the wait. Nothing else
+        is done early (no log, no face, no hush): it may not be the end."""
+        early = getattr(self.detector, "early", None)
+        if (early is not None and self.cfg.listen.early_transcribe
+                and (self._early is None or self._early[0] is not early)):
+            self._early = (early, asyncio.create_task(self._transcribe(early.audio, early)))
+
+    async def _heard(self, utterance) -> str:
+        """The turn's text: from the early transcription if the turn ended as it stood then,
+        else transcribed now (after any early one still running)."""
+        early = self._early
+        self._early_used = early is not None and early[0] is utterance
+        if self._early_used:
+            text, stats = await early[1]
+            self._early = None
+        else:
+            self._early = None  # a stale one not yet started is skipped
+            text, stats = await self._transcribe(utterance.audio)
+        if stats:
+            self.stt.last = stats
+        return text
 
     async def start(self) -> None:
         await super().start()
@@ -327,6 +366,7 @@ class ListeningHolly(Holly):
             if captured < self.deaf_until:
                 continue
             utterance = self.detector.feed(block, captured)
+            self._start_early()
             if self.detector.in_speech and not hearing:
                 hearing = True
                 self.player.wake()  # the face may be asleep; it needs ~0.6 s to come round
@@ -394,7 +434,11 @@ class ListeningHolly(Holly):
                          after_him_s=round(started - self.spoke_until, 2) if self.spoke_until else None,
                          duration_s=round(utterance.duration_ms / 1000, 2),
                          level_db=round(20 * float(np.log10(max(rms, 1e-6))), 1), clip=clip,
-                         yours_db=self.quiet.reference() if getattr(self, "quiet", None) else None)
+                         yours_db=self.quiet.reference() if getattr(self, "quiet", None) else None,
+                         turn_p=None if (p := getattr(getattr(self, "detector", None), "last_p", None)) is None
+                         else round(p, 3),
+                         by_model=getattr(getattr(self, "detector", None), "ended_by_model", None),
+                         early=getattr(self, "_early_used", False))
 
     def _turn_checked(self, p: float, audio) -> None:
         """At a pause, the turn model's answer, and what he does with it, kept on screen: on the
@@ -418,7 +462,7 @@ class ListeningHolly(Holly):
                 if isinstance(utterance, Announcement):  # timers due, a report finished: he speaks up
                     await self.announce(utterance)
                 else:
-                    text = await asyncio.to_thread(self.stt.transcribe, utterance.audio)
+                    text = await self._heard(utterance)
                     times = TurnTimes(start=utterance.speech_end, transcribed=time.perf_counter())
                     started = utterance.speech_end - utterance.duration_ms / 1000
                     if not text:

@@ -106,3 +106,44 @@ def test_a_cough_isnt_asked_about(detector):
     d, silero = detector(model)
     at, u = run(d, silero, [SPEECH] * 3, 80)  # 96 ms: under min_speech_ms
     assert model.heard == [] and u is None
+
+
+def test_unsure_the_turn_as_it_will_end_is_ready_early(detector):
+    """At a pause the model wasn't sure of, the turn as it ends if nobody speaks again is kept,
+    so it can be transcribed during the wait (19% of turns waited the full 1.5 s, 29 November to
+    5 December). Nothing said: the wait running out returns that very object."""
+    d, silero = detector(FakeTurnModel(0.2))
+    silero.probs = [SPEECH] * 10
+    early = None
+    for i in range(80):
+        u = d.feed(np.zeros(vad.BLOCK, np.float32), float(i))
+        early = early or d.early
+        if u:
+            break
+    assert early is not None and u is early and d.last_p == 0.2
+    assert d.early is None  # gone with the turn
+
+
+def test_speech_after_the_pause_drops_the_early_turn(detector):
+    d, silero = detector(FakeTurnModel(0.2, 0.9))
+    silero.probs = [SPEECH] * 10 + [QUIET] * 10 + [SPEECH] * 10
+    seen = []
+    for i in range(80):
+        u = d.feed(np.zeros(vad.BLOCK, np.float32), float(i))
+        seen.append(d.early)
+        if u:
+            break
+    early = next(e for e in seen if e is not None)
+    assert seen[25] is None and u is not early and u.duration_ms > early.duration_ms
+    assert d.last_p == 0.9
+
+
+def test_sure_there_is_no_early_turn(detector):
+    d, silero = detector(FakeTurnModel(0.9))
+    silero.probs = [SPEECH] * 10
+    for i in range(30):
+        u = d.feed(np.zeros(vad.BLOCK, np.float32), float(i))
+        assert d.early is None
+        if u:
+            break
+    assert u is not None
