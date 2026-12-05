@@ -349,3 +349,24 @@ def test_the_scanline_spacing_follows_the_window():
     assert 3.5 < full_hd < 5 and small > 5.5
     s.crt = False
     assert s.scanline_rows((1920, 1080)) == 0.0
+
+
+def test_the_power_light_wavers_gently():
+    """The monitor's green power light brightens and dims a little, as with a wavering supply
+    (5 December): never a jump, never far from steady, and now and then a brief dip."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).parents[1] / "face"))
+    from screen import Hum, led_spot
+
+    h = Hum(seed=1)
+    levels = [h.level(i / 50) for i in range(50 * 600)]  # ten minutes at 50 Hz
+    assert 0.8 < min(levels) < 0.95 and 1.02 < max(levels) < 1.12
+    assert max(abs(a - b) for a, b in zip(levels, levels[1:])) < 0.04  # eased: no flicker jumps
+    case = np.zeros((100, 200, 4), np.uint8)
+    case[..., 3] = 255
+    case[..., :3] = (100, 90, 70)
+    case[80:86, 150:156, :3] = (120, 255, 140)  # a green light
+    x, y, r = led_spot(case)
+    assert abs(x - 152.5 / 200) < 0.01 and abs(y - 82.5 / 100) < 0.01 and 0.02 < r < 0.05
+    case[80:86, 150:156, :3] = (100, 90, 70)
+    assert led_spot(case) is None  # no light, nothing wavers

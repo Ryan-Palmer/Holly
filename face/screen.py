@@ -26,6 +26,39 @@ import numpy as np
 ROLL_S = 4.0  # the rolling bar takes this long to drift down the screen (in 1.5 s, it raced)
 
 
+class Hum:
+    """The power light's brightness: never quite steady, as on a supply that sags and recovers.
+    A few slow waves at odd rates, so it never repeats, and now and then a brief dip, about
+    `every_s` apart, eased in and out. `level(now)` is a gain round 1, from about 0.87 to 1.1."""
+
+    def __init__(self, every_s: float = 25.0, seed: int | None = None):
+        import random
+
+        self.rng = random.Random(seed)
+        self.every_s = every_s
+        self.phases = [self.rng.uniform(0, 6.283) for _ in range(3)]
+        self.dip_at = self._gap()
+        self.dip_depth = self.rng.uniform(0.06, 0.12)
+
+    DIP_S = 0.35  # a dip's length, in and out
+
+    def _gap(self) -> float:
+        return self.every_s / 4 + self.rng.expovariate(1.333 / self.every_s)
+
+    def level(self, now: float) -> float:
+        import math
+
+        waves = (0.5 * math.sin(6.283 * 0.31 * now + self.phases[0])
+                 + 0.3 * math.sin(6.283 * 0.87 * now + self.phases[1])
+                 + 0.2 * math.sin(6.283 * 2.3 * now + self.phases[2]))
+        while now >= self.dip_at + self.DIP_S:  # that dip's over: the next
+            self.dip_at += self.DIP_S + self._gap()
+            self.dip_depth = self.rng.uniform(0.06, 0.12)
+        x = (now - self.dip_at) / self.DIP_S
+        dip = self.dip_depth * math.sin(math.pi * x) ** 2 if 0 <= x < 1 else 0.0
+        return 1.0 + 0.06 * waves - dip
+
+
 class Static:
     """When the screen crackles: bursts at random, `every_s` apart on average, each eased in
     over `rise_s`, held for `hold_s` and eased out over `fall_s`, at a strength between
@@ -91,6 +124,8 @@ uniform float frame_aspect;  // Ditto's frames, width over height: cropped to th
 uniform int has_case;    // a picture of the monitor's case, laid over it all
 uniform sampler2D case_image;
 uniform vec4 hole;       // its screen opening, x y w h, of the picture
+uniform vec3 led;        // its power light: x, y of the picture, radius of its height (z 0: none)
+uniform float led_gain;  // the light's brightness now (Hum)
 out vec4 color;
 
 float box_dist(vec2 p, vec2 half_size, float r) {  // < 0 inside a rounded box, in its units
@@ -187,6 +222,11 @@ void main() {
         vec4 plastic = texture(case_image, rel);
         vec3 tube = mix(pic, vec3(0.015), smoothstep(-1.0, 1.0, dg));  // past the glass: the tube's dark rim
         vec3 lit_case = plastic.rgb + at(fuv, 6.0) * halation * 0.6 * exp(-max(dg, 0.0) / (tv.w * 0.012));
+        if (led.z > 0.0) {  // the power light and its glow, a touch brighter or dimmer as the supply wavers
+            float r = led.z * tv.w;
+            float m = 1.0 - smoothstep(r * 0.6, r * 3.0, length((rel - led.xy) * tv.zw));
+            lit_case *= mix(1.0, led_gain, m);
+        }
         color = vec4(inside ? mix(tube, lit_case, plastic.a) : vec3(0.0), 1.0);
         return;
     }
@@ -221,6 +261,7 @@ class Screen:
         self.ctx, self.frame_size, self.crt, self.every_s = ctx, frame_size, crt, every_s
         self.lines, self.bezel, self.hole = lines, bezel, None
         self.static = static if static is not None else Static()
+        self.hum, self.led = Hum(), None
         self.aspect = aspect
         self.program = ctx.program(vertex_shader=VERTEX, fragment_shader=FRAGMENT)
         self.vao = ctx.vertex_array(self.program, [])
@@ -242,6 +283,8 @@ class Screen:
             self.program["case_image"].value = 1
             settings["hole"] = self.hole = hole
             self.aspect = rgba.shape[1] / rgba.shape[0]
+            if (spot := led_spot(case)) is not None:
+                settings["led"] = self.led = spot
         for name, value in settings.items():
             self.program[name].value = value
 
@@ -279,11 +322,28 @@ class Screen:
         self.program["bar"].value = phase if self.crt and phase < 1 else -1.0
         if self.crt:
             self.program["static_level"].value = self.static.level(now)
+            if self.led is not None:
+                self.program["led_gain"].value = self.hum.level(now)
             self.program["seconds"].value = now % 1000.0  # small, for the shader's float hash
         self.texture.use(0)
         if self.crt and hasattr(self, "case"):
             self.case.use(1)
         self.vao.render(vertices=3)
+
+
+def led_spot(case: np.ndarray) -> tuple[float, float, float] | None:
+    """A monitor picture's power light, if it has one: the patch of bright green, as x, y of the
+    picture and its radius of the picture's height. None without one."""
+    rgb = case[..., :3].astype(np.int16)
+    green = (rgb[..., 1] > 170) & (rgb[..., 1] > rgb[..., 0] + 60) & (rgb[..., 1] > rgb[..., 2] + 50)
+    if case.shape[2] == 4:
+        green &= case[..., 3] > 200
+    n = int(green.sum())
+    if n < 12:
+        return None
+    ys, xs = np.nonzero(green)
+    h, w = case.shape[:2]
+    return float(xs.mean() / w), float(ys.mean() / h), float(np.sqrt(n / np.pi) / h)
 
 
 def opening(case: np.ndarray) -> tuple[np.ndarray, tuple[float, float, float, float]]:
