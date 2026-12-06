@@ -1283,6 +1283,16 @@ def test_a_volume_level_the_page_doesnt_show_isnt_claimed():
     ("full screen the second video", None),
     ("pause the music", None),  # Spotify's
     ("full screen and turn it up", None),
+    # "Play" after a pause: the model asked what to do, then said DONE with nothing done (6 December)
+    ("Holly, can you play the video please?", "play"),
+    ("play", "play"),
+    ("Play the YouTube video please", "play"),
+    ("press play", "play"),
+    ("Holly, can you pause the video please?", "pause"),
+    ("play the Beatles", None),  # something to find, not the video on the page
+    ("play the next video", None),
+    ("play some music", None),
+    ("play the video and make it full screen", None),
 ])
 def test_what_is_playing_named_is_still_a_plain_command(said, command):
     from app import browser_steps as bs
@@ -1328,3 +1338,30 @@ def test_one_tab_lists_none():
 
     assert bs.tabs_listing([{"title": "A", "url": "https://a.example/", "active": True}]) == ""
     assert bs.tabs_listing(None) == ""
+
+
+def test_play_after_a_pause_is_done_with_no_model():
+    """"Can you play the video please?", after he'd paused it: the model asked "I'm not sure what to
+    do next", then said DONE with nothing done, and he blamed the internet (6 December)."""
+    t, b = tool(at=SHOW)  # no model asked
+    b.playing, b.seconds = False, 312  # watched a while, then paused
+    assert t.handle("play", "Holly, can you play the video please?").startswith("Done") and b.playing
+    assert [x[1] for x in b.log if x[0] == "command"] == ["resume"]
+
+
+def test_play_for_a_video_not_yet_started_is_the_models():
+    # A programme's page with its own Play button (iPlayer's) may have no video yet to start: the
+    # model presses Play, as before.
+    t, b = tool("CLICK 1", at=SHOW)
+    b.playing, b.seconds = False, 0
+    t.handle("play it")
+    assert t.steps.lm.asked and not any(x[:2] == ("command", "resume") for x in b.log)
+
+
+def test_play_heard_is_not_taken_over_what_the_model_asked():
+    # "Could you play that for me now?" was about an album (6 December). Had the model sent the
+    # browser to find it, the heard "play that" mustn't press play on the page already open.
+    from app import browser_steps as bs
+
+    assert bs.media_said("Could you play that for me now, please?", heard=True) is None
+    assert bs.media_said("pause it please", heard=True) == "pause"

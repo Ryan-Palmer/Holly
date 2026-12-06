@@ -325,11 +325,20 @@ _VOLUME_FILLER = {"a", "bit", "little", "touch", "tad", "slightly", "please", "f
 # snooker's Play three times (5 December). Never another one: "the next video" is the model's.
 _PLAYING = (r"(?:it|this|that|the (?!(?:next|other|first|second|third|last|previous|new|music|song|track|playlist|radio|spotify)\b)[a-z'-]+"
             r"(?: [a-z'-]+){0,4}?)(?: (?:in|on) (?:iplayer|youtube|the browser|chrome))?")
-MEDIA_SAID = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:please\s+)?"
+_HOLLY_ASKED = r"^\W*(?:(?:hey )?holly\W+)?(?:(?:can|could|would|will) you\s+)?(?:please\s+)?"
+MEDIA_SAID = re.compile(_HOLLY_ASKED +
                         r"((?:un)?pause|resume|(?:make " + _PLAYING + r" |go |put " + _PLAYING + r" )?full ?screen|"
                         r"(?:come out of|exit|leave|get out of)(?: the)? full ?screen)"
                         r"(?: " + _PLAYING + r")?(?: \(the [^()]{1,60}\))?"
                         r"(?:[\s,]+(?:please|holly|now|then|for me|again))*\W*$", re.I)
+# "Play" the same, to start it again: "can you play the video please?", after he'd paused it, had
+# the model unsure ("ASK I'm not sure what to do next"), then "play the YouTube video" said DONE with
+# nothing done (6 December). Only the video on the page: "play the Beatles" is something to find.
+PLAY_SAID = re.compile(_HOLLY_ASKED + r"(?:(?:press|hit) )?play"
+                       r"(?: (?:it|this|that|the (?:(?:youtube|iplayer) )?"
+                       r"(?:video|film|movie|programme|program|show|episode|clip)))?"
+                       r"(?: (?:in|on) (?:iplayer|youtube|the browser|chrome))?"
+                       r"(?:[\s,]+(?:please|holly|now|then|for me|again))*\W*$", re.I)
 
 
 # A request for more than one thing: "press play and make it full screen" was made full screen and
@@ -343,8 +352,12 @@ REOPENED = "the page had hung, so it was opened again in a new tab"
 MORE_ASKED = re.compile(r"\b(?:and|then|after that|also)\b", re.I)
 
 
-def media_said(request: str) -> str | None:
-    """The browser command a plain media request is, None if it isn't one."""
+def media_said(request: str, heard: bool = False) -> str | None:
+    """The browser command a plain media request is, None if it isn't one. "Play that", heard, isn't
+    taken as one: the model may have sent something else to find and play ("SOUL on YouTube").
+    "play" is a resume only for a video already started (see Steps._do)."""
+    if not heard and PLAY_SAID.match(request):
+        return "play"
     m = MEDIA_SAID.match(request)
     if not m:
         return None
@@ -1039,7 +1052,11 @@ class Steps:
         both = f"{request} {self.heard}"
         if not done:  # a new request
             self.full, self.pending = fullscreen_said(both), None
-            if (media := media_said(request) or media_said(self.heard)) is not None:
+            media = media_said(request) or media_said(self.heard, heard=True)
+            if media == "play":  # a video watched, then paused, started again; one not yet started
+                m = self.b.media()  # may need its own Play button pressed (iPlayer's): the model's
+                media = "resume" if m.get("found") and m.get("seconds", 0) > 0 else None
+            if media is not None:
                 self.say(f"  [said] {media}")
                 self.command(media)
                 done.append(media.replace("_", " "))

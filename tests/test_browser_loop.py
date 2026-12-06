@@ -198,7 +198,7 @@ def test_a_form_field_is_filled_not_submitted():
 
 def test_buttons_that_spend_or_submit_are_never_offered():
     b, lm = FakeBrowser(PAGES), ScriptedLm("DONE")
-    b.at = SHOW
+    b.at, b.seconds = SHOW, 0  # a video not yet started: "play it" is the model's
     bs.Steps(b, lm, None, say=lambda *_: None).do("play it")
     assert "Buy the box set" not in lm.asked[0] and "Submit" not in lm.asked[0] and "Play" in lm.asked[0]
 
