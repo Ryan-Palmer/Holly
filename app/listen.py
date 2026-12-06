@@ -36,8 +36,7 @@ from .announce import Announcement
 from .config import ListenConfig
 from .console import DIM, RESET, YELLOW, stamp
 from .mic import Mic
-from .speak import Holly, TurnTimes
-from .yours import FORGET_HELP, RESET_HELP
+from .speak import Holly, TurnTimes, arguments, options
 from .stt import Transcriber
 from .turn import TurnModel, verdict
 from .vad import SAMPLE_RATE, TurnDetector
@@ -524,28 +523,16 @@ class ListeningHolly(Holly):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Talk to Holly out loud")
-    parser.add_argument("--model", help="LM Studio chat model key (default: holly.toml)")
-    parser.add_argument("--face", action=argparse.BooleanOptionalAction, help="show Holly's face (default: holly.toml)")
-    parser.add_argument("--full-screen", action=argparse.BooleanOptionalAction,
-                        help="open his face full screen, the face on too (default: holly.toml)")
-    parser.add_argument("--monitor", action=argparse.BooleanOptionalAction,
-                        help="start the monitor page with him (default: holly.toml)")
-    parser.add_argument("--search", action=argparse.BooleanOptionalAction,
-                        help="let Holly search the web (default: holly.toml)")
+    parser = arguments("Talk to Holly out loud")
     parser.add_argument("--wake", action=argparse.BooleanOptionalAction,
                         help="answer only when you say his name (default: on, unless wake_words is empty)")
     parser.add_argument("--mic", metavar="NAME",
                         help="the microphone, by name or part of it (default: holly.toml's input_device, else "
                              "Windows' default); \"Steam Streaming\" for a phone over Steam Link")
-    parser.add_argument("--forget", action="store_true", help=FORGET_HELP)
-    parser.add_argument("--reset", action="store_true", help=RESET_HELP)
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
-        asyncio.run(ListeningHolly(args.model, args.face, args.search, args.forget, args.reset,
-                                   wake=args.wake, mic=args.mic, full_screen=args.full_screen,
-                                   monitor=args.monitor).run())
+        asyncio.run(ListeningHolly(**options(args), wake=args.wake, mic=args.mic).run())
     except KeyboardInterrupt:
         pass
 

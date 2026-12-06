@@ -76,3 +76,32 @@ def test_without_a_cut_out_hat_the_drawn_one(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "make", lambda image, out: called.append(out) or out)
     mod.christmas(tmp_path / "still.png", tmp_path / "out.jpg")
     assert called == [tmp_path / "out.jpg"]
+
+
+def started_with(monkeypatch, module, cls_name, argv):
+    """What `module`'s main() would start Holly with, from the command line `argv`."""
+    import sys
+
+    seen = {}
+
+    class Fake:
+        def __init__(self, *args, **kwargs):
+            seen.update(kwargs)
+
+        async def run(self):
+            return None
+
+    monkeypatch.setattr(module, cls_name, Fake)
+    monkeypatch.setattr(sys, "argv", ["holly", *argv])
+    module.main()
+    return seen
+
+
+def test_both_ways_of_starting_him_take_christmas(monkeypatch):
+    # app.listen had its own list of options and rejected --christmas: he wouldn't start (6 December).
+    from app import listen, speak
+
+    assert started_with(monkeypatch, speak, "Holly", ["--christmas"])["christmas"] is True
+    got = started_with(monkeypatch, listen, "ListeningHolly", ["--christmas", "--no-wake"])
+    assert got["christmas"] is True and got["wake"] is False
+    assert started_with(monkeypatch, listen, "ListeningHolly", [])["christmas"] is None  # holly.toml's

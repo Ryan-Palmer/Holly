@@ -898,8 +898,10 @@ def next_filler(n: int, left: list[int], last: int | None) -> int:
     return left.pop()
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Talk to Holly; he answers out loud")
+def arguments(description: str) -> argparse.ArgumentParser:
+    """The options every way of starting him takes (here and app/listen.py): one list, so a new
+    one can't be missed in either (--christmas was, in listen, which then wouldn't start)."""
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--model", help="LM Studio chat model key (default: holly.toml)")
     parser.add_argument("--face", action=argparse.BooleanOptionalAction, help="show Holly's face (default: holly.toml)")
     parser.add_argument("--full-screen", action=argparse.BooleanOptionalAction,
@@ -912,13 +914,21 @@ def main() -> None:
                         help="let Holly search the web (default: holly.toml)")
     parser.add_argument("--forget", action="store_true", help=yours.FORGET_HELP)
     parser.add_argument("--reset", action="store_true", help=yours.RESET_HELP)
-    args = parser.parse_args()
+    return parser
+
+
+def options(args: argparse.Namespace) -> dict:
+    """What `arguments` read, as Holly's keyword arguments."""
+    return dict(model=args.model, face=args.face, search=args.search, forget=args.forget, reset=args.reset,
+                full_screen=args.full_screen, monitor=args.monitor, christmas=args.christmas)
+
+
+def main() -> None:
+    args = arguments("Talk to Holly; he answers out loud").parse_args()
     # The Windows console defaults to cp1252, which can't print emoji.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
-        asyncio.run(Holly(args.model, args.face, args.search, args.forget, args.reset,
-                          full_screen=args.full_screen, monitor=args.monitor,
-                          christmas=args.christmas).run())
+        asyncio.run(Holly(**options(args)).run())
     except KeyboardInterrupt:
         pass
 
