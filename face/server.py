@@ -42,7 +42,7 @@ from scipy.signal import firwin, lfilter, lfilter_zi, resample_poly
 FACE = Path(__file__).resolve().parent
 sys.path.insert(0, str(DITTO := FACE / "ditto-src"))
 sys.path.insert(1, str(FACE.parent))  # for app.louder (numpy only)
-from app.louder import louder  # noqa: E402
+from app.louder import Limiter  # noqa: E402
 CHECKPOINTS = FACE / "checkpoints"
 
 SR = 48000  # the timeline's playback rate
@@ -158,7 +158,7 @@ class Timeline:
 
     def __init__(self, sdk, lead, send, idle_head=0.2, sleep_after=10.0):
         self.sdk = sdk
-        self.gain_db = 0.0  # on his voice at the speakers (--gain)
+        self.limiter = None  # his voice raised at the speakers (--gain): a Limiter, or None
         # Asleep: Ditto is skipped and the window holds its last frame. Ditto numbers its
         # frames (and looks up their controls) by its own count, which falls behind the
         # timeline while it sleeps; chunk_offset[c] is how far, for each chunk sent.
@@ -372,6 +372,8 @@ class Timeline:
     def callback(self, outdata, frames, time_info, status):
         out = outdata[:, 0]
         dac = time.perf_counter() + max(time_info.outputBufferDacTime - time_info.currentTime, 0.0)
+        if self.limiter:
+            dac += self.limiter.delay_s  # it holds his voice back that long
         with self.lock:
             start = self.played
             filled = 0
@@ -384,9 +386,9 @@ class Timeline:
                 if self.block_pos >= BLOCK:
                     self.blocks.popleft()
                     self.block_pos = 0
-            if filled and self.gain_db:  # at the speakers only: Ditto hears his voice as made
-                out[:filled] = louder(out[:filled], self.gain_db)
             out[filled:] = 0
+            if self.limiter:  # at the speakers only: Ditto hears his voice as made. Every block,
+                out[:] = self.limiter(out)  # silence too, so a sentence's last ms come out
             self.played += filled
             self.clock = (start, dac)
             end = self.played
@@ -684,7 +686,7 @@ def main():
     link = Link(args.port, lambda: timeline)
     link.on_ready = up
     timeline = Timeline(sdk, args.lead, link.send, args.idle_head, args.sleep_after)
-    timeline.gain_db = args.gain
+    timeline.limiter = Limiter(args.gain, SR) if args.gain else None
     frames.chunk_offset = timeline.chunk_offset  # before the feeder sends Ditto anything
 
     sys.path.insert(0, str(FACE.parent))

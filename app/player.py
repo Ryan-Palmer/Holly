@@ -10,7 +10,7 @@ import time
 import numpy as np
 import sounddevice as sd
 
-from .louder import louder
+from .louder import Limiter
 
 # -40 dBFS: well above the silence a voice pads with, well below speech.
 VOICE_LEVEL = 0.01
@@ -54,6 +54,7 @@ class Player:
     def __init__(self, sample_rate: int, blocksize: int, host_api: str = "", device: str = "",
                  gain_db: float = 0.0):
         self.gain_db = gain_db  # at the speakers (app/louder.py)
+        self.limiter = Limiter(gain_db, sample_rate) if gain_db else None
         self._chunks: collections.deque[np.ndarray] = collections.deque()
         self._pos = 0
         self._lock = threading.Lock()
@@ -156,20 +157,22 @@ class Player:
                 if self._pos >= len(chunk):
                     self._chunks.popleft()
                     self._pos = 0
-            if filled and self.gain_db:
-                out[:filled] = louder(out[:filled], self.gain_db)
+            out[filled:] = 0
+            loud = np.flatnonzero(np.abs(out[:filled]) > VOICE_LEVEL)  # as made, before the limiter
+            if self.limiter:  # every block, silence too, so a sentence's last ms come out
+                out[:] = self.limiter(out)
             if filled < frames and self.first_played is not None and not self._ending and not self._gap:
                 self.underruns += 1
             # When this block will actually leave the speakers.
             dac = time.perf_counter() + max(time_info.outputBufferDacTime - time_info.currentTime, 0.0)
+            if self.limiter:
+                dac += self.limiter.delay_s  # it holds his voice back that long
             if filled and (self.first_played is None or self.first_voice is None):
                 if self.first_played is None:
                     self.first_played = dac
-                loud = np.flatnonzero(np.abs(out[:filled]) > VOICE_LEVEL)
                 if loud.size:
                     self.first_voice = dac + loud[0] / self.stream.samplerate
             if self._ending and not self._chunks:
                 self.last_played = dac + filled / self.stream.samplerate
                 self._ending = False
                 self._signal_done()
-        out[filled:] = 0
