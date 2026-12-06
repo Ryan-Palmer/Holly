@@ -412,6 +412,44 @@ CHECKED = dict(PAGES, **{
 })
 
 
+class Hung(FakeBrowser):
+    """A page that's hung: nothing on it answers, until a new tab is opened."""
+
+    def __init__(self, pages):
+        super().__init__(pages)
+        self.hung = True
+
+    def read(self):
+        if self.hung:
+            from app.browser_link import Refused
+            raise Refused("read", "the page isn't answering (it may have hung)")
+        return super().read()
+
+    def command(self, name, url=""):
+        super().command(name, url)
+        if name == "new_tab":
+            self.hung, self.at = False, url or "about:blank"
+
+
+def test_a_hung_page_is_opened_again_in_a_new_tab_and_the_steps_go_on():
+    # A YouTube page hung, and "go to YouTube", "open a new tab with YouTube" all timed out, each
+    # reading the hung page first (6 December).
+    t, b = tool("OPEN https://tv.example/", "DONE", at=SHOW, )
+    t.backend = t.steps.b = Hung(b.pages)
+    t.steps.b.at = SHOW
+    assert t.handle("go to the TV site").startswith("Done: on")
+    assert ("command", "new_tab", SHOW) in t.steps.b.log and t.steps.b.at == "https://tv.example/"
+
+
+def test_a_page_still_hung_in_its_new_tab_is_said():
+    t, b = tool("DONE", at=SHOW)
+    h = t.backend = t.steps.b = Hung(b.pages)
+    h.at = SHOW
+    h.command = lambda name, url="": h.log.append(("command", name, url))  # the new tab hangs too
+    out = t.handle("go to the TV site")
+    assert out.startswith("It didn't work: the page isn't answering") and len(h.log) == 1
+
+
 class Stuck(FakeBrowser):
     """Takes every action, and nothing on the page changes: a click that went nowhere, a pause
     that didn't pause."""

@@ -49,6 +49,7 @@ const chrome = {
   windows: {get: async () => ({focused: scenario !== 'behind'}),
             update: async (id, how) => { if (how.focused) calls.push('focused'); }},
   scripting: {executeScript: async ({files, args}) => {
+    if (scenario === 'hung') return new Promise(() => {});  // a page that never answers
     if (files) return [];
     const [name, a] = args;
     try { return [{result: {ok: true, value: await page[name](...a)}}]; }
@@ -70,7 +71,7 @@ const dir = require('path').dirname(process.argv[2]);
 const filterJson = JSON.parse(fs.readFileSync(dir + '/filter.json', 'utf8'));
 const ctx = vm.createContext({chrome, WebSocket: class { constructor() { this.readyState = 0; } close() {} },
   importScripts: noop, console, fetch: async () => ({json: async () => filterJson}),
-  setTimeout: (f, ms) => realTimeout(f, Math.min(ms, 50)), setInterval: noop, clearInterval: noop,
+  setTimeout: (f, ms) => realTimeout(f, Math.min(ms, 50)), clearTimeout, setInterval: noop, clearInterval: noop,
   URL, JSON, Promise, Error, String, Math, Date, Object, Array, RegExp, Boolean});
 vm.runInContext(fs.readFileSync(dir + '/filter.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), ctx);
@@ -92,6 +93,8 @@ const OPS = vm.runInContext('OPS', ctx);
     tab.groupId = 3;
     out.tabs = await OPS.tabs();
     await OPS.switchTab({index: 2});
+  } else if (scenario === 'hung') {
+    try { await OPS.read(); } catch (e) { out.error = String(e.message || e); }
   } else if (scenario === 'audible') {
     out.media = await OPS.media();
   } else {
@@ -191,3 +194,10 @@ def test_his_tabs_in_order_and_going_to_one(tmp_path):
     assert [t["title"] for t in got["tabs"]] == ["News", "Mail", "Time Team"]
     assert [t["active"] for t in got["tabs"]] == [True, False, False]
     assert "active 9" in got["calls"] and "focused" in got["calls"]
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_a_hung_page_is_said_to_be_one_not_waited_on(tmp_path):
+    """A YouTube page hung, and every request after waited Holly's whole 20 s on it (6 December). A
+    page that doesn't answer a script in time is said to have hung, so the steps can open it afresh."""
+    assert "isn't answering" in run(tmp_path, "hung")["error"]

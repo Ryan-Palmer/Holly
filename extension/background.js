@@ -11,6 +11,10 @@ const LINK = 'ws://127.0.0.1:8766';
 const PING_MS = 20000;          // keeps Chrome's background worker awake while connected
 const LOAD_TIMEOUT_MS = 15000;  // for a page to load
 const SETTLE_MS = 800;          // after it's loaded, for scripts to draw it
+// A page that doesn't answer a script in this long has hung: said so, at once. Unbounded, a hung
+// YouTube page held every request for Holly's full 20 s, and each one after (6 December).
+const PAGE_TIMEOUT_MS = 8000;
+const HUNG = "the page isn't answering (it may have hung)";
 const SEARCH_MOVE_MS = 5000;    // after a search box's Enter, for the address to change (movedOn)
 const LINK_MOVE_MS = 3000;      // after a link's click: one that stays on the page costs this
 const SHOT_MAX_WIDTH = 1600;    // pixels sent to Holly: wider windows are cropped, then scaled
@@ -233,10 +237,17 @@ async function movedOn(tabId, before, ms) {
   await loaded(tabId);
 }
 
+// A script run in his tab, given PAGE_TIMEOUT_MS to answer.
+function inTime(promise) {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error(HUNG)), PAGE_TIMEOUT_MS); })])
+    .finally(() => clearTimeout(timer));
+}
+
 // page.js's functions, run in his tab.
 async function inPage(tabId, name, args = []) {
-  await chrome.scripting.executeScript({target: {tabId}, files: ['page.js']});
-  const [r] = await chrome.scripting.executeScript({
+  await inTime(chrome.scripting.executeScript({target: {tabId}, files: ['page.js']}));
+  const [r] = await inTime(chrome.scripting.executeScript({
     target: {tabId},
     func: async (name, args) => {
       try {
@@ -246,7 +257,7 @@ async function inPage(tabId, name, args = []) {
       }
     },
     args: [name, args],
-  });
+  }));
   if (!r?.result?.ok) throw new Error(r?.result?.error || "couldn't run on that page");
   return r.result.value;
 }
@@ -505,8 +516,8 @@ const OPS = {
     }
     const tab = await needTab();
     await inPage(tab.id, 'media');
-    const [{result} = {}] = await chrome.scripting.executeScript(
-      {target: {tabId: tab.id}, world: 'MAIN', func: playerVolume, args: [which, level ?? null]});
+    const [{result} = {}] = await inTime(chrome.scripting.executeScript(
+      {target: {tabId: tab.id}, world: 'MAIN', func: playerVolume, args: [which, level ?? null]}));
     return result ?? inPage(tab.id, 'volume', [which, level ?? null]);
   },
 

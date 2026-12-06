@@ -336,6 +336,10 @@ MEDIA_SAID = re.compile(r"^\W*(?:(?:can|could|would) you\s+)?(?:please\s+)?"
 # called done, the play left undone (5 December). After a media command it goes on to the next step,
 # where the model does the rest or says DONE.
 TAB_DONE = "went to his tab"  # a tab gone to, in what's done: not counted towards the limit
+# The extension's word for a page that doesn't answer (background.js HUNG), and what's done about it:
+# the page opened again in a new tab, which gets a page process of its own (not counted either).
+PAGE_HUNG = "isn't answering"
+REOPENED = "the page had hung, so it was opened again in a new tab"
 MORE_ASKED = re.compile(r"\b(?:and|then|after that|also)\b", re.I)
 
 
@@ -806,6 +810,8 @@ class Steps:
             return f"{NOT_DONE} {e.reason.rstrip('.')}."
         except Exception as e:  # the browser's refusal or failure, told as it is
             reason = getattr(e, "reason", None) or str(e) or type(e).__name__
+            if isinstance(e, TimeoutError) and reason == "TimeoutError":  # he said "Timeout." (6 December)
+                reason = "the browser didn't answer in time"
             return f"I couldn't: {reason.rstrip('.')}."
 
     # Each action is checked on the page before it's reported done: a click on a link moved the
@@ -1070,7 +1076,20 @@ class Steps:
                 self.say("  [said] BROWSER close_tab")
                 return self.close_tab(request, done)
         for _ in range(max_actions + 4):  # a scroll or two, or a tab gone to, doesn't count towards the limit
-            items = self.read()
+            try:
+                items = self.read()
+            except Exception as e:
+                # A page that's hung: opened again in a new tab, once, and the steps go on there. Left as
+                # it was, every request after a YouTube page hung timed out, "go to YouTube" and "open a
+                # new tab" too, as each began by reading the hung page (6 December). The hung tab is left
+                # open: closing a tab is the crew's to say yes to.
+                if PAGE_HUNG not in str(getattr(e, "reason", None) or e) or REOPENED in done:
+                    raise
+                url = self.b.url()
+                self.say(f"  [page hung: opening it again in a new tab] {url[:80]}")
+                self.b.command("new_tab", url if re.match(r"https?://", url) else "")
+                done.append(REOPENED)
+                continue
             tabs = self.tabs()
             c = choose(self.lm, self.model, request, done, self.b.title(), self.b.url(), items, self.mode,
                        look=self.look, shot=lambda: self.b.screenshot(mark_pairs(items)), heard=self.heard,
@@ -1187,7 +1206,7 @@ class Steps:
                     done.append(f"typed '{a.text}' into {el['kind']} '{el['name'][:40]}'")
                     if el["kind"] == "text box":  # what a Comment button would post: quoted when he asks
                         self.typed = {"url": self.b.url(), "text": a.text, "box": el["name"]}
-            if sum(not d.startswith(("scrolled", TAB_DONE, "tried tab")) for d in done[before:]) >= max_actions:  # this go's, not the last's
+            if sum(not d.startswith(("scrolled", TAB_DONE, "tried tab", REOPENED)) for d in done[before:]) >= max_actions:  # this go's, not the last's
                 return f"That's {max_actions} steps in. Want me to carry on?"
         return "That's taking a lot of steps. Want me to carry on?"
 

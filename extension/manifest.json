@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Holly",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Lets Holly, your local voice assistant, work a browser tab for you: only his own tab, only through Holly on this PC.",
   "permissions": ["tabs", "tabGroups", "scripting", "storage", "alarms", "debugger"],
   "host_permissions": ["<all_urls>"],
