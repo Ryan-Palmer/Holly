@@ -53,7 +53,8 @@ def start_server(cfg: FaceConfig, host_api: str, device: str, awake_s: float = 1
          "--idle-head", str(cfg.idle_head), "--sleep-after", str(awake_s),
          "--host-api", host_api, "--device", device, "--parent", str(os.getpid()), "--gain", str(gain_db)] + (["--crt"] if cfg.crt else [])
         + (["--case", str(ROOT / cfg.case)] if cfg.crt and cfg.case else [])
-        + (["--full-screen"] if cfg.full_screen else []),
+        + (["--full-screen"] if cfg.full_screen else [])
+        + (["--christmas"] if cfg.christmas else []),
         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
     )
 

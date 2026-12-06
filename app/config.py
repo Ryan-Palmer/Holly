@@ -163,6 +163,7 @@ class FaceConfig:
     crt: bool = False  # an old monitor's look: a curved screen, scanlines, a rolling bar
     case: str = ""  # with crt: a picture of the monitor, its screen opening see-through; "" for a plain bezel
     full_screen: bool = False  # open the window full screen (F11 or Escape leaves it)
+    christmas: bool = False  # a Christmas hat on him (face/make_hat.py) and snow on the screen
 
 
 @dataclass(frozen=True)

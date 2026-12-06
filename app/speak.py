@@ -139,10 +139,11 @@ class Holly:
 
     def __init__(self, model: str | None, face: bool | None = None, search: bool | None = None,
                  forget: bool = False, reset: bool = False, cfg=None, full_screen: bool | None = None,
-                 monitor: bool | None = None):
+                 monitor: bool | None = None, christmas: bool | None = None):
         """`cfg`, if given, instead of holly.toml's (app/scenarios.py: his memory elsewhere).
         `full_screen`: his face's window opens full screen; True turns the face on too.
-        `monitor`: start the monitor page with him (default: holly.toml's [monitor])."""
+        `monitor`: start the monitor page with him (default: holly.toml's [monitor]).
+        `christmas`: a Christmas hat on his face and snow on the screen; True turns the face on too."""
         cfg = cfg or load_config()
         # The model's own settings and quirks ([models."key"] in holly.toml).
         cfg = dataclasses.replace(cfg, llm=cfg.llm.for_model(model))
@@ -153,6 +154,9 @@ class Holly:
         if full_screen is not None:
             cfg = dataclasses.replace(cfg, face=dataclasses.replace(
                 cfg.face, full_screen=full_screen, enabled=cfg.face.enabled or full_screen))
+        if christmas is not None:
+            cfg = dataclasses.replace(cfg, face=dataclasses.replace(
+                cfg.face, christmas=christmas, enabled=cfg.face.enabled or christmas))
         if search is not None:
             cfg = dataclasses.replace(cfg, search=dataclasses.replace(cfg.search, enabled=search))
         if not torch.cuda.is_available():
@@ -902,6 +906,8 @@ def main() -> None:
                         help="open his face full screen, the face on too (default: holly.toml)")
     parser.add_argument("--monitor", action=argparse.BooleanOptionalAction,
                         help="start the monitor page with him (default: holly.toml)")
+    parser.add_argument("--christmas", action=argparse.BooleanOptionalAction,
+                        help="a Christmas hat on him and snow on his screen, the face on too (default: holly.toml)")
     parser.add_argument("--search", action=argparse.BooleanOptionalAction,
                         help="let Holly search the web (default: holly.toml)")
     parser.add_argument("--forget", action="store_true", help=yours.FORGET_HELP)
@@ -911,7 +917,8 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         asyncio.run(Holly(args.model, args.face, args.search, args.forget, args.reset,
-                          full_screen=args.full_screen, monitor=args.monitor).run())
+                          full_screen=args.full_screen, monitor=args.monitor,
+                          christmas=args.christmas).run())
     except KeyboardInterrupt:
         pass
 

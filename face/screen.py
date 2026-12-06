@@ -11,6 +11,8 @@ with `crt`, on an old monitor. One fragment shader draws it all, per pixel, on t
   bar rolling down every few seconds, bending the picture as it passes;
 - colour fringing: red and blue a little apart towards the sides, as a tube's three beams
   drift out of line at the edges;
+- with `snow` (Christmas), light snow falling on the picture, three layers deep, behind the
+  scanlines as if it were filmed;
 - now and then, static, as if the ship had passed through a charged patch of space: snow
   that eases in, peaks and eases out over a few seconds, the lines tearing sideways and the
   colours parting further while it lasts (`Static`).
@@ -126,6 +128,8 @@ uniform sampler2D case_image;
 uniform vec4 hole;       // its screen opening, x y w h, of the picture
 uniform vec3 led;        // its power light: x, y of the picture, radius of its height (z 0: none)
 uniform float led_gain;  // the light's brightness now (Hum)
+uniform int snow;        // Christmas: snow falling on the picture
+uniform float snow_time; // its seconds, for the flakes' fall
 out vec4 color;
 
 float box_dist(vec2 p, vec2 half_size, float r) {  // < 0 inside a rounded box, in its units
@@ -142,6 +146,27 @@ vec3 split(vec2 uv, float lod, float dx) {  // red and blue `dx` apart, either s
 
 float hash(vec2 v) { return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
 
+float flakes(vec2 q, float t) {  // light snow at q (the picture, 0 to 1 down, its width over its height across)
+    float lit = 0.0;
+    for (int i = 0; i < 3; i++) {  // far to near: smaller, slower, fainter, then larger and faster
+        float fi = float(i);
+        float cells = 16.0 - fi * 4.0;                 // across the height
+        float fall = 0.035 + fi * 0.025;               // of the height a second
+        vec2 g = q * cells;
+        g.y -= t * fall * cells;
+        g.x += sin(t * 0.4 + g.y * 0.6 + fi * 2.1) * 0.35;  // drifting from side to side
+        vec2 cell = floor(g), f = fract(g);
+        float k = hash(cell + fi * 31.7);
+        if (k > 0.30) continue;                        // most cells empty: light snow
+        vec2 c = vec2(hash(cell + 3.1 + fi), hash(cell + 7.7 + fi)) * 0.6 + 0.2;
+        c.x += 0.12 * sin(t * (0.9 + k * 2.0) + k * 40.0);  // each flake's own flutter
+        float r = (0.035 + 0.03 * fi) * (0.7 + k);
+        float d = length(f - c);
+        lit += smoothstep(r, r * 0.25, d) * (0.45 + 0.25 * fi);
+    }
+    return min(lit, 1.0);
+}
+
 vec3 beam(float dist, vec3 c) {  // a scanline's light at `dist` lines from its centre
     vec3 width = 0.30 + 0.32 * sqrt(c);  // brighter, wider
     return exp(-dist * dist / (width * width) * 1.3);
@@ -152,7 +177,9 @@ void main() {
     if (crt == 0) {
         vec2 uv = (p - tv.xy) / tv.zw;
         bool inside = all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
-        color = vec4(inside ? at(uv, 0.0) : vec3(0.0), 1.0);
+        vec3 col = inside ? at(uv, 0.0) : vec3(0.0);
+        if (snow == 1 && inside) col = mix(col, vec3(0.95, 0.97, 1.0), flakes(uv * vec2(tv.z / tv.w, 1.0), snow_time));
+        color = vec4(col, 1.0);
         return;
     }
     float m = bezel * tv.w;
@@ -197,6 +224,10 @@ void main() {
         snow = pow(snow, 3.0) * (0.6 + 0.4 * beam(f, vec3(snow)).r);
         float flick = 1.0 - 0.25 * static_level * hash(vec2(tick, 7.0));
         pic = pic * (1.0 - 0.55 * static_level) * flick + vec3(0.95, 1.0, 1.0) * snow * static_level * 1.1;
+    }
+    if (snow == 1) {  // on the picture: under the scanlines, the mask and the glass
+        float sn = flakes(uv * vec2(glass.z / glass.w, 1.0), snow_time);
+        pic = mix(pic, vec3(0.95, 0.97, 1.0) * (0.75 + 0.35 * beam(f, vec3(sn)).r), sn);
     }
     int k = int(mod(gl_FragCoord.x, 3.0));
     // Phosphors are tiny beside a screen: on a small window, a pixel each, they read as a
@@ -252,13 +283,13 @@ class Screen:
                  aspect: float = 4 / 3, curve: float = 0.07, lines: float = 360, mask: float = 0.22,
                  halation: float = 0.12, vignette: float = 0.5, lift: float = 0.045, bezel: float = 0.065,
                  every_s: float = 12.0, bend: float = 0.006, fringe: float = 0.0012,
-                 static: Static | None = None):
+                 static: Static | None = None, snow: bool = False):
         """With `crt`: `case`, a picture of the monitor (h, w, 4 RGBA), its screen opening
         transparent, laid over the glass; without one, a plain bezel, the set `aspect` wide
         (4:3: the middle of Ditto's 16:9)."""
         import moderngl
 
-        self.ctx, self.frame_size, self.crt, self.every_s = ctx, frame_size, crt, every_s
+        self.ctx, self.frame_size, self.crt, self.every_s, self.snow = ctx, frame_size, crt, every_s, snow
         self.lines, self.bezel, self.hole = lines, bezel, None
         self.static = static if static is not None else Static()
         self.hum, self.led = Hum(), None
@@ -271,7 +302,8 @@ class Screen:
         self.texture.build_mipmaps()
         settings = dict(crt=int(crt), curve=curve, lines=lines, mask=mask, halation=halation,
                         vignette=vignette, lift=lift, bezel=bezel, bend=bend, fringe=fringe,
-                        frame_aspect=frame_size[0] / frame_size[1], has_case=int(case is not None), corner=0.16)
+                        frame_aspect=frame_size[0] / frame_size[1], has_case=int(case is not None), corner=0.16,
+                        snow=int(snow))
         if case is not None:
             # The case's opening gives the glass its shape: drawn a little flatter and squarer
             # than any monitor's, the glass fills it, and the plastic covers what's spare.
@@ -295,9 +327,9 @@ class Screen:
             self.texture.build_mipmaps()  # for the glow and the beam's softness
 
     def rolling(self, now: float) -> bool:
-        """Is the bar on its way down, or static on the screen? Then it's worth drawing
+        """Is the bar on its way down, static on the screen, or snow falling? Then it's worth drawing
         smoothly, frame or no frame."""
-        return self.crt and (now % self.every_s < ROLL_S or self.static.level(now) > 0)
+        return self.snow or (self.crt and (now % self.every_s < ROLL_S or self.static.level(now) > 0))
 
     def scanline_rows(self, size: tuple[int, int]) -> float:
         """How many of the frame's rows one scanline spans, in a window `size` (w, h): as the shader
@@ -325,6 +357,8 @@ class Screen:
             if self.led is not None:
                 self.program["led_gain"].value = self.hum.level(now)
             self.program["seconds"].value = now % 1000.0  # small, for the shader's float hash
+        if self.snow:
+            self.program["snow_time"].value = now % 3600.0  # small, for the shader's float hash
         self.texture.use(0)
         if self.crt and hasattr(self, "case"):
             self.case.use(1)

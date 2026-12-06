@@ -652,11 +652,21 @@ def main():
     p.add_argument("--crt", action="store_true", help="an old monitor's look (face/screen.py)")
     p.add_argument("--case", default="", help="with --crt: a picture of the monitor, its screen opening see-through")
     p.add_argument("--full-screen", action="store_true", help="open full screen (F11 or Escape leaves it)")
+    p.add_argument("--christmas", action="store_true",
+                   help="a Christmas hat on him (face/make_hat.py, drawn once) and snow on the screen")
     args = p.parse_args()
     if args.parent:
         # First, before Ditto's minute of warm-up: Holly can crash during his own.
         threading.Thread(target=exit_with, args=(args.parent,), daemon=True, name="parent").start()
 
+    if args.christmas:  # Ditto animates the still: the hat on it moves with his head
+        from make_hat import HAT, christmas
+        hatted = Path(args.image).with_name(Path(args.image).stem + "_christmas.jpg")
+        newest = max(Path(args.image).stat().st_mtime, HAT.stat().st_mtime if HAT.exists() else 0)
+        if not hatted.exists() or hatted.stat().st_mtime < newest:
+            log("Drawing his Christmas hat (once, ~10 s)...")
+            christmas(Path(args.image), hatted)
+        args.image = str(hatted)
     sdk, setup = build_ditto(Path(args.image).resolve(), args.height or None, args.overlap)
     frames = Frames()
     setup(frames)
@@ -736,7 +746,7 @@ def main():
                 case = None
         else:  # it's yours, kept out of git: a fresh copy has the plain bezel
             log(f"No monitor picture at {args.case}: a plain bezel instead")
-    screen = Screen(moderngl.create_context(), (fw, fh), crt=args.crt, case=case)
+    screen = Screen(moderngl.create_context(), (fw, fh), crt=args.crt, case=case, snow=args.christmas)
     winmm = ctypes.windll.winmm if sys.platform == "win32" else None
     if winmm:
         winmm.timeBeginPeriod(1)  # 1 ms sleeps, not Windows' default 15.6 ms ticks
