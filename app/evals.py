@@ -916,6 +916,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="one part only")
     parser.add_argument("--session", action="store_true", help="the persona prompts as one conversation")
     parser.add_argument("--no-judge", action="store_true", help="skip the judge's scores")
+    parser.add_argument("--with-holly-up", action="store_true",
+                        help="run while Holly's up: he shares the GPU and LM Studio, so it's slower, "
+                             "and its times aren't comparable (scores are)")
     parser.add_argument("--raw", action="store_true",
                         help="his reply nets count what they would do, and do nothing: the model as it is")
     parser.add_argument("--label", default="", help="a name for the scorecard, to compare runs")
@@ -958,8 +961,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     from .scenarios import holly_running  # the same check as the tests'
 
-    if running := holly_running():
-        print(f"Holly is running ({running[0][:80]}): close him first.")
+    if (running := holly_running()) and not args.with_holly_up:
+        print(f"Holly is running ({running[0][:80]}): close him first, or --with-holly-up.")
         return 1
     args.runs = args.runs or load_config().evals.scenario_runs
     if args.only == "sim" and not load_config().evals.sim_user_model:

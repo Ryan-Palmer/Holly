@@ -250,6 +250,8 @@ def main() -> None:
     p.add_argument("--match", help="count the replies matching this regular expression")
     p.add_argument("--model", help="another model as Holly's brain")
     p.add_argument("--live", action="store_true", help="ask the side checks and his tools afresh")
+    p.add_argument("--with-holly-up", action="store_true",
+                   help="replay while Holly's up: slower, sharing the GPU and LM Studio with him")
     p.add_argument("--check", nargs="+", type=Path, metavar="LOG",
                    help="replay every turn in these logs (files or folders) with the model's replies as they "
                         "were, and say which requests aren't the ones he was sent: no model needed")
@@ -277,8 +279,8 @@ def main() -> None:
         return
     from .scenarios import holly_running
 
-    if running := holly_running():
-        sys.exit(f"Holly is running ({running[0][:80]}): close him first")
+    if (running := holly_running()) and not args.with_holly_up:
+        sys.exit(f"Holly is running ({running[0][:80]}): close him first, or --with-holly-up")
     asyncio.run(replay(events, turn, args.runs, args.say, args.match, args.model, args.live))
 
 
