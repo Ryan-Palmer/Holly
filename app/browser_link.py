@@ -277,7 +277,7 @@ class ExtensionBackend:
 
     COMMANDS = {"fullscreen": "fullscreen", "exit_fullscreen": "exitFullscreen", "pause": "pause",
                 "resume": "resume", "back": "back", "new_tab": "newTab", "close_tab": "closeTab",
-                "close_all_tabs": "closeAllTabs"}
+                "close_all_tabs": "closeAllTabs", "expand_small": "expandSmall"}
 
     def command(self, name: str, url: str = "") -> None:
         if name == "seek":  # `url` carries the seconds, back negative
@@ -289,7 +289,7 @@ class ExtensionBackend:
         if name == "volume_set":  # `url` carries the level, 0 to 100
             self.link.ask("volume", which="set", level=int(url))
             return
-        self.link.ask(self.COMMANDS[name], **({"url": url} if url else {}))
+        return self.link.ask(self.COMMANDS[name], **({"url": url} if url else {}))  # expand_small: what it pressed
 
     def screenshot(self, pairs: list[list]) -> bytes:
         """A JPEG of the page with these numbers drawn on, sent base64 (or as a data: URL)."""

@@ -474,6 +474,12 @@ const OPS = {
     await inPage(tab.id, 'exitFullscreen');
   },
 
+  // A mini player opened to its full size by its own button, before full screen (page.js).
+  async expandSmall() {
+    const tab = await needTab();
+    return inPage(tab.id, 'expandSmall');
+  },
+
   // The video's state; if the page won't show its video, Chrome's own word for it: the tab is
   // making sound. `seen`: the page did show one, paused. Chrome's sound icon stays a second or two
   // after a pause, so Holly's check on a pause goes by the page's own word when it has one: only when

@@ -259,7 +259,7 @@ class PlaywrightBackend:
     def show_media(self) -> None:
         self._page_call("holly.media(); holly.showMedia();")
 
-    def command(self, name: str, url: str = "") -> None:
+    def command(self, name: str, url: str = "") -> str | None:
         page = self.b.page
         if name == "fullscreen":  # as the extension does: a gesture lent through Chrome's debugger
             self._page_call("holly.media();")
@@ -276,6 +276,8 @@ class PlaywrightBackend:
             self._page_call(f"holly.media(); return holly.seek({int(url)});")
         elif name == "volume_set":  # `url` carries the level, 0 to 100
             self._page_call(f"holly.media(); return holly.volume('set', {int(url)});")
+        elif name == "expand_small":  # a mini player opened to its full size, by its own button
+            return self._page_call("return holly.expandSmall();")
         elif name in ("exit_fullscreen", "pause", "resume"):
             js = {"exit_fullscreen": "exitFullscreen", "pause": "pause", "resume": "resume"}[name]
             self._page_call(f"holly.media(); return await holly.{js}();")

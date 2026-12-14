@@ -293,8 +293,10 @@ BROWSER_COMMAND = re.compile(r"(EXIT ?FULL ?SCREEN|FULL ?SCREEN|PAUSE|RESUME|BAC
 PLAYS = re.compile(r"^(play|watch now|start watching|resume)\b", re.I)
 VIDEO_HREF = re.compile(r"youtube\.com/watch|youtu\.be/|/iplayer/episode/|/watch\?|/videos?/", re.I)
 WANTS_PLAY = re.compile(r"\b(play|watch|put on|stream|start)\b", re.I)
-SAYS_NOT_FULL = re.compile(r"\b(not|no|without|don't|dont|do not)\b.{0,30}full ?screen|\bin (a|the) window\b", re.I)
-SAYS_FULL = re.compile(r"full ?screen", re.I)
+SAYS_NOT_FULL = re.compile(r"\b(not|no|without|don't|dont|do not)\b.{0,30}(full ?screen|maximi[sz])|\bin (a|the) window\b", re.I)
+# "Maximise it" is full screen too: asked whether he should, after "press play in the mini player and
+# then maximise it" (14 December).
+SAYS_FULL = re.compile(r"full ?screen|\bmaximi[sz](e|ed|ing)\b", re.I)
 FULLSCREEN_ASK = "Shall I make it full screen?"
 
 # A request that's only a scroll, done as said, with no model: "scroll down a little bit more" ran
@@ -778,8 +780,8 @@ class Backend(Protocol):
 
     def show_media(self) -> None: ...  # scrolls it into view
 
-    def command(self, name: str, url: str = "") -> None: ...  # fullscreen, exit_fullscreen, pause, resume,
-    # back, new_tab, close_tab
+    def command(self, name: str, url: str = "") -> str | None: ...  # fullscreen, exit_fullscreen, pause, resume,
+    # back, new_tab, close_tab, expand_small (a mini player opened to its full size)
 
 
 class Steps:
@@ -890,6 +892,18 @@ class Steps:
         screen as it was, YouTube's mini player stayed small in the corner, and silent (2 December)."""
         if not self.b.media().get("small"):
             return
+        # The page's own look first, faded controls too: YouTube fades its mini player's out while it
+        # plays, read() leaves out what can't be seen, so Expand wasn't found, and full screen kept
+        # it small in the corner again (14 December). An extension not yet reloaded hasn't got it.
+        # What it pressed, or None for no such button: then not waited on (a wide window's ordinary
+        # player can count as small).
+        try:
+            if (pressed := self.b.command("expand_small")) and self.until(
+                    lambda: not self.b.media().get("small"), self.VERIFY_WAIT_S):
+                self.say(f"  [small player: expanded] {str(pressed)[:40]}")
+                return
+        except Exception as e:
+            self.say(f"  [small player: the page couldn't expand it] {getattr(e, 'reason', None) or e}")
         button = next((e for e in self.read() if e["kind"] == "button" and self.EXPAND.match(e["name"])), None)
         if button is None:
             return  # nothing to expand it with: full screen as it is

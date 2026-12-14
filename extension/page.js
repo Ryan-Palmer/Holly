@@ -296,6 +296,27 @@ globalThis.holly = (() => {
       return true;
     },
 
+    // A video shown small (a mini player in a corner) opened to its full size with the player's own
+    // button: what it's called and that it was pressed, or null if there's none. Found here, not in
+    // read(): YouTube fades its mini player's controls out while it plays, and read() leaves out
+    // what can't be seen, so Expand was never found and full screen kept it small (14 December).
+    expandSmall() {
+      const {video} = mainVideo();
+      if (!video || document.fullscreenElement) return null;
+      const v = video.getBoundingClientRect();
+      if (v.width >= window.innerWidth * 0.4) return null;
+      const near = r => r.left + r.width / 2 > v.left - 60 && r.left + r.width / 2 < v.right + 60
+        && r.top + r.height / 2 > v.top - 60 && r.top + r.height / 2 < v.bottom + 60;
+      const button = queryAll('button, [role=button]').find(el => {
+        const r = el.getBoundingClientRect();
+        return r.width >= 4 && r.height >= 4 && near(r)
+          && /^\s*(expand|maximi[sz]e|open (the )?(full )?(player|video))\b/i.test(nameOf(el));
+      });
+      if (!button) return null;
+      button.click();
+      return nameOf(button);
+    },
+
     // The main video's state, its holder marked data-holly-video: what full screen and scrolling
     // reach, from the page's own world too.
     media() {

@@ -1160,6 +1160,69 @@ def test_a_mini_player_is_expanded_before_full_screen():
     assert ("click", "Expand (i)") not in b2.log
 
 
+class Faded(FakeBrowser):
+    """YouTube's mini player, playing: its controls faded out, so read() doesn't list Expand, but the
+    page script's own expand finds it. `old`: an extension not reloaded, without that command."""
+    small, old = True, False
+
+    def media(self):
+        return dict(super().media(), small=self.small)
+
+    def command(self, name, url=""):
+        if name == "expand_small" and self.old:
+            raise RuntimeError("OPS[m.op] is not a function")
+        super().command(name, url)
+        if name == "expand_small":
+            self.small = False
+            return "Expand (i)"
+
+    def click(self, el):
+        super().click(el)
+        if el["name"].startswith("Expand"):
+            self.small = False
+        self.playing = self.playing or el["name"] == "Play (k)"
+
+
+def faded(old=False, at=SHOW, answers=()):
+    pages = dict(CHECKED, **{SHOW: [{"kind": "button", "name": "Play (k)"}, {"kind": "button", "name": "Close player"}]
+                             + ([{"kind": "button", "name": "Expand (i)"}] if old else [])})
+    b = Faded(pages)
+    b.at, b.old = at, old
+    t = bt.BrowserTool(b, ScriptedLm(*answers), None)
+    t.steps.say = lambda *_: None
+    t.steps.VERIFY_WAIT_S = t.steps.SETTLE_S = t.steps.HOLD_S = 0
+    return t, b
+
+
+def test_a_mini_player_with_its_controls_faded_is_expanded_by_the_page():
+    # Full screen kept YouTube's mini player small in the corner again: playing, its controls were
+    # faded out, read() left Expand out, and nothing was pressed (14 December).
+    t, b = faded()
+    assert t.handle("make it full screen").startswith("Done")
+    assert b.log.index(("command", "expand_small", "")) < b.log.index(("command", "fullscreen", "")) and not b.small
+
+
+def test_an_extension_without_the_page_expand_still_presses_expand():
+    t, b = faded(old=True)
+    assert t.handle("make it full screen").startswith("Done")
+    assert b.log.index(("click", "Expand (i)")) < b.log.index(("command", "fullscreen", "")) and not b.small
+
+
+def test_maximise_is_full_screen():
+    # "Could you press play in the mini player and then maximise it for me?": he pressed play, then
+    # asked whether they wanted it full screen (14 December).
+    from app import browser_steps as bs
+
+    said = "press play in the mini player and then maximise it"
+    assert bs.fullscreen_said(said) is True
+    assert bs.fullscreen_said("maximize the video") is True
+    assert bs.fullscreen_said("play it but don't maximise it") is False
+    t, b = faded(answers=("CLICK 1",))
+    out = t.handle(said)
+    assert out.startswith("It's playing, full screen."), out
+    assert ("click", "Play (k)") in b.log and ("command", "expand_small", "") in b.log and b.fullscreen
+
+
 def test_the_full_screen_question_says_nothing_is_done_yet():
     t, b = tool("CLICK 1", at=SHOW)
     asked = t.handle("play the quiz and expand it")
