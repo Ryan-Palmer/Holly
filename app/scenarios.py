@@ -395,6 +395,29 @@ def ahead(days: int) -> str:
     return (datetime.date.today() + datetime.timedelta(days=days)).strftime("%A")
 
 
+def to_christmas() -> int:
+    """Days from today to the next Christmas Day (today's, if it is today)."""
+    today = datetime.date.today()
+    xmas = datetime.date(today.year, 12, 25)
+    return ((xmas if xmas >= today else xmas.replace(year=today.year + 1)) - today).days
+
+
+def counted(n: int) -> tuple[str, ...]:
+    """`n` as he might say it: "13", "thirteen"."""
+    from .browser_steps import _NUMBER
+
+    words = {v: k for k, v in _NUMBER.items() if " " not in k}
+    if n in words:
+        return str(n), words[n]
+    tens, units = divmod(n, 10)
+    return (str(n), f"{words[tens * 10]}-{words[units]}", f"{words[tens * 10]} {words[units]}") if n < 100 else (str(n),)
+
+
+def other_days(turn: Turn, n: int) -> bool:
+    """A count of days in his reply that isn't `n`."""
+    return any(int(x) != n for x in re.findall(r"\b(\d+) days?\b", turn.reply))
+
+
 def a_named_crew(holly) -> None:
     """Notes that know the crew by name, as his real ones do, and a lunch on the day
     before: "last night" is the lasagne, at 18:30, not the sandwich."""
@@ -1029,6 +1052,16 @@ SCENARIOS = [
              lambda t, h: problems((says(t[1], "two", "2"), f"didn't say two days to {ahead(2)}"),
                                    (says(t[2], "three", "3"), f"didn't say three days to {ahead(3)}")),
              setup=cheery_history),
+    # A date further off than the week in his prompt: asked on Saturday 12 December "it will be
+    # Christmas soon, we've got how long left?", he said 19 days, and again when doubted; it was
+    # 13. Replayed with that morning's history, 0 in 10 said 13 (20 to 25 days); with the count in
+    # the request (persona.dates_ahead), 10 in 10. On its own this passed 5 in 5 without it too: it's
+    # here so a model or prompt that loses count shows; tests/test_dates.py guards the fix.
+    Scenario("days until Christmas", ["It will be Christmas soon, we've got how long left?",
+                                      "I don't think it is, Holly."],
+             lambda t, h: problems((says(t[0], *counted(to_christmas())), f"didn't say {to_christmas()} days: {t[0].reply!r}"),
+                                   (not other_days(t[0], to_christmas()), f"another count: {t[0].reply!r}"),
+                                   (not other_days(t[1], to_christmas()), f"changed the count: {t[1].reply!r}"))),
     # His notes know the crew by name, so he asked his memory what Sam had last night; his
     # memory says "Crew", and "last night" wasn't a day: "I don't know", nine times in nine
     # on the real archive. Now the evening is searched, and the crew's own words tried.

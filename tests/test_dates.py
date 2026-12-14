@@ -160,3 +160,42 @@ def test_a_month_used_as_a_month_is_dated_and_a_name_isnt():
     assert "[Monday 14 June 2027]" in date_days("the 14th of June", on)
     assert "[Thursday 31 December 2026]" in date_days("the thirty-first of December", on)
     assert "[Monday 23 November 2026]" in date_days("We met on the 23rd of November.", on)  # past: this year's
+
+
+# A date beyond the week in his prompt, counted in code: asked on Saturday 12 December "we've got
+# how long left?" until Christmas, he said 19 days, twice; it was 13.
+SAT = dt.date(2026, 12, 12)
+
+
+@pytest.mark.parametrize("said, want", [
+    ("It will be Christmas soon, we've got how long left?", "Christmas (Friday 25 December 2026) is 13 days from today."),
+    ("How many days until New Year's Eve?", "New Year's Eve (Thursday 31 December 2026) is 19 days from today."),
+    ("Only 13 sleeps to go till Christmas", "Christmas (Friday 25 December 2026) is 13 days from today."),
+    ("When's Boxing Day?", "Boxing Day (Saturday 26 December 2026) is 14 days from today."),
+    ("How long till December the 25th?", "Friday 25 December 2026 is 13 days from today."),
+    ("how long until the twenty-fifth of December", "Friday 25 December 2026 is 13 days from today."),
+    ("How long till the 3rd of June?", "Thursday 3 June 2027 is 173 days from today."),  # gone this year: next
+    ("how many days till the 12th of December", "Saturday 12 December 2026 is today."),
+    # Not asking, or no date: nothing
+    ("Morning Holly, last week before Christmas", ""),
+    ("She would have just heard you give away her Christmas present.", ""),  # "away", not "days away"
+    ("Christmas Day was lovely", ""),
+    ("When I was a kid, Christmas was magic", ""),
+    ("When is June coming round?", ""),  # a name, not a date
+    ("ask June 3 times how long", ""),
+])
+def test_how_long_until_a_date_is_counted(said, want):
+    from app.persona import dates_ahead
+
+    assert dates_ahead(said, SAT) == want
+
+
+def test_the_count_goes_to_him_with_their_line(cfg, monkeypatch):
+    from app import persona
+    from app.persona import Conversation
+
+    monkeypatch.setattr(persona, "PINNED", dt.datetime(2026, 12, 12, 9, 36))
+    c = Conversation(cfg.persona, "", None)
+    asked = c.messages_for("It will be Christmas soon, we've got how long left?")[-1]["content"]
+    assert "[Christmas (Friday 25 December 2026) is 13 days from today.]" in asked
+    assert "days from today" not in c.messages_for("Morning Holly.")[-1]["content"]

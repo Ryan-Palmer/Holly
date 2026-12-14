@@ -7,6 +7,7 @@ import datetime
 import json
 import os
 import re
+import string
 import tomllib
 from pathlib import Path
 
@@ -157,6 +158,64 @@ def date_days(text: str, said: datetime.date) -> str:
 
     text = _DAY_WORDS.sub(dated, text)
     return _MONTH_WORDS.sub(month_dated, text)
+
+
+# A date further off than the week in his prompt (week_around), counted in code: asked on
+# Saturday 12 December "it will be Christmas soon, we've got how long left?", he said "25
+# December is in 19 days", and again when doubted; told the date first, then asked, 13
+# (12 December 2026). Only when the line asks how long, or when: not each mention of it.
+_NAMED_DAYS = {"christmas eve": (12, 24), "christmas day": (12, 25), "christmas": (12, 25), "xmas": (12, 25),
+               "boxing day": (12, 26), "new year's eve": (12, 31), "new years eve": (12, 31),
+               "new year's day": (1, 1), "new years day": (1, 1), "new year": (1, 1), "valentine's day": (2, 14),
+               "halloween": (10, 31), "bonfire night": (11, 5)}
+_NAMED = re.compile(r"\b(" + "|".join(sorted((re.escape(n) for n in _NAMED_DAYS), key=len, reverse=True)) + r")\b",
+                    re.IGNORECASE)
+_ORDINAL = r"(\d{1,2})(?:st|nd|rd|th)|(" + "|".join(o.replace("-", "[- ]") for o in reversed(_ORDINALS)) + ")"
+_MONTH = "(" + "|".join(MONTHS) + ")"
+# "25 December", "the 25th of December", "December the 25th", "December 25th"; a number alone
+# after a month isn't a date: "ask June 3 times".
+_DATED = re.compile(rf"\b(?:(\d{{1,2}})(?:st|nd|rd|th)?|{_ORDINAL})\s+(?:of\s+)?{_MONTH}\b(?!'s)"
+                    rf"|\b{_MONTH}\s+(?:the\s+)?(?:{_ORDINAL})\b", re.IGNORECASE)
+# "Until" or "how long" asks; "away", "left" and "to go" only after a span ("days away"): "you'd
+# give away her Christmas present" isn't asking (14 December).
+_HOW_LONG = re.compile(r"\b(how (?:long|many|far|soon)|until|till|til|countdown|when(?:'s| is| are)"
+                       r"|(?:days?|weeks?|sleeps?|long|much) (?:away|left|to go)|is it (?:soon|close|near))\b",
+                       re.IGNORECASE)  # not "day" alone: "Christmas Day was lovely"
+
+
+def _day_number(digits: str | None, word: str | None) -> int:
+    return int(digits) if digits else _ORDINALS.index(word.lower().replace(" ", "-")) + 1
+
+
+def dates_ahead(text: str, said: datetime.date) -> str:
+    """For a line asking how long until a date (a named day, "Christmas", or a day of a month),
+    each one's date and how many days off it is, counted from `said`: "Christmas (Friday 25
+    December 2026) is 13 days from today." Empty when the line doesn't ask, or names none."""
+    if not _HOW_LONG.search(text or ""):
+        return ""
+    found: dict[datetime.date, str] = {}
+    for m in _NAMED.finditer(text):
+        month, d = _NAMED_DAYS[m.group(1).lower()]
+        found.setdefault(datetime.date(said.year, month, d), string.capwords(m.group(1)))
+    for m in _DATED.finditer(text):
+        g = m.groups()
+        try:
+            if g[3]:  # day first
+                n, name = _day_number(g[0] or g[1], g[2]), g[3]
+            else:
+                n, name = _day_number(g[5], g[6]), g[4]
+            found.setdefault(datetime.date(said.year, MONTHS.index(name.capitalize()) + 1, n), "")
+        except ValueError:
+            continue
+    told = []
+    for when, name in found.items():
+        if when < said:
+            when = when.replace(year=when.year + 1)
+        days = (when - said).days
+        what = f"{name} ({day(when)})" if name else day(when)
+        off = "today" if days == 0 else "tomorrow" if days == 1 else f"{days} days from today"
+        told.append(f"{what} is {off}")
+    return "; ".join(told) + "." if told else ""
 
 
 def month_year(name: str, before: str, said: datetime.date, past: bool = False) -> int:

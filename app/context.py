@@ -24,7 +24,7 @@ from pathlib import Path
 
 from . import archive, browser_tool, citations, guards, offers, status, timers
 from .console import DIM, RESET
-from .persona import API_KEYS, about_the_crew, now, today, today_date, week_around, when
+from .persona import API_KEYS, about_the_crew, dates_ahead, now, today, today_date, week_around, when
 
 
 @dataclasses.dataclass(frozen=True)
@@ -223,10 +223,13 @@ def messages_for(convo, user_text: str | None = None, taken_up: bool | None = No
     tail = []
     if user_text is not None:
         note = notes.speaking_up if user_text.startswith("[") else notes.in_character
+        ahead = dates_ahead(user_text, now().date())  # the crew's line, not the notes after it
         if worn := worn_phrases(history):
             user_text += "\n" + notes.worn.format(phrases="; ".join(f'"{p}"' for p in worn))
         if memory:
             user_text += f"\n[{memory}]"
+        if ahead:  # a date beyond his week (week_around), counted: his own sums were off
+            user_text += f"\n[{ahead}]"
         if taken_up is False:
             note += f"\n{notes.passed_over}"
         said = ""
