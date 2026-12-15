@@ -60,7 +60,8 @@ class Decision:
         try:
             if self.sure is not None:
                 return self._ask_sure(lm, model, inputs)
-            text = lm.ask(self.prompt, self.asked(*inputs), model, max_tokens=self.max_tokens, temperature=0)
+            text = lm.ask(self.prompt_with(self.options_of(*inputs) if self.options_of else self.options),
+                          self.asked(*inputs), model, max_tokens=self.max_tokens, temperature=0)
         except Exception:
             if not quiet:
                 raise
@@ -68,6 +69,9 @@ class Decision:
         return self.read(text, *inputs)
 
     def prompt_with(self, options) -> str:
+        """Its prompt with these answers put in, in this order (none: as it's written)."""
+        if "{options}" not in self.prompt:
+            return self.prompt
         return self.prompt.replace("{options}", "\n".join(f"{w}: {meaning}" for w, meaning in options))
 
     def _ask_sure(self, lm, model, inputs):

@@ -140,3 +140,11 @@ def test_holly_keeps_a_sure_asked_checks_odds_with_the_turn_and_replays_its_answ
     holly._turn, holly.replaying = {}, {"test_sure": False}
     assert asyncio.run(holly._decide("test_sure", SURE.ask, lm, "m", "Testing.")) is False  # as it gave then
     assert "odds" not in holly._turn
+
+
+def test_a_check_with_its_options_apart_asked_plainly_gets_them_in_its_prompt_in_order():
+    d = Decision("test_opts", "Is it?\n{options}\nOne word.", lambda x: x, "YES / NO", starts("YES"),
+                 options=(("YES", "it is"), ("NO", "it isn't")))
+    lm = Lm("YES")
+    assert d.ask(lm, "m", "x") is True
+    assert lm.asked[0][0] == "Is it?\nYES: it is\nNO: it isn't\nOne word."
