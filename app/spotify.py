@@ -203,10 +203,18 @@ class Spotify:
                       (i.get("owner") or {}).get("display_name") or ""]).lower()))]
         if not items:
             return None
-        if kind == "track" and " by " in query.lower():
-            # "Once in a Lifetime by Talking Heads": the one by that artist, if it's there.
+        if " by " in query.lower():
+            # "Title by Artist": the one with the most of the title's words in its name, then the one
+            # by that artist ("Once in a Lifetime by Talking Heads"). Spotify put "Deep Forest (Version
+            # 1992)" first for "Epic Circuits by Deep Forest", three times running (15 December).
             title, _, artist = query.lower().rpartition(" by ")
-            return next((i for i in items if artist.strip() in _artists(i).lower()), items[0])
+            words = set(re.findall(r"\w+", title)) - _COMMON or set(re.findall(r"\w+", title))
+
+            def fit(i: dict) -> tuple[int, bool]:
+                return (len(words & set(re.findall(r"\w+", i.get("name", "").lower()))),
+                        artist.strip() in _artists(i).lower())
+
+            return max(items, key=fit)  # the first of the best, in Spotify's order
         return items[0]
 
     def _own_playlist(self, query: str) -> dict | None:
