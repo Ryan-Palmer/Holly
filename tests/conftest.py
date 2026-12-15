@@ -141,6 +141,9 @@ class SilentPlayer:
     def ready(self):
         pass
 
+    def doze(self):
+        pass
+
     def close(self):
         pass
 

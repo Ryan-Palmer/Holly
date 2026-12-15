@@ -162,6 +162,10 @@ class FacePlayer:
         """Someone started speaking: wake the face if it's asleep."""
         self._send(b"W")
 
+    def doze(self) -> None:
+        """The crew are done with him ("thanks", "that's all"): his face nods off now, not after sleep_after."""
+        self._send(b"Z")
+
     def ready(self) -> None:
         """He's up, or addressed: the face stops showing the ship (start-up, or dozed off) and fades him in."""
         self._send(b"L")

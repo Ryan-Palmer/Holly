@@ -115,6 +115,9 @@ class Player:
     def ready(self) -> None:
         """No face to tell he's up; FacePlayer's counterpart."""
 
+    def doze(self) -> None:
+        """No face to nod off; FacePlayer's counterpart."""
+
     def expect_gap(self) -> None:
         """A pause follows the audio so far (a search), until more comes: the
         silence isn't counted as stutters."""

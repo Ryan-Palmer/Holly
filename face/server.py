@@ -210,6 +210,12 @@ class Timeline:
         """He's up, or addressed by name: awake for a full sleep_after, as after a reply."""
         self.last_active = max(self.last_active, time.perf_counter())
 
+    def doze_now(self):
+        """The crew are done with him: he nods off now, his eyes closing over DOZE_S, as they
+        would at the end of sleep_after. Anyone speaking after wakes him as ever."""
+        if self.sleep_after > 0:
+            self.last_active = min(self.last_active, time.perf_counter() - self.sleep_after + DOZE_S)
+
     def held(self, k):
         """Is timeline frame k one Ditto skipped, so the window should hold its last frame?
         Only those: the frames drawn before sleeping still play out (the feeder runs a lead
@@ -523,6 +529,8 @@ class Link:
                 timeline.expect_gap()
             elif kind == b"W":
                 timeline.wake()
+            elif kind == b"Z":
+                timeline.doze_now()
 
 
 def lips_only_vad(x_d_info, dst, alpha):

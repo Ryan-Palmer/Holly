@@ -81,6 +81,36 @@ def only_his_name(text: str, wake_words: set[str]) -> bool:
     return bool(words) and any(w in wake_words for w in words) and all(w in wake_words or w == "hey" for w in words)
 
 
+# "Thanks", "cheers", "that's all": the whole line, and nothing else asked. He doesn't answer and
+# nods off at once, so nobody has to keep quiet for awake_s to stop him taking the room's talk for
+# his (15 December, with guests). "No thanks" isn't one: it answers his question.
+_DONE_LEAD = r"(?:(?:ok|okay|right|great|lovely|perfect|brilliant|cool|nice|good|fab|super|ace|oh|ah|aw|" \
+             r"that's (?:great|perfect|lovely|brilliant|fine|good|grand|smashing|super)|that'll do|" \
+             r"no|nope|all good|all done|done|i'm done|we're done)\W+)*"
+_DONE_CORE = r"(?:thanks|thank you|thank ye|cheers|ta|many thanks|that's all|that's it|that'll be all|that is all|" \
+             r"that's everything|nothing else|that's all for now|that's all i needed|that's all i wanted)"
+_DONE_TAIL = r"(?:\W+(?:thanks|thank you|cheers|ta|very much|so much|a lot|a million|mate|then|for now|for that|" \
+             r"for your help|for the help|that's all|that's it|that's everything|nothing else|bye|goodbye|" \
+             r"darling|my darling|dear|my dear|love|my love|my friend|buddy|pal))*"
+DONE = re.compile(rf"\W*{_DONE_LEAD}{_DONE_CORE}{_DONE_TAIL}\W*", re.I)
+
+
+ENDS_IT = re.compile(r"\b(?:that's all|that's it|that'll be all|that is all|that's everything|nothing else)\b", re.I)
+
+
+def done_with_him(text: str, wake_words: set[str], asked: bool = False) -> bool:
+    """Is `text` the crew done with him ("Thanks, Holly.", "Cheers.", "Okay, that's all, thank
+    you")? The whole line, his name aside: "Thanks. And what's the weather?" isn't, nor is "That's
+    it?", a question. If he's just `asked` something, thanks alone answer it ("Want it full
+    screen?" "Okay, thanks."): only a line that ends it ("No, that's all, thanks") is done."""
+    words = [w for w in re.findall(r"[\w']+|[^\w\s']+", text.replace("’", "'"))
+             if w.lower().removesuffix("'s") not in wake_words]
+    said = text.strip().lower()
+    return not (said.startswith(("no thanks", "no, thanks")) or said.endswith("?")) \
+        and (not asked or ENDS_IT.search(text.replace("’", "'")) is not None) \
+        and DONE.fullmatch(" ".join(words)) is not None
+
+
 def for_holly(text: str, started: float, awake_until: float, wake_words: set[str], edge: int) -> bool:
     """Does he answer `text`, begun at `started`? Always with no wake words; awake (begun
     by `awake_until`), with no name needed; asleep, only if he's `addressed`."""
@@ -444,6 +474,13 @@ class ListeningHolly(Holly):
         first live try, overwritten, there was no telling why a fragment got an answer."""
         print(f"\r{DIM}  (a pause: {p:.2f}, {verdict(p, self.cfg.listen)}){RESET}", flush=True)
 
+    def _asked(self) -> bool:
+        """Did his last reply ask something? Then the next line may well answer it."""
+        convo = getattr(self, "convo", None)
+        last = next((m.get("content") or "" for m in reversed(getattr(convo, "history", None) or [])
+                     if m.get("role") == "assistant"), "")
+        return isinstance(last, str) and last.rstrip(" \"'”)").endswith("?")
+
     def _maybe_doze(self) -> None:
         """Once he's asleep and the room is quiet: his notes, then any research
         (app/background.py)."""
@@ -488,6 +525,15 @@ class ListeningHolly(Holly):
                                      self.cfg.listen.wake_edge_words):
                         self._log_heard(utterance, started, "not for him")
                         print(f"{stamp()}{DIM}(not for Holly) {text}{RESET}")
+                        continue
+                    if done_with_him(text, self.wake_words, self._asked()):
+                        # "Thanks", "that's all": no answer, and asleep now, not in awake_s. What
+                        # he paused carries on (_maybe_resume), and his face dozes off.
+                        self.quiet.heard(level, sure)
+                        self._log_heard(utterance, started, "done")
+                        self.awake_until = time.perf_counter()
+                        self.player.doze()
+                        print(f"{stamp()}{DIM}(done: back to sleep) {text}{RESET}")
                         continue
                     self.quiet.heard(level, sure)
                     self._log_heard(utterance, started, "for him")
