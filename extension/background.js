@@ -264,9 +264,10 @@ async function inPage(tabId, name, args = []) {
 
 // A screenshot cropped to what's labelled (on a very wide window the page sits in a strip),
 // then scaled to at most SHOT_MAX_WIDTH, as a base64 JPEG.
-async function crop(dataUrl, marks) {
-  const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
+async function crop(dataUrl, marks, frame, noted = {}) {
+  let bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
   const s = bmp.width / marks.width;  // screenshot pixels per CSS pixel
+  if (frame) bmp = await withFrame(bmp, s, marks, frame, noted);
   let left = 0, right = marks.width;
   if (marks.boxes.length) {
     left = Math.max(0, Math.min(...marks.boxes.map(b => b[0])) - 24);
@@ -285,6 +286,43 @@ async function crop(dataUrl, marks) {
   let text = '';
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(text);
+}
+
+// How bright a box of an image is, 0 to 255 (its mean, from a small copy).
+function brightness(img, x, y, w, h) {
+  const c = new OffscreenCanvas(32, 18), g = c.getContext('2d');
+  g.drawImage(img, x, y, Math.max(1, w), Math.max(1, h), 0, 0, 32, 18);
+  const d = g.getImageData(0, 0, 32, 18).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+  return sum / (d.length / 4) / 3;
+}
+
+// The screenshot, with the video's own frame put where Chrome's photograph of it came back black
+// (a full-screen YouTube video, 15 December), and his numbers drawn again over it. As it was if the
+// picture isn't black there, or the frame is no brighter.
+const BLACK = 12;
+async function withFrame(bmp, s, marks, frame, noted = {}) {
+  const [l, t, r, b] = frame.box.map(v => v * s);
+  const shotLevel = brightness(bmp, l, t, r - l, b - t);
+  if (shotLevel >= BLACK) return bmp;
+  const pic = await createImageBitmap(await (await fetch(frame.jpeg)).blob());
+  const frameLevel = brightness(pic, 0, 0, pic.width, pic.height);
+  noted.note = `the video was black in Chrome's photograph (${shotLevel.toFixed(0)}/255); the page's frame `
+    + (frameLevel < BLACK ? `is black too (${frameLevel.toFixed(0)}): left as it was` : `(${frameLevel.toFixed(0)}) put in its place`);
+  if (frameLevel < BLACK) return bmp;  // black in the page too
+  const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d');
+  g.drawImage(bmp, 0, 0);
+  g.drawImage(pic, l, t, r - l, b - t);
+  g.font = `bold ${Math.round(13 * s)}px sans-serif`;
+  g.textBaseline = 'top';
+  for (const [bl, bt, , , label] of marks.boxes) {  // his numbers, as page.js marks() puts them
+    const x = Math.max(0, bl) * s, y = Math.max(0, bt) * s, w = g.measureText(String(label)).width + 6 * s;
+    g.fillStyle = '#ffe600'; g.fillRect(x, y, w, 17 * s);
+    g.strokeStyle = '#000'; g.strokeRect(x, y, w, 17 * s);
+    g.fillStyle = '#000'; g.fillText(String(label), x + 3 * s, y + 2 * s);
+  }
+  return c.transferToImageBitmap();
 }
 
 // Run in the page's own world, through the debugger, with a person's gesture: the video page.js's
@@ -623,7 +661,10 @@ const OPS = {
     const marks = await inPage(tab.id, 'marks', [pairs]);
     try {
       const shot = await chrome.tabs.captureVisibleTab(tab.windowId, {format: 'jpeg', quality: 80});
-      return await crop(shot, marks);
+      const frame = await inPage(tab.id, 'videoFrame').catch(() => null);
+      const noted = {};
+      const jpeg = await crop(shot, marks, frame, noted);
+      return noted.note ? {jpeg, note: noted.note} : jpeg;  // the note: for his log
     } finally {
       await inPage(tab.id, 'marksOff');
     }

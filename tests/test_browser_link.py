@@ -91,6 +91,9 @@ class FakeExtension:
                     self.at = m["url"]
                 elif op == "screenshot":
                     result = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8 pixels").decode()
+                    if self.video.get("black_in_photo"):  # background.js withFrame: the video's own frame put in
+                        result = {"jpeg": result, "note": "the video was black in Chrome's photograph (2/255); "
+                                                          "the page's frame (88) put in its place"}
                 elif op == "click" and m["n"] == 9:
                     self.ws.send(json.dumps({"id": m["id"], "ok": False, "error": "no such element"}))
                     continue
@@ -170,6 +173,20 @@ def test_the_backend_drives_the_extension(link):
     assert b.url() == "https://tv.example/quiz"
     assert b.screenshot([[0, "1"]]) == b"\xff\xd8 pixels"
     assert {"id": 4, "op": "type", "n": 1, "words": "quiz", "enter": True} in ext.log
+
+
+def test_a_screenshot_with_the_videos_frame_put_in_says_so_in_his_log(link):
+    # Chrome's photograph of a full-screen YouTube video came back black (15 December): the
+    # extension puts the page's own frame in, and his log says it did.
+    ext = FakeExtension(link)
+    assert link.wait_for_extension(2)
+    b = bl.ExtensionBackend(link)
+    assert b.screenshot([]) == b"\xff\xd8 pixels" and b.shot_note == ""
+    ext.video["black_in_photo"] = True
+    said = []
+    steps = bs.Steps(b, None, None, say=said.append)
+    assert steps.shot([]) == b"\xff\xd8 pixels"
+    assert said == ["  [screenshot] the video was black in Chrome's photograph (2/255); the page's frame (88) put in its place"]
 
 
 def test_an_extension_error_comes_back_as_one(link):

@@ -291,9 +291,14 @@ class ExtensionBackend:
             return
         return self.link.ask(self.COMMANDS[name], **({"url": url} if url else {}))  # expand_small: what it pressed
 
+    shot_note = ""  # what the extension did to the last screenshot, if anything, for his log
+
     def screenshot(self, pairs: list[list]) -> bytes:
-        """A JPEG of the page with these numbers drawn on, sent base64 (or as a data: URL)."""
+        """A JPEG of the page with these numbers drawn on, sent base64 (or as a data: URL), with a
+        note beside it when the extension put the video's own frame in (background.js withFrame)."""
         data = self.link.ask("screenshot", pairs=pairs)
+        self.shot_note = data.get("note", "") if isinstance(data, dict) else ""
+        data = data["jpeg"] if isinstance(data, dict) else data
         return base64.b64decode(data.split(",", 1)[1] if data.startswith("data:") else data)
 
 

@@ -747,6 +747,8 @@ def tell_about(b, lm, model: str | None, request: str, heard: str = "", say=prin
         words = ""
     try:
         image = b.screenshot([]) or None
+        if note := getattr(b, "shot_note", ""):
+            say(f"  [screenshot] {note}")
     except Exception as e:
         say(f"  [tell] no screenshot ({getattr(e, 'reason', None) or e})")
         image = None
@@ -1075,6 +1077,13 @@ class Steps:
             question = f"shall I close the tab ({self.b.title()[:60]})?"
         return self.ask_first(what, question, request, done)
 
+    def shot(self, pairs: list[list]) -> bytes:
+        """The page's screenshot, and in his log what the extension did to it, if anything."""
+        image = self.b.screenshot(pairs)
+        if note := getattr(self.b, "shot_note", ""):
+            self.say(f"  [screenshot] {note}")
+        return image
+
     def _do(self, request: str, done: list[str] | None, max_actions: int) -> str:
         done = done if done is not None else []
         before = len(done)
@@ -1140,7 +1149,7 @@ class Steps:
                 continue
             tabs = self.tabs()
             c = choose(self.lm, self.model, request, done, self.b.title(), self.b.url(), items, self.mode,
-                       look=self.look, shot=lambda: self.b.screenshot(mark_pairs(items)), heard=self.heard,
+                       look=self.look, shot=lambda: self.shot(mark_pairs(items)), heard=self.heard,
                        tabs=tabs)
             a = c.action
             self.say(f"  [{c.how}, sure {c.sure}, {c.seconds:.1f} s] {a}"
@@ -1162,7 +1171,7 @@ class Steps:
                 if not done:  # nothing pressed, opened, typed or scrolled for it: nothing to call done
                     # Unless it's a question about the page, put politely: "could you describe the page
                     # for me?" came back DONE (4 December). Asked once: only a TELL changes anything.
-                    image = self.b.screenshot(mark_pairs(items)) if self.look == "always" else None
+                    image = self.shot(mark_pairs(items)) if self.look == "always" else None
                     again, _ = self.lm.ask_sure(STEP_PROMPT, step_input(request, done, self.b.title(), self.b.url(),
                                                                        items, self.heard)
                                                 + (LOOK_NOTE if image else "") + DONE_CHECK, self.model, 60, image=image)

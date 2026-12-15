@@ -208,7 +208,7 @@ globalThis.holly = (() => {
           + 'font:bold 13px/1 sans-serif;padding:2px 3px;border:1px solid #000;border-radius:3px;'
           + 'left:' + Math.max(0, r.left) + 'px;top:' + Math.max(0, r.top) + 'px';
         document.body.appendChild(m);
-        boxes.push([r.left, r.top, r.right, r.bottom]);
+        boxes.push([r.left, r.top, r.right, r.bottom, label]);
       }
       return {boxes, width: innerWidth, height: innerHeight, scale: devicePixelRatio};
     },
@@ -240,6 +240,29 @@ globalThis.holly = (() => {
       if (!holder) return null;
       const r = holder.getBoundingClientRect();
       return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+    },
+
+    // The main video's picture as the page has it, and where it shows (CSS pixels, letterboxed as
+    // the player shows it), for a screenshot that came back black over it: Chrome's photograph of
+    // the tab missed a full-screen YouTube video (15 December), though the page can read its frame.
+    // Null with no video on show, or one whose frame the page may not read (protected, another site's).
+    videoFrame() {
+      const {video} = mainVideo();
+      if (!video || video.tagName !== 'VIDEO' || !video.videoWidth || !video.videoHeight) return null;
+      const r = video.getBoundingClientRect();
+      if (r.width < 160 || r.height < 90 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return null;
+      const k = Math.min(r.width / video.videoWidth, r.height / video.videoHeight);
+      const w = video.videoWidth * k, h = video.videoHeight * k;
+      const left = r.left + (r.width - w) / 2, top = r.top + (r.height - h) / 2;
+      const c = document.createElement('canvas');
+      const scale = Math.min(1, 1600 / video.videoWidth);
+      c.width = Math.round(video.videoWidth * scale); c.height = Math.round(video.videoHeight * scale);
+      try {
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        return {jpeg: c.toDataURL('image/jpeg', 0.8), box: [left, top, left + w, top + h]};
+      } catch (e) {
+        return null;  // a protected or another site's video: the page may not read it
+      }
     },
 
     marksOff() {
