@@ -354,11 +354,26 @@ REOPENED = "the page had hung, so it was opened again in a new tab"
 MORE_ASKED = re.compile(r"\b(?:and|then|after that|also)\b", re.I)
 
 
-def media_said(request: str, heard: bool = False) -> str | None:
+def _without_title(request: str, title: str) -> str:
+    """`request` with the page's own title taken out, whole or without its site ("... - YouTube"):
+    "play the Divinity - Community Update #1 video" is "play the video" on that video's page (15
+    December: sent to the model, it said DONE with the video paused). A short title is left in."""
+    for name in (title, re.split(r"\s+[-|–—]\s+(?=[^-|–—]*$)", title)[0]):
+        name = name.strip()
+        if len(name) >= 6:
+            cut = re.sub(r"[\"'‘’“”]?" + re.escape(name) + r"[\"'‘’“”]?",
+                         " ", request, flags=re.I)
+            if cut != request:
+                return re.sub(r"\s+", " ", cut).strip()
+    return request
+
+
+def media_said(request: str, heard: bool = False, title: str = "") -> str | None:
     """The browser command a plain media request is, None if it isn't one. "Play that", heard, isn't
     taken as one: the model may have sent something else to find and play ("SOUL on YouTube").
-    "play" is a resume only for a video already started (see Steps._do)."""
-    if not heard and PLAY_SAID.match(request):
+    "play" is a resume only for a video already started (see Steps._do). With the page's `title`,
+    "play <that title>" is "play" too."""
+    if not heard and (PLAY_SAID.match(request) or title and PLAY_SAID.match(_without_title(request, title))):
         return "play"
     m = MEDIA_SAID.match(request)
     if not m:
@@ -1067,6 +1082,8 @@ class Steps:
         if not done:  # a new request
             self.full, self.pending = fullscreen_said(both), None
             media = media_said(request) or media_said(self.heard, heard=True)
+            if media is None and WANTS_PLAY.search(request):
+                media = media_said(request, title=self.b.title())
             if media == "play":  # a video watched, then paused, started again; one not yet started
                 m = self.b.media()  # may need its own Play button pressed (iPlayer's): the model's
                 media = "resume" if m.get("found") and m.get("seconds", 0) > 0 else None

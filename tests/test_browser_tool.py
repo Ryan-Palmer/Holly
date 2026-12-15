@@ -1412,6 +1412,31 @@ def test_play_after_a_pause_is_done_with_no_model():
     assert [x[1] for x in b.log if x[0] == "command"] == ["resume"]
 
 
+def test_play_naming_the_video_on_the_page_is_play_too():
+    """He sent "play the Divinity - Community Update #1 video" for the paused video with that title:
+    the model said DONE, twice, with nothing done (15 December)."""
+    t, b = tool(at=SHOW)  # no model asked
+    b.title = lambda: "Quiz Night - Round Two - YouTube"
+    b.playing, b.seconds = False, 312
+    assert t.handle("play the Quiz Night - Round Two video", "could you play the video and pause the music?"
+                    ).startswith("Done") and b.playing
+    assert [x[1] for x in b.log if x[0] == "command"] == ["resume"]
+
+
+@pytest.mark.parametrize("request_, title, said", [
+    ("play the Quiz Night - Round Two video", "Quiz Night - Round Two - YouTube", "play"),
+    ("Play 'Quiz Night - Round Two' on YouTube", "Quiz Night - Round Two - YouTube", "play"),
+    ("play Quiz Night - Round Two", "Quiz Night - Round Two | BBC iPlayer", "play"),
+    ("play the Quiz Night video", "Quiz Night - Round Two - YouTube", None),  # not its title: the model's
+    ("play Quiz Night - Round Three", "Quiz Night - Round Two - YouTube", None),  # another one
+    ("play the next Quiz Night - Round Two video", "Quiz Night - Round Two - YouTube", None),
+    ("play the music video", "Music", None),  # too short a title to go by
+])
+def test_the_pages_own_title_counts_as_the_video(request_, title, said):
+    from app import browser_steps as bs
+    assert bs.media_said(request_, title=title) == said
+
+
 def test_play_for_a_video_not_yet_started_is_the_models():
     # A programme's page with its own Play button (iPlayer's) may have no video yet to start: the
     # model presses Play, as before.
