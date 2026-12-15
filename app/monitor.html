@@ -366,6 +366,11 @@ function onEvent(e) {
   if (k === "msg") { msgs[e.id] = e.m; return; }
   const ids = list => (list || []).map(i => msgs[i] || { role: "system", content: "(not in this file)" });
   if (k === "state") return refreshSide();
+  // "Thanks", "that's all": no turn, so no card of its own unless drawn here (15 December)
+  if (k === "utterance" && e.outcome === "done") {
+    add(card("you", "YOU", e.text || "", clock(e.at) + " · back to sleep", null));
+    return setStatus("DOZING", "");
+  }
   if (k === "utterance" || k === "devices" || k === "mic_gain") return;  // for diagnosing what the mic heard, not shown
   if (["doze", "wake", "fold", "research"].includes(k)) return background(e);
   const t = turnOf(e);

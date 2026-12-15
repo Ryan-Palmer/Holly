@@ -219,3 +219,11 @@ def test_only_a_days_name_and_only_this_pcs_names(make_holly, cfg, tmp_path):
     lan = TestClient(monitor.app(holly.events.folder, cfg, hosts=monitor.LOCAL_NAMES + ["192.168.1.5"]),
                      base_url="http://192.168.1.5")
     assert lan.get("/state").status_code == 200
+
+
+def test_a_done_line_is_drawn_though_other_utterances_arent():
+    # "Cool, thank you" sent him to sleep with no turn, so the page showed nothing of it (15 December).
+    page = monitor.PAGE.read_text(encoding="utf-8")
+    done = page.index('k === "utterance" && e.outcome === "done"')
+    assert done < page.index('if (k === "utterance" || k === "devices"')  # before the rest are skipped
+    assert 'add(card("you", "YOU", e.text || "", clock(e.at) + " · back to sleep", null));' in page
