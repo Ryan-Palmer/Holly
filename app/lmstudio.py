@@ -292,6 +292,25 @@ class LmStudio:
             self.odds = first_word_odds(reply.choices[0], text) if extra else None
         return text
 
+    def ask_odds(self, system: str, user: str, model: str | None = None, max_tokens: int = 4,
+                 temperature: float = 0.0) -> tuple[str, dict[str, float] | None]:
+        """A short reply and the odds of its first word (first_word_odds), whatever keep_odds
+        says: for a side check that acts only when it's sure (app/decisions.py). A model that
+        won't give logprobs still answers, with None for the odds. Blocking: call it from a
+        worker thread."""
+        args = self._side_args(system, user, model, max_tokens, temperature, "none")
+        try:
+            try:
+                reply = self.openai.chat.completions.create(**args, logprobs=True, top_logprobs=10)
+                odds_asked = True
+            except BadRequestError:
+                reply, odds_asked = self.openai.chat.completions.create(**args), False
+        except Exception:
+            self._load_after_failure(model)
+            raise
+        text = (reply.choices[0].message.content or "").strip()
+        return text, first_word_odds(reply.choices[0], text) if odds_asked else None
+
     def ask_sure(self, system: str, user: str, model: str | None = None, max_tokens: int = 60,
                  reasoning: str = "none", image: bytes | None = None) -> tuple[str, float | None]:
         """A reply at temperature 0, and how sure the model was of its first line: the chance

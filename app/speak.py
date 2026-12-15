@@ -41,7 +41,7 @@ import time
 import numpy as np
 import torch
 
-from . import archive, context, cpu, guards, news, research, spotify, status, timers, yours
+from . import archive, context, cpu, decisions, guards, news, research, spotify, status, timers, yours
 from .announce import Announcement, pending
 from .background import Background, context_report
 from .clock import ClockTool
@@ -261,13 +261,20 @@ class Holly:
         """A side check's answer (fn(*args), in a worker thread), kept with the turn; or,
         replaying, the one it gave then."""
         t0 = time.perf_counter()
+        odds = None
         if self.replaying is not None and name in self.replaying:
             got = self.replaying[name]
         else:
-            got = await asyncio.to_thread(fn, *args)
+            def run():  # the odds a sure-asked check weighed are kept in the thread it ran in
+                decisions.take_odds()
+                return fn(*args), decisions.take_odds()
+            got, odds = await asyncio.to_thread(run)
         self._turn.setdefault("decisions", {})[name] = got
+        if odds:  # each order's odds, to read a threshold again from the log, with no model
+            self._turn.setdefault("odds", {})[name] = odds
         # Its time too: which checks the ~0.45 s before his request goes on (5 December).
-        self.events.live("check", self.turns, name=name, answer=got, ms=round((time.perf_counter() - t0) * 1000))
+        self.events.live("check", self.turns, name=name, answer=got, ms=round((time.perf_counter() - t0) * 1000),
+                         **({"odds": odds} if odds else {}))
         return got
 
     def _log_empty(self, user: str, called: set[str], raw: str, timing) -> None:

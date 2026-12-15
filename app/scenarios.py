@@ -1858,17 +1858,23 @@ def side_checks(lm, model: str | None, votes: int = 2) -> list[dict]:
     """Each side check in labelled.SIDE_CHECKS, through the registry (app/decisions.py), on
     its labelled cases, `votes` times each: right only if every vote is. A vote LM Studio
     couldn't give is "ERROR", as in memory_check (or the check's fallback, if it's quiet)."""
-    from .decisions import all_decisions
+    from .decisions import all_decisions, take_odds
     from .labelled import SIDE_CHECKS
 
     decisions = all_decisions()
+    unsure: list[str] = []  # the cases a sure-asked check was unsure of, on some vote
 
     def vote(judge, text: str):
         lm.odds = None
         try:
-            return judge(text), vote_sure(lm)
+            got = judge(text)
         except Exception:
             return "ERROR", (None, None)
+        if sure := take_odds():  # sure-asked: the least of its orders' odds for the word it chose
+            top = sure["word"] or max(sure["orders"][0], key=sure["orders"][0].get)
+            unsure.append(text) if sure["word"] is None else None
+            return got, (min(o.get(top, 0.0) for o in sure["orders"]), dict(sure["orders"][0]))
+        return got, vote_sure(lm)
 
     rows = []
     for name, decision, cases, inputs, quiet in SIDE_CHECKS:
@@ -1880,7 +1886,8 @@ def side_checks(lm, model: str | None, votes: int = 2) -> list[dict]:
             got = [g for g, _ in votes_]
             right = all(g in want for g in got) if isinstance(want, set) else all(g is want for g in got)
             rows.append(_with_sure(dict(check=name, text=text, want=sorted(want) if isinstance(want, set) else want,
-                                        got=got, right=right), [s for _, s in votes_]))
+                                        got=got, right=right, unsure=text in unsure), [s for _, s in votes_]))
+            unsure.clear()
     return rows
 
 
